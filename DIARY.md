@@ -94,3 +94,7 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - My test scripts kept ending in the wrong menu, once even in a new game (on a copy of the save). Now they read from memory where they are. A browser of mine left open from an earlier test was also slowing everything down.
 - The first idea was a separate page for the settings. The owner's was simpler and better: Cross on the entry changes it.
 - `docs/FEATURES.md` now lists what the owner asks for.
+
+### Late morning: grainy metal
+- The owner noticed that the balls, the mirrors and the bomb in the menu looked like static. They should be chrome: a small picture of a reflection, wrapped once around the object. We repeated it hundreds of times, because the game enlarges its models and we did not allow for it.
+- Fixed for Windows and web. Seen: the bomb in the menu and in play, and the balls. The mirrors did not come up in my run.

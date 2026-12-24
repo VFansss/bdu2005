@@ -14,6 +14,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 ## Known problems
 
 - Movies are skipped on Linux and macOS, and in browsers without H.264: `src/app/system_movie_decoder.cpp` knows only Windows. Android has MediaCodec, macOS VideoToolbox.
+- Smaller versions of a texture (mipmaps) are ignored: only the first is used, so distant surfaces may shimmer. The game gives two or three levels to some of them.
 - hell2k answers `sceIoPollAsync` with 0 even when no operation is in progress; `call_system` in `src/game/` corrects it here. It belongs in hell2k, after testing its own game.
 - hell2k should treat Sony's plain-ELF libraries as emulated by itself; today `src/game/smart_bomb.cpp` overrides the module calls.
 - hell2k has "WTF: Work Time Fun" as the default save title in `savedata.cpp`. Saves here are not affected, because the game gives its own title; it should still become a setting.
