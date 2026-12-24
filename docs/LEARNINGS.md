@@ -64,6 +64,19 @@ In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran 
 - Measured in Node, where nothing else uses the processor: the first bomb needs about 4 ms for each 1/60 s at 30 pictures a second and 4.7 at 60. The interpreter compiled for Windows needs about 10 at 30.
 - What may differ: the sign and payload of a not-a-number. One random program in about 300,000 shows it, by reading one as an integer.
 
+### The same translator on ARM64 [Important]
+`src/jit/arm64_compiler.cpp` turns the WebAssembly functions of `src/jit/region_translator.cpp` into ARM64 code, for Android, Linux and macOS on ARM. Only one translator knows the PSP, so every fix and every test counts for both. No speed measured on a real phone yet.
+
+- **Reusable.** Checked without any ARM computer: the Unicorn emulator, loaded only by the tests, runs the generated code on x86. 50 rounds of random programs gave the interpreter's results, except for the sign of some not-a-numbers, where x86 and ARM themselves differ. The real game reached the first bomb after thousands of frames with the same pictures, byte for byte.
+- **Reusable.** Plant a bug on purpose now and then: a comparison that finds nothing proves something only if it can find something. Two planted bugs were both found.
+- **Reusable.** Unicorn crashes inside itself after some hundred thousand calls into changing code. Emptying its translation cache every 50,000 calls (`UC_CTL_TB_FLUSH`) avoids it.
+- **Reusable.** C++ exceptions cannot cross generated code, which has no unwind tables. Helpers called by it keep the exception aside, and it is thrown again after the generated code has returned.
+- The comparison also found a mistake of the web version: saturation to 0..1 lost the sign of -0.
+
+### Android on a computer without virtualization
+- **Reusable.** This computer is itself a virtual machine, and the Android emulator normally refuses to start there. It does work, slowly, with software emulation (`ANDROID_I_WANT_MY_TCG=yes`, `-accel off`), under three conditions: emulator **32.1.15** instead of 37.3.10, which crashes as soon as the processor starts; `-qemu -cpu android64,-pclmulqdq,-aes`, or the kernel stops on an instruction that is announced but not emulated; `-feature -HostComposition,-Vulkan` and the start animation left on, or the image's composer crashes again and again. Android 10 x86_64 then starts in two minutes.
+- **Reusable.** It proves that things work, not how fast: a frame takes a good part of a second.
+
 ### Graphics and drivers
 - **Reusable.** Remote desktops and virtual machines on Windows offer only OpenGL 1.1, and context creation may succeed anyway: check for a modern function (`glGenVertexArrays`) before trusting it. Fallback order here: OpenGL 3.3, OpenGL ES 3 through ANGLE, software drawing.
 - **Reusable.** ANGLE from Chromium does not export the standard `egl*` functions, so SDL cannot use it; Firefox's does. It runs on Direct3D's software device, which lets a machine without a GPU test the GPU renderer.
@@ -118,6 +131,7 @@ Date, decision, reason. Include deliberate differences from the usual method.
 
 - 2026-12-24: static recompilation family, but interpreter first; no AOT unless measurements ask for it.
 - 2026-12-24: the measurements asked for more only in the browser, so the web build translates the game while it runs (`src/jit/`, our own, MIT) and Windows keeps the interpreter. AOT is still not used: code generated from the game could not be published.
+- 2026-12-24: the owner wants the JIT on web and Android, and finds one for Windows excessive: the interpreter is fast enough there.
 - 2026-12-24: hell2k is a submodule used as a library, instead of a copy of its host. Copies drift apart; a separate shared repository would have meant changing hell2k before seeing anything run.
 - 2026-12-24: Windows first, then Web. No online feature for now. The public title is `bdu2k5`; until later that day it was `bdu2005`.
 

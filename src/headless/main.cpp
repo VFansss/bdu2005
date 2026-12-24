@@ -8,6 +8,10 @@
 #include "jit_engine.hpp"
 #include "region_jit.hpp"
 
+#ifndef __EMSCRIPTEN__
+#include "unicorn_machine.hpp"
+#endif
+
 #include "psprecomp/common.hpp"
 #include "psprecomp/runtime.hpp"
 
@@ -162,6 +166,11 @@ int run(const Options& o) {
 
 int main(int argc, char** argv) {
     std::cout << "bdu2k5 " << bdu2k5::version() << " headless" << std::endl;
+#ifndef __EMSCRIPTEN__
+    // With BDU2K5_UNICORN another processor runs the ARM64 translation too, slowly.
+    const auto machine = UnicornMachine::create();
+    regionjit::set_arm64_machine(machine.get());
+#endif
     Options options;
     try {
         if (!parse(argc, argv, options)) {

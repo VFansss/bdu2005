@@ -43,8 +43,8 @@ target_include_directories(bdu2k5_core PUBLIC src/core)
 target_compile_definitions(bdu2k5_core PRIVATE BDU2K5_VERSION="${BDU2K5_VERSION}")
 target_link_libraries(bdu2k5_core PRIVATE bdu2k5_warnings)
 
-# Translates the game's code to WebAssembly while it runs. Elsewhere it only says that it is not available.
-add_library(bdu2k5_jit STATIC src/jit/region_jit.cpp src/jit/region_translator.cpp)
+# Translates the game's code to WebAssembly or ARM64 while it runs. Elsewhere it only says that it is not available.
+add_library(bdu2k5_jit STATIC src/jit/arm64_compiler.cpp src/jit/region_jit.cpp src/jit/region_translator.cpp)
 target_include_directories(bdu2k5_jit PUBLIC src/jit)
 target_link_libraries(bdu2k5_jit PUBLIC psprecomp_core PRIVATE bdu2k5_warnings)
 
@@ -54,8 +54,16 @@ target_include_directories(bdu2k5_game PUBLIC src/game)
 target_link_libraries(bdu2k5_game PUBLIC hell2k_host bdu2k5_jit PRIVATE bdu2k5_warnings)
 
 if(NOT EMSCRIPTEN)
-    add_executable(bdu2k5 WIN32 src/app/main.cpp src/app/audio.cpp src/app/overlay.cpp src/app/player_files.cpp
+    set(APP_SOURCES src/app/main.cpp src/app/audio.cpp src/app/overlay.cpp src/app/player_files.cpp
         src/app/screen.cpp src/app/settings.cpp src/app/system_movie_decoder.cpp)
+    if(ANDROID)  # built by android/: GameActivity loads libmain.so
+        add_library(bdu2k5 SHARED ${APP_SOURCES} src/app/android.cpp src/app/android_movie_decoder.cpp)
+        target_link_libraries(bdu2k5 PRIVATE mediandk)
+        set_target_properties(bdu2k5 PROPERTIES OUTPUT_NAME main)
+        set_target_properties(hell2k_sdl3 PROPERTIES OUTPUT_NAME hell2k_unused)  # never built, but it would have the same name
+    else()
+        add_executable(bdu2k5 WIN32 ${APP_SOURCES})
+    endif()
     target_include_directories(bdu2k5 PRIVATE "${HELL2K_DIR}/src/platform")
     target_link_libraries(bdu2k5 PRIVATE bdu2k5_core bdu2k5_game SDL3::SDL3 bdu2k5_warnings)
     if(MINGW)
@@ -70,7 +78,8 @@ endif()
 
 # Development tool, not installed: the game without a window, reading files extracted into work/.
 add_executable(bdu2k5_headless src/headless/main.cpp)
-target_link_libraries(bdu2k5_headless PRIVATE bdu2k5_core bdu2k5_game bdu2k5_warnings)
+target_include_directories(bdu2k5_headless PRIVATE tests)  # unicorn_machine.hpp
+target_link_libraries(bdu2k5_headless PRIVATE bdu2k5_core bdu2k5_game ${CMAKE_DL_LIBS} bdu2k5_warnings)
 if(MINGW)
     target_link_options(bdu2k5_headless PRIVATE -static)
 endif()
@@ -105,7 +114,7 @@ if(EMSCRIPTEN)
         -sALLOW_TABLE_GROWTH=1 -sEXPORTED_RUNTIME_METHODS=wasmMemory,wasmTable)
 endif()
 
-if(NOT EMSCRIPTEN)
+if(NOT EMSCRIPTEN AND NOT ANDROID)
     install(TARGETS bdu2k5 RUNTIME DESTINATION .)
     if(WIN32)
         install(FILES "$<TARGET_FILE:SDL3::SDL3>" DESTINATION .)
@@ -134,5 +143,12 @@ if(BDU2K5_BUILD_TESTS)
             target_link_options(bdu2k5_settings_tests PRIVATE -static)
         endif()
         add_test(NAME settings COMMAND bdu2k5_settings_tests)
+        add_executable(bdu2k5_jit_tests tests/test_region_jit.cpp)
+        target_link_libraries(bdu2k5_jit_tests PRIVATE bdu2k5_jit ${CMAKE_DL_LIBS} bdu2k5_warnings)
+        if(MINGW)
+            target_link_options(bdu2k5_jit_tests PRIVATE -static)
+        endif()
+        add_test(NAME jit COMMAND bdu2k5_jit_tests)
+        set_tests_properties(jit PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 endif()

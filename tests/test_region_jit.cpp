@@ -1,6 +1,11 @@
-// The WebAssembly translator against the interpreter: random programs must leave the same registers and memory.
-// Runs in Node. An argument changes the random seed.
+// The translator against the interpreter: random programs must leave the same registers and memory.
+// In Node it tests WebAssembly, on an ARM64 processor its own code. On others it needs BDU2K5_UNICORN, see
+// unicorn_machine.hpp, and otherwise it is skipped. An argument changes the random seed.
 #include "region_jit.hpp"
+
+#ifndef __EMSCRIPTEN__
+#include "unicorn_machine.hpp"
+#endif
 
 #include "psprecomp/decoder.hpp"
 #include "psprecomp/interpreter.hpp"
@@ -92,9 +97,9 @@ public:
         for (const K kind : bodies_)
             for (int i = 0; i < single; ++i) check({pick(kind)}, false);
         for (int i = 0; i < programs; ++i) check({}, true);
-        const auto s = regionjit::stats();
-        std::cout << checked_ << " programs compared, " << skipped_ << " skipped, " << failures_ << " different; " << s.failed << " modules refused\n";
-        return failures_ == 0 && refused_ + s.failed == 0 && checked_ > (single * static_cast<int>(bodies_.size()) + programs) / 2;
+        count();
+        std::cout << checked_ << " programs compared, " << skipped_ << " skipped, " << failures_ << " different; " << refused_ << " refused, " << calls_ << " calls of translated code\n";
+        return failures_ == 0 && refused_ == 0 && calls_ > static_cast<std::uint64_t>(checked_) && checked_ > (single * static_cast<int>(bodies_.size()) + programs) / 2;
     }
 
 private:
@@ -105,8 +110,13 @@ private:
 
     std::uint8_t* memory(std::uint32_t address, std::uint32_t size) { return rt_.memory().raw_pointer(address, size); }
 
-    void restart() {
+    void count() {  // before the numbers are cleared
         refused_ += regionjit::stats().failed;
+        calls_ += regionjit::stats().calls;
+    }
+
+    void restart() {
+        count();
         next_ = kCode;
         regionjit::start(rt_, {.code_start = kCode, .code_end = kCode + kCodeSize, .threshold = 1, .background = false});
     }
@@ -255,7 +265,7 @@ private:
             const std::uint32_t old = std::exchange(program[i], 0u);
             if (old == 0) continue;
             std::memcpy(memory(next_, size), program.data(), size);
-            refused_ += regionjit::stats().failed;
+            count();
             regionjit::start(rt_, {.code_start = kCode, .code_end = kCode + kCodeSize, .threshold = 1, .background = false});
             const std::string now = compare_runs(before, size);
             if (now.empty() || now == kNotEnded) program[i] = old;
@@ -323,14 +333,23 @@ private:
     int skipped_ = 0;
     int failures_ = 0;
     std::uint64_t refused_ = 0;
+    std::uint64_t calls_ = 0;
 };
 
 }  // namespace
 
 int main(int argc, char** argv) {
     g_random.seed(argc > 1 ? static_cast<std::uint32_t>(std::atoi(argv[1])) : 2005);
+#ifndef __EMSCRIPTEN__
+    const auto machine = UnicornMachine::create();
+    regionjit::set_arm64_machine(machine.get());
     if (!regionjit::available()) {
-        std::cout << "WebAssembly cannot be generated here\n";
+        std::cout << "SKIPPED: this processor is not ARM64, and BDU2K5_UNICORN is not set\n";
+        return 77;
+    }
+#endif
+    if (!regionjit::available()) {
+        std::cout << "no code can be generated here\n";
         return 1;
     }
     return Tester().run(40, 3000) ? 0 : 1;

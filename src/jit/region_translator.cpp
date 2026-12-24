@@ -553,10 +553,10 @@ private:
         }
         eat_prefixes();
     }
-    void clamp(float low) {  // not a number becomes `low`
+    void clamp(float low) {  // not a number becomes `low`, and -0 stays
         const std::uint32_t x = temporary(F32, 0);
         code_.set(x);
-        code_.get(x); code_.f32(low); code_.get(x); code_.f32(low); code_.op(F32Gt, Select); code_.set(x);
+        code_.get(x); code_.f32(low); code_.get(x); code_.f32(low); code_.op(F32Ge, Select); code_.set(x);
         code_.get(x); code_.f32(1.0f); code_.get(x); code_.f32(1.0f); code_.op(F32Lt, Select);
     }
     void sum_of_products(const std::array<Lane, 4>& a, const std::array<Lane, 4>& b, std::uint32_t n) {

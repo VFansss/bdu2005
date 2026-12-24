@@ -1,16 +1,30 @@
 // SPDX-License-Identifier: MIT
 #include "region_jit.hpp"
 
+#include "arm64_compiler.hpp"
 #include "region_translator.hpp"
 
 #include "psprecomp/interpreter.hpp"
 
 #include <algorithm>
+#include <array>
+#include <bit>
+#include <cstring>
 #include <deque>
+#include <exception>
+#include <memory>
 #include <stdexcept>
+#include <utility>
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
+#elif defined(__aarch64__) && !defined(_WIN32)
+#include <sys/mman.h>
+#include <unistd.h>
+#ifdef __APPLE__
+#include <libkern/OSCacheControl.h>
+#include <pthread.h>
+#endif
 #endif
 
 namespace regionjit {
@@ -19,7 +33,6 @@ namespace {
 using Function = std::uint32_t (*)(std::uint32_t block);
 
 constexpr std::uint32_t kDispatches = 512;  // regions run before the host looks at the clock
-constexpr std::size_t kModuleRegions = 64;   // more would delay the first of them
 constexpr std::uint16_t kNever = 0xFFFF;
 
 struct Entry {
@@ -34,21 +47,20 @@ struct Engine {
     std::vector<Entry> entries;        // one for each word of code
     std::vector<bool> registered;      // the same: functions of the host
     std::vector<std::uint32_t> wanted;
-    std::deque<psprecomp::DecodedInstruction> kept;  // for the helper: their addresses must not change
+    std::deque<psprecomp::DecodedInstruction> kept;  // for the helper, which gets the position
     std::map<int, std::vector<std::vector<std::uint32_t>>> compiling;  // module -> blocks of its regions
     int next_module = 1;
     bool counting = false;
     Stats stats;
+    std::exception_ptr failure;  // of a helper, thrown again when the generated code has returned
 };
 Engine g;
 
 std::uint32_t index_of(std::uint32_t pc) { return (pc - g.config.code_start) >> 2; }
 bool is_code(std::uint32_t pc) { return pc >= g.config.code_start && pc < g.config.code_end && (pc & 3) == 0; }
 
-#ifdef __EMSCRIPTEN__
-
 std::uint32_t run_instruction(std::uint32_t instruction, std::uint32_t pc) {
-    const auto& d = *reinterpret_cast<const psprecomp::DecodedInstruction*>(static_cast<std::uintptr_t>(instruction));
+    const auto& d = g.kept[instruction];
     if (g.counting) ++g.stats.helpers[static_cast<int>(d.kind)];
     return psprecomp::interpret_instruction(*g.runtime, g.runtime->cpu(), d, pc) ? 1 : 0;
 }
@@ -70,6 +82,10 @@ std::uint32_t slow_memory(std::uint32_t kind, std::uint32_t address, std::uint32
     }
     return 0;
 }
+
+#ifdef __EMSCRIPTEN__
+
+constexpr std::size_t kModuleRegions = 64;  // more would delay the first of them
 
 EM_JS(int, regionjit_pages, (), { return wasmMemory.buffer.byteLength / 65536; });
 EM_JS(int, regionjit_shared, (), { return typeof SharedArrayBuffer !== "undefined" && wasmMemory.buffer instanceof SharedArrayBuffer ? 1 : 0; });
@@ -123,6 +139,170 @@ void ready(int module, std::uint32_t first) {
     g.compiling.erase(it);
 }
 
+#else
+
+// ---- ARM64 ----
+
+constexpr std::size_t kCodeMemory = 32u << 20;
+constexpr std::size_t kRegionsPerFrame = 24;  // each takes a fraction of a millisecond, and the game waits
+
+/// Memory for the generated code. Where the system does not allow writing and running at the same time, it switches.
+class CodeMemory {
+public:
+    CodeMemory() {
+#if defined(__aarch64__) && !defined(_WIN32)
+        int flags = MAP_PRIVATE | MAP_ANONYMOUS;
+#ifdef __APPLE__
+        flags |= MAP_JIT;
+#endif
+        void* p = mmap(nullptr, kCodeMemory, PROT_READ | PROT_WRITE | PROT_EXEC, flags, -1, 0);
+#ifndef __APPLE__
+        if (p == MAP_FAILED) {
+            p = mmap(nullptr, kCodeMemory, PROT_READ | PROT_WRITE, flags, -1, 0);
+            if (p != MAP_FAILED && mprotect(p, kCodeMemory, PROT_READ | PROT_EXEC) != 0) {
+                munmap(p, kCodeMemory);
+                p = MAP_FAILED;
+            }
+            switches_ = true;
+        }
+#endif
+        if (p != MAP_FAILED) data_ = static_cast<std::uint8_t*>(p);
+#endif
+    }
+    ~CodeMemory() {
+#if defined(__aarch64__) && !defined(_WIN32)
+        if (data_ != nullptr) munmap(data_, kCodeMemory);
+#endif
+    }
+    CodeMemory(const CodeMemory&) = delete;
+    CodeMemory& operator=(const CodeMemory&) = delete;
+
+    [[nodiscard]] std::uint8_t* data() const { return data_; }
+    bool write([[maybe_unused]] std::size_t at, [[maybe_unused]] const std::vector<std::uint32_t>& words) {
+#if defined(__aarch64__) && !defined(_WIN32)
+        const std::size_t size = words.size() * 4;
+#ifdef __APPLE__
+        pthread_jit_write_protect_np(0);
+        std::memcpy(data_ + at, words.data(), size);
+        pthread_jit_write_protect_np(1);
+        sys_icache_invalidate(data_ + at, size);
+#else
+        const auto page = static_cast<std::size_t>(sysconf(_SC_PAGESIZE));
+        const std::size_t from = at / page * page;
+        const std::size_t length = at + size - from;
+        if (switches_ && mprotect(data_ + from, length, PROT_READ | PROT_WRITE) != 0) return false;
+        std::memcpy(data_ + at, words.data(), size);
+        if (switches_ && mprotect(data_ + from, length, PROT_READ | PROT_EXEC) != 0) return false;
+        __builtin___clear_cache(reinterpret_cast<char*>(data_ + at), reinterpret_cast<char*>(data_ + at + size));
+#endif
+        return true;
+#else
+        return false;
+#endif
+    }
+
+private:
+    std::uint8_t* data_ = nullptr;
+    [[maybe_unused]] bool switches_ = false;
+};
+
+Arm64Machine* g_machine = nullptr;
+
+struct Arm64 {
+    std::unique_ptr<CodeMemory> own;
+    std::vector<std::uint32_t> emulated;  // instead of `own`, with a machine
+    std::uint8_t* code = nullptr;
+    std::size_t used = 0;  // words
+    arm64::Stubs stubs;
+    arm64::Links links;
+    std::vector<arm64::Entry> entries;
+};
+Arm64 a;
+
+/// A C++ exception cannot cross the generated code: it waits here.
+template <typename F> std::uint32_t guarded(F&& f) {
+    try {
+        return f();
+    } catch (...) {
+        if (!g.failure) g.failure = std::current_exception();
+        return 0;
+    }
+}
+std::uint32_t guarded_instruction(std::uint32_t instruction, std::uint32_t pc, std::uint32_t) {
+    return guarded([&] { return run_instruction(instruction, pc); });
+}
+std::uint32_t guarded_memory(std::uint32_t kind, std::uint32_t address, std::uint32_t value) {
+    return guarded([&] { return slow_memory(kind, address, value); });
+}
+
+bool write_code(std::size_t at, const std::vector<std::uint32_t>& words) {
+    if (g_machine == nullptr) return a.own->write(at * 4, words);
+    std::copy(words.begin(), words.end(), a.emulated.begin() + static_cast<std::ptrdiff_t>(at));
+    g_machine->changed(a.code + at * 4, words.size() * 4);
+    return true;
+}
+
+void start_arm64() {
+    auto& memory = g.runtime->memory();
+    a.entries.assign(g.entries.size(), {});
+    if (g_machine != nullptr) {
+        a.emulated.assign(kCodeMemory / 4, 0);
+        a.code = reinterpret_cast<std::uint8_t*>(a.emulated.data());
+    } else {
+        if (!a.own) a.own = std::make_unique<CodeMemory>();
+        a.code = a.own->data();
+    }
+    if (a.code == nullptr) return;
+    a.links = {&g.runtime->cpu(), memory.raw_pointer(0x08000000, memory.size()), a.entries.data(), 0};
+    std::array<std::uint64_t, 2> functions{};
+    if (g_machine == nullptr)
+        functions = {reinterpret_cast<std::uintptr_t>(&guarded_instruction), reinterpret_cast<std::uintptr_t>(&guarded_memory)};
+    a.stubs = arm64::make_stubs(g.config.code_start, static_cast<std::uint32_t>(g.entries.size()), memory.size(), functions);
+    a.used = a.stubs.code.size();
+    if (g_machine != nullptr) {
+        const std::uint8_t* const places[2] = {a.code + a.stubs.place[0] * 4, a.code + a.stubs.place[1] * 4};
+        const Arm64Machine::Helper helpers[2] = {&guarded_instruction, &guarded_memory};
+        g_machine->prepare(a.code, kCodeMemory, places, helpers);
+        g_machine->share(a.links.context, sizeof(psprecomp::AllegrexContext));
+        g_machine->share(a.links.ram, memory.size());
+        g_machine->share(a.entries.data(), a.entries.size() * sizeof(arm64::Entry));
+        g_machine->share(&a.links, sizeof a.links);
+    }
+    if (!write_code(0, a.stubs.code)) a.code = nullptr;
+}
+
+void add_region(const Region& region) {
+    const auto made = arm64::compile(region.function.data, region.blocks.size(), g.runtime->memory().size(), a.stubs, static_cast<std::uint32_t>(a.used));
+    if (made.code.empty() || (a.used + made.code.size()) * 4 > kCodeMemory || !write_code(a.used, made.code)) {
+        ++g.stats.failed;
+        return;
+    }
+    for (std::size_t b = 0; b < region.blocks.size(); ++b) {
+        auto& entry = a.entries[index_of(region.blocks[b])];
+        if (entry.code == nullptr) entry.code = a.code + (a.used + made.entries[b]) * 4;
+    }
+    a.used += made.code.size();
+    ++g.stats.modules;
+    g.stats.bytes += made.code.size() * 4;
+}
+
+/// Runs translated code from `code` on. Returns as a region does; `left` is how many more may run.
+std::uint32_t enter(const void* code, std::uint32_t& left) {
+    a.links.dispatches = left;
+    const std::uint8_t* const function = a.code + a.stubs.enter * 4;
+    std::uint32_t next = 0;
+    if (g_machine != nullptr) {
+        next = g_machine->call(function, code, &a.links);
+    } else {
+        using Enter = std::uint32_t (*)(const void*, arm64::Links*);
+        next = reinterpret_cast<Enter>(reinterpret_cast<std::uintptr_t>(function))(code, &a.links);
+    }
+    g.stats.calls += left - a.links.dispatches;
+    left = a.links.dispatches;
+    if (g.failure) std::rethrow_exception(std::exchange(g.failure, nullptr));
+    return next;
+}
+
 #endif
 
 }  // namespace
@@ -130,8 +310,12 @@ void ready(int module, std::uint32_t first) {
 bool available() {
 #ifdef __EMSCRIPTEN__
     return regionjit_can_compile() != 0;
+#elif defined(__aarch64__) && !defined(_WIN32)
+    if (g_machine != nullptr) return true;
+    static const bool allowed = CodeMemory().data() != nullptr;
+    return allowed;
 #else
-    return false;
+    return g_machine != nullptr;
 #endif
 }
 
@@ -145,21 +329,24 @@ void start(psprecomp::Runtime& runtime, const Config& config) {
     g.entries.resize(words);
     g.registered.resize(words);
     for (std::size_t i = 0; i < words; ++i) g.registered[i] = runtime.has_function(config.code_start + static_cast<std::uint32_t>(i) * 4);
+#ifndef __EMSCRIPTEN__
+    start_arm64();
+#endif
 }
 
 void compile_pending() {
-#ifdef __EMSCRIPTEN__
     Environment e;
     e.read_code = [](std::uint32_t pc) { return g.runtime->memory().aot_load32(pc); };
     e.is_code = is_code;
     e.is_registered = [](std::uint32_t pc) { return is_code(pc) && g.registered[index_of(pc)]; };
     e.keep = [](const psprecomp::DecodedInstruction& d) {
         g.kept.push_back(d);
-        return static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(&g.kept.back()));
+        return static_cast<std::uint32_t>(g.kept.size() - 1);
     };
     auto& memory = g.runtime->memory();
-    e.context = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(&g.runtime->cpu()));
     e.ram_size = memory.size();
+#ifdef __EMSCRIPTEN__
+    e.context = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(&g.runtime->cpu()));
     e.ram = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(memory.raw_pointer(0x08000000, e.ram_size)));
 
     for (std::size_t from = 0; from < g.wanted.size(); from += kModuleRegions) {
@@ -182,8 +369,22 @@ void compile_pending() {
         regionjit_compile(module.data(), static_cast<int>(module.size()), static_cast<int>(regions.size()), id, g.config.background ? 1 : 0,
                           reinterpret_cast<void*>(&run_instruction), reinterpret_cast<void*>(&slow_memory));
     }
-#endif
     g.wanted.clear();
+#else
+    e.context = arm64::kContextWindow;
+    e.ram = arm64::kRamWindow;
+    const std::size_t count = g.config.background ? std::min(kRegionsPerFrame, g.wanted.size()) : g.wanted.size();
+    if (a.code != nullptr) {
+        for (std::size_t i = 0; i < count; ++i) {
+            const Region region = translate(e, g.wanted[i]);
+            if (region.function.data.empty()) continue;
+            ++g.stats.regions;
+            g.stats.blocks += region.blocks.size();
+            add_region(region);
+        }
+    }
+    g.wanted.erase(g.wanted.begin(), g.wanted.begin() + static_cast<std::ptrdiff_t>(count));
+#endif
 }
 
 void run(psprecomp::Runtime& runtime, psprecomp::AllegrexContext& ctx) {
@@ -199,6 +400,17 @@ void run(psprecomp::Runtime& runtime, psprecomp::AllegrexContext& ctx) {
             const std::uint32_t at = index_of(pc);
             if (i != 0 && g.registered[at]) return;
             Entry& e = g.entries[at];
+#ifndef __EMSCRIPTEN__
+            if (a.entries[at].code != nullptr && !interpret) {
+                std::uint32_t left = kDispatches - i;
+                const std::uint32_t next = enter(a.entries[at].code, left);
+                ctx.pc = next & ~3u;
+                if ((next & kFailed) != 0) return;
+                interpret = (next & kPrefixPending) != 0;
+                i = kDispatches - left - 1;  // the loop adds the last one
+                continue;
+            }
+#endif
             if (e.function != nullptr && !interpret) {
                 ++g.stats.calls;
                 const std::uint32_t next = e.function(e.block);
@@ -223,6 +435,12 @@ void run(psprecomp::Runtime& runtime, psprecomp::AllegrexContext& ctx) {
 
 Stats stats() { return g.stats; }
 void count_helpers(bool on) { g.counting = on; }
+
+#ifndef __EMSCRIPTEN__
+void set_arm64_machine(Arm64Machine* machine) { g_machine = machine; }
+#else
+void set_arm64_machine(Arm64Machine*) {}
+#endif
 
 }  // namespace regionjit
 
