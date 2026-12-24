@@ -78,7 +78,7 @@ The names are those of the game's menus and texts. In brackets the name in the p
 | <img src="../media/minigames/mirrors.png" width="240" alt="Mirrors"> | Mirrors (`Mirror`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Opens | Story, Arcade, Special |  |
 | <img src="../media/minigames/pulleys.png" width="240" alt="Pulleys, gears and belts"> | Pulleys, gears and belts (`Pulley`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Opens | Story, Arcade, Special |  |
 | <img src="../media/minigames/balls.png" width="240" alt="Balls"> | Balls (`Ball`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Opens | Story, Arcade, Special |  |
-| <img src="../media/minigames/detonator-rods.png" width="240" alt="Detonator Rods"> | Detonator Rods (`DetonatorRods`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Opens | Story | One in every bomb of the story |
+| <img src="../media/minigames/detonator-rods.png" width="240" alt="Detonator Rods"> | Detonator Rods (`DetonatorRods`) | **Yes**: drag a rod down, tap beside it to turn | ☐ Windows<br>☐ Web<br>☐ Android<br>☐ Touch | Opens | Opens | Story | One in every bomb of the story |
 | <img src="../media/minigames/robot.png" width="240" alt="Robot"> | Robot (`Robot`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Untested | Story, Arcade, Special |  |
 | <img src="../media/minigames/train.png" width="240" alt="Train"> | Train (`Train`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Untested | Story, Arcade, Special |  |
 | <img src="../media/minigames/maze-chase.png" width="240" alt="Maze Chase"> | Maze Chase (`MazeChaseFollow`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Untested | Story, Arcade, Special |  |
@@ -93,7 +93,7 @@ The names are those of the game's menus and texts. In brackets the name in the p
 
 Also in the program, but not seen in any mode: `Mole`, `Jigsaw` and `Difference`. "Spot The Difference" has a text. Probably left out of the game.
 
-Wires, Detonator Lasers and Deflector can also be played by touching the picture. Tried with the mouse (Wires) and with touch events (Wires, Deflector) on Windows, with touch events in the browser (Wires), and without a window for all three, in Special, Arcade and in Bomb 10 of the story. The owner played all three by touch on a phone. Moving the detectors was tried without a window only.
+Wires, Detonator Lasers and Deflector can also be played by touching the picture. Tried with the mouse (Wires) and with touch events (Wires, Deflector) on Windows, with touch events in the browser (Wires), and without a window for all three, in Special, Arcade and in Bomb 10 of the story. The owner played all three by touch on a phone. Moving the detectors was tried without a window only. Detonator Rods, the menus and the choice of a module were tried without a window only: Bomb 1 to "Mission Complete", with its other modules skipped by debug mode.
 
 ## Android
 

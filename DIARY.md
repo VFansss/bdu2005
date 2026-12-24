@@ -151,3 +151,9 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - New profiles can have a name at last. Windows was the hard one: a gamepad cannot type, so there is a small keyboard on the screen, drawn by us. The phone has its own window and the page another. The game used to propose "Player", which everybody would have had to delete first: now it is only a grey hint.
 - Bombs 8 and 9 were never blocked. My automatic player pressed at random, too fast, and did not know that some modules are locked until the one beside them is defused. This time I walked through them step by step and both reached "Mission Complete", with a short scene after the ninth that nobody had seen here: the team flies away, one of them seasick.
 - Wrote down the theme in `DESIGN.md`, with what the owner rejected and why. A test compares its colours with those of the page and of the app, so that they cannot drift apart in silence.
+
+### After dinner: the whole game with one finger
+- The owner asked how one could possibly choose the modules of a bomb without buttons. By touching the bomb: the arrows, the module in the middle, or dragging it. And since the menus are few, those too, with YES and NO, the volume and the records.
+- The detonator at the end is now what it looks like: rods to pull with a finger. A bomb went from the title to "Mission Complete" without a button, except for the one that skips the scene and the modules that I did not play.
+- Trying every menu paid off. Taps were lost while a menu was still appearing, YES counted as NO, BACK did not leave the records, and on the last screen the entries were not where I thought they were.
+- During a scene all the buttons go away, and START becomes SKIP.

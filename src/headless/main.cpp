@@ -122,6 +122,7 @@ int run(const Options& o) {
     while (alive && frame < o.frames && ms_since(began) < o.seconds * 1000.0) {
         bdu2k5::Pad pad = o.script.at(frame);
         if (!o.remote.empty() && !remote.next(pad)) break;
+        session.read_finger(pad);
         session.set_pad(pad);
         const auto frame_began = Clock::now();
         const std::uint64_t interpreted_before = regionjit::stats().interpreted;

@@ -99,7 +99,9 @@ void show_picture() {
 bool run_vblank(double pause_ms) {
     auto& kernel = g.session->kernel();
     const double began = emscripten_get_now();
-    g.session->set_pad(g.pad);
+    bdu2k5::Pad pad = g.pad;
+    g.session->read_finger(pad);
+    g.session->set_pad(pad);
     const bool alive = g.session->frame(bdu2k5::kFrameBudgetMs);
     const double all = emscripten_get_now() - began;
     if (g.picture.empty())

@@ -529,8 +529,11 @@ let minigame = null;  // the one whose buttons are shown
 fetch("controls.json").then((r) => r.json()).then((c) => { controls = c; }, (e) => console.warn("controls.json:", e));
 let finger = null;  // on the picture: { id, x, y } in pixels of 480x272, for the puzzles that can be touched
 
-/** In the minigames played on the picture, some taps on it send the buttons away, except Start; the hand brings them back. */
+let onPicture = false;  // the player touches the picture, and wants no buttons where it can be touched
+
+/** Where the picture itself can be touched, some taps on it send the buttons away, except Start; the hand brings them back. */
 function putAway(away) {
+  onPicture = away;
   taps = 0;
   $("touch").classList.toggle("away", away);
 }
@@ -558,8 +561,11 @@ function chooseButtons() {
   const now = Module.UTF8ToString(Module._bdu_minigame());
   if (now === minigame) return;
   minigame = now;
-  if (!controls.touch.includes(now)) putAway(false);
-  const shown = [...controls.always, ...(controls.minigames[now] ?? controls.menus)];
+  const scene = now === "Scene";  // only a way to skip it
+  $("touch").classList.toggle("scene", scene);
+  $("btn-touch-start").textContent = scene ? "Skip" : "Start";
+  if (now && !scene) $("touch").classList.toggle("away", onPicture && controls.touch.includes(now));  // not while loading
+  const shown = scene ? controls.scenes : [...controls.always, ...(controls.minigames[now] ?? controls.menus)];
   for (const element of document.querySelectorAll("#touch [data-name]")) element.classList.toggle("unused", !shown.includes(element.dataset.name));
 }
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game_state.hpp"
+
 #include "psprecomp/guest_memory.hpp"
 
 #include <array>
@@ -35,11 +37,9 @@ public:
     std::optional<Change> update(psprecomp::GuestMemory& memory, std::uint32_t& buttons, const std::vector<Row>& rows);
 
 private:
-    bool find_menu(const psprecomp::GuestMemory& memory);
     void write_texts(psprecomp::GuestMemory& memory, const std::vector<Row>& rows);
 
-    std::uint32_t menu_ = 0;     // the game's menu object, once found
-    std::uint32_t scan_ = 0;     // where the search goes on at the next frame
+    MenuFinder menu_;
     std::uint32_t before_ = 0;   // buttons of the previous frame
     std::uint32_t ignored_ = 0;  // buttons to hide until they are released
     std::array<std::string, kMaxRows> written_;

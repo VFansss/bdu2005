@@ -77,33 +77,40 @@ Criteria:
 - Only the buttons that serve are shown, so that the picture stays free. START, Cross, Triangle and the D-pad are always there. Menus show everything except L, R and the stick. Each minigame adds its own. There is no LITE/FULL choice.
 - A file says what each minigame shows.
 - Using real buttons (gamepad or keyboard) hides them all. On Android HOLD MENU and the frame rate stay. A touch anywhere else brings them back.
-- Only in the minigames that can be played on the picture (Wires, Deflector, Detonator Lasers), four taps on it, without using a button in between, make them fade away: START stays, with HOLD MENU and the frame rate. A small hand at the top left brings the others back, and so do menus, pauses and other minigames. So the player also learns which minigames can be touched.
+- Only where the picture itself can be touched (menus, the choice of a module, and the minigames of "Touching the game"), four taps on it, without using a button in between, make them fade away: START stays, with HOLD MENU and the frame rate. A small hand at the top left brings the others back for good. In the other minigames they come back by themselves, and go away again after them. So the player also learns which minigames can be touched.
+- In the scenes that the game draws between bombs there is only SKIP, in the place of START, where it covers nothing. It is Start, which skips them on the PSP too.
 - Android: the frame rate and the amount of translated code are at the top, as in hell2k. FPS COUNTER in the OPTIONS menu hides them.
 
 How it is made:
-- `config/controls.json`: `always`, `menus` (also scenes and pauses), `touch` (where they may hide) and `minigames`, by the names of `src/game/minigames.hpp`. The first list comes from the texts of the game's own tutorials. It is in the APK and beside the page.
-- The program knows the minigame from the object that the game updates (`DirectTouch::minigame`).
+- `config/controls.json`: `always`, `menus` (also pauses), `scenes`, `touch` (where they may hide) and `minigames`, by the names of `src/game/minigames.hpp`. The first list comes from the texts of the game's own tutorials. It is in the APK and beside the page.
+- The program knows the minigame from the object that the game updates (`DirectTouch::minigame`), and menus, scenes and the bomb seen from outside from the objects that exist (`src/game/game_state.cpp`).
 - Android: `TouchOverlayView.java`, adapted from hell2k. In debug mode a DEFUSE button replaces L, R and SELECT together, which a minigame may hide. Web: `chooseButtons`, `showButtons` and `putAway` in `web/app.js`.
 
-## Touching the puzzles
-**Status: done** on Windows, web and Android, with a finger or the mouse. The owner tried the three puzzles on a phone and keeps them: "incredibly more comfortable". Moving the detectors is new and waits for the phone.
+## Touching the game
+**Status: done** on Windows, web and Android, with a finger or the mouse. The owner tried the first three puzzles on a phone and keeps them: "incredibly more comfortable". Detectors, menus, the choice of a module and Detonator Rods are new and wait for the phone.
 
 Criteria:
 - Puzzles that suit it are played with a finger on the picture: tap a square to turn it by 90 degrees, drag the mirror sideways.
+- A bomb of the story can be reached, and its modules chosen, without any button on the screen: menus, briefing, the bomb seen from outside, pause and results.
 - It keeps working later in the game, where the board is larger and seen from another place.
 - The buttons go on working as before.
 
-| Puzzle | Finger |
+| Where | Finger |
 | --- | --- |
 | Wires | A tap turns the tile |
 | Detonator Lasers | A tap is Cross on that cell. On the rail, beside a detector, the nearest detector goes there, and follows the finger |
 | Deflector | The mirror follows the finger, at the game's own speed |
+| Detonator Rods | Dragging down pulls the rod in front, as far as the finger goes. It slides back when released, as in the game. A tap beside it, or a swipe, turns to the next rod |
+| Menus | The entry under the finger is selected, and chosen when the finger is lifted. BACK and SELECT at the bottom work. The volume follows the finger. Where there is nothing to choose, a tap goes on |
+| Choosing a module | A tap on an arrow, or on the module beside it, goes there; in the middle it opens the module. The bomb can also be dragged |
 
 How it is made:
 - `src/game/direct_touch.cpp`. Nothing is measured on the picture: at every touch it reads from the game's memory where the camera and each piece are, and works out which piece is under the finger. Tried with 15, 45 and 65 tiles.
 - It then presses the PSP's buttons, so the game does the rest: light, sound and rules. For a tap it puts the cursor beside the piece, takes one step with a direction and presses Cross, about a fifth of a second in all. A second tap waits for the first.
 - The mirror is heavy in the game, and keeps its weight: it is steered with left and right, braking in time to stop under the finger.
 - A detector is selected with L and moved with the D-pad, five places on each rail.
+- Menus: `src/game/menu_touch.cpp` reads the entries, where they are, which are grey and which lies beside which, and presses the directions of the shortest way, then Cross. A tap while a menu appears waits for it. On the bomb, up to three steps wait, because the game ignores the buttons while it turns.
+- The rods: the camera comes closer during a pull, so the finger counts from where it came down, 68 pixels for a whole rod, and the stick is held until the rod is there.
 - A tap outside the board does nothing.
 - To test it without a touch screen, the text commands `touch` and `drag` of `--remote` send SDL's touch events to the Windows program.
 

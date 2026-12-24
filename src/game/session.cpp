@@ -4,6 +4,7 @@
 #include "bomb_seed.hpp"
 #include "cheats.hpp"
 #include "options_menu.hpp"
+#include "player_name.hpp"
 #include "smart_bomb.hpp"
 
 #include "jit_engine.hpp"
@@ -103,8 +104,19 @@ void Session::set_jit(bool on) {
     psprecomp::set_runtime_missing_code_handler(translating_ ? &regionjit::run : &pspvjit::execute_jit_or_interpret);
 }
 
-void Session::set_pad(Pad pad) {
-    if (cheats_ready_) touch_.apply(runtime_->memory(), pad);
+void Session::read_finger(Pad& pad) {
+    if (!cheats_ready_) return;
+    // While the player types a name, and until the finger that typed is lifted, there is no finger for the game.
+    typing_ = name_request().has_value() || (typing_ && pad.finger);
+    Pad seen = pad;
+    if (typing_) seen.finger = false;
+    touch_.apply(runtime_->memory(), seen);
+    pad.buttons = seen.buttons;
+    pad.x = seen.x;
+    pad.y = seen.y;
+}
+
+void Session::set_pad(const Pad& pad) {
     kernel_->set_pad(pad.buttons, pad.x, pad.y);
 }
 

@@ -4,6 +4,7 @@
 #include "debug_mode.hpp"
 #include "direct_touch.hpp"
 #include "frame_rate.hpp"
+#include "menu_touch.hpp"
 #include "options_menu.hpp"
 #include "player_name.hpp"
 #include "smart_bomb.hpp"
@@ -12,6 +13,8 @@
 
 #include "psprecomp/runtime.hpp"
 
+#include <array>
+#include <bit>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -20,6 +23,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -88,6 +92,127 @@ struct SystemKeyboard {
     }
 };
 
+void test_menu_touch(psprecomp::Runtime& rt) {
+    psprecomp::GuestMemory& memory = rt.memory();
+    constexpr std::uint32_t kMenu = 0x08C10000, kData = 0x08D00000, kEntries = 0x08D10000, kObjects = 0x08C18000, kObject = 0x08D20000;
+    const auto put = [&](std::uint32_t address, float value) { memory.store32(address, std::bit_cast<std::uint32_t>(value)); };
+    // As the game leaves it in memory: name, anchor, place, align, then the entries above, below, left and right.
+    std::uint32_t count = 0;
+    const auto add = [&](std::uint32_t name, bool open, std::uint32_t anchor, float x, float y, std::uint32_t align, std::array<std::uint32_t, 4> links) {
+        const std::uint32_t at = kEntries + count * 0x1B8;
+        memory.store32(at, open ? 0x41F : 0x41D);
+        memory.store32(at + 0x4, anchor);
+        memory.store32(at + 0x8, name);
+        put(at + 0x10, x);
+        put(at + 0x24, y);
+        put(at + 0xC4, 1);
+        put(at + 0xD0, 0);
+        memory.store32(at + 0x140, align);
+        for (std::uint32_t i = 0; i < 4; ++i) memory.store32(at + 0x168 + i * 4, links[i]);
+        memory.store32(kData + 0x7C64 + count * 4, at);
+        memory.store32(kData + 0x7D20, ++count);
+    };
+    const auto open_menu = [&](std::uint32_t name) {
+        memory.store32(kData, name);
+        memory.store32(kData + 0x7D20, count = 0);
+        memory.store32(kData + 0x7D3C, 0);
+    };
+    const auto select = [&](std::uint32_t name) {
+        for (std::uint32_t i = 0; i < count; ++i)
+            if (memory.load32(kEntries + i * 0x1B8 + 8) == name) memory.store32(kData + 0x7D3C, i);
+    };
+    memory.store32(kMenu + 0x20, 0x089864D0);
+    memory.store32(kMenu + 0x24, kData);
+    memory.store32(kObjects, 0x41738A68);
+    memory.store32(kObjects + 4, 0x773BBCDE);
+    memory.store32(kObjects + 8, 0x783359B2);
+
+    bdu2k5::MenuTouch menus;
+    const auto frame = [&](bool finger, float x, float y) {
+        bdu2k5::Pad pad;
+        pad.finger = finger, pad.finger_x = x, pad.finger_y = y;
+        menus.apply(memory, pad);
+        return pad.buttons;
+    };
+    using Buttons = std::vector<std::uint32_t>;
+    // What a tap presses. The game answers a direction by selecting the entry of that link.
+    const auto play = [&](int frames, const auto& finger) {
+        Buttons buttons;
+        std::uint32_t before = 0;
+        for (int i = 0; i < frames; ++i) {
+            const auto [down, x, y] = finger(i);
+            const std::uint32_t now = frame(down, x, y);
+            if (now != 0 && before == 0) {
+                buttons.push_back(now);
+                const std::uint32_t at = kEntries + memory.load32(kData + 0x7D3C) * 0x1B8;
+                const std::uint32_t link = now == 0x10 ? 0 : now == 0x40 ? 1 : now == 0x80 ? 2 : now == 0x20 ? 3 : 4;
+                if (link < 4 && memory.load32(kData) != 0 && memory.load32(at + 0x168 + link * 4) != 0) select(memory.load32(at + 0x168 + link * 4));
+            }
+            before = now;
+        }
+        return buttons;
+    };
+    using Finger = std::tuple<bool, float, float>;
+    const auto tap = [&](float x, float y) { return play(120, [&](int i) { return Finger{i < 4, x, y}; }); };
+
+    open_menu(1);
+    add(10, true, 0, 0, -0.1F, 34, {0, 11, 0, 0});
+    add(11, true, 0, 0, 0, 34, {10, 12, 0, 0});
+    add(12, true, 6, -0.1F, 0.7F, 36, {11, 13, 0, 0});  // right of the screen, from the top
+    add(13, false, 0, 0, 0.35F, 34, {12, 0, 0, 0});     // grey
+    add(0x536E4DD3, true, 8, 0.52F, -0.052F, 33, {});
+    for (int i = 0; i < 60; ++i) frame(false, 0, 0);
+    check(menus.name() == "Menu", "a menu is found");
+    check(tap(240, 109) == Buttons{0x4000}, "the selected entry is chosen at once");
+    check(tap(440, 190) == Buttons{0x40, 0x40, 0x4000}, "another one after the steps to it, also at the edge of the screen");
+    check(tap(240, 231).empty() && tap(40, 20).empty(), "nothing for a grey entry or an empty place");
+    check(tap(400, 257) == Buttons{0x1000}, "BACK");
+    check(play(60, [](int) { return Finger{true, 240, 109}; }) == Buttons{0x10, 0x10}, "a finger that stays down only selects");
+    check(play(60, [](int) { return Finger{false, 0, 0}; }) == Buttons{0x4000}, "and chooses when it is lifted");
+    put(kEntries + 0xD0, 2);
+    check(tap(240, 109).empty(), "a menu that is appearing does not listen");
+    put(kEntries + 0xD0, 0);
+    check(play(60, [](int) { return Finger{false, 0, 0}; }) == Buttons{0x4000}, "the tap waits for it");
+
+    open_menu(2);
+    add(20, true, 0, 0.15F, 0.1F, 34, {0, 0, 21, 0});
+    add(21, true, 0, -0.15F, 0.1F, 34, {0, 0, 0, 20});
+    frame(false, 0, 0);
+    check(tap(199, 163) == Buttons{0x80, 0x4000}, "YES, beside NO");
+    check(tap(281, 163) == Buttons{0x20, 0x4000}, "and NO");
+
+    open_menu(3);
+    add(30, true, 0, 0, 0, 34, {});
+    frame(false, 0, 0);
+    check(tap(240, 200) == Buttons{0x8}, "a text without choices: Start");
+
+    open_menu(0x344B979C);
+    add(0x536E4DD3, true, 8, 0.52F, -0.052F, 33, {});
+    put(kData + 0x7D4C, 1);
+    frame(false, 0, 0);
+    frame(true, 200, 133);
+    check(frame(true, 200, 133) == 0x80, "the volume goes to the finger");
+    put(kData + 0x7D4C, 0.27F);
+    for (int i = 0; i < 8; ++i) frame(true, 200, 133);  // the end of that press
+    check(play(60, [](int i) { return Finger{i < 30, 200, 133}; }).empty(), "and stops there");
+
+    memory.store32(kData, 0);
+    frame(false, 0, 0);
+    check(menus.name().empty() && tap(240, 136).empty(), "nothing while loading");
+    memory.store32(kObjects + 0x48, kObject);
+    memory.store32(kObject + 0x20, 0x08986918);
+    frame(false, 0, 0);
+    check(menus.name() == "Bomb", "the bomb from outside");
+    check(tap(240, 136) == Buttons{0x4000}, "its middle opens the module");
+    check(tap(40, 136) == Buttons{0x80} && tap(440, 136) == Buttons{0x20} && tap(240, 30) == Buttons{0x10} && tap(240, 240) == Buttons{0x40}, "its sides are the arrows");
+    check(play(120, [](int i) { return Finger{i < 20, 240, 136 - 2.5F * static_cast<float>(i)}; }) == Buttons{0x40}, "it follows a finger that drags it");
+    memory.store32(kObjects + 0xAC, kObject + 0x100);
+    memory.store32(kObject + 0x120, 0x0898A6E4);
+    frame(false, 0, 0);
+    check(menus.name() == "Scene" && tap(240, 136).empty(), "a scene is only skipped with the button");
+    for (const std::uint32_t at : {kMenu + 0x20, kObjects, kObjects + 0x48, kObjects + 0xAC}) memory.store32(at, 0);
+}
+
 void test_name(psprecomp::Runtime& rt) {
     {
         SystemKeyboard automatic(rt, "", 11, 10);
@@ -153,6 +278,7 @@ int main() {
           "the PSP has an owner");
     check(call(rt, "sceUtility", 0x34B78343, {1, kOut, 3}) != 0, "a short buffer is refused");
     test_name(rt);
+    test_menu_touch(rt);
 
     // The host's own answers: a read starts, and every question says that it is finished.
     const char* io = "IoFileMgrForUser";
@@ -275,6 +401,30 @@ int main() {
     check(touch(true, 330, 200) == 0x20 && touch(true, 120, 200) == 0x80 && touch(true, 241, 200) == 0 && touch(false, 330, 200) == 0, "the mirror goes to the finger");
     put(kPuzzleObject + 0x14C8, {5});
     check(touch(true, 260, 200) == 0x80, "and brakes before it arrives");
+    // Detonator Rods: two rods, the first in front.
+    memory.store32(kPuzzleObject, 0x08987440);
+    memory.store32(kPuzzleObject + 0x14E4, 2);
+    memory.store32(kPuzzleObject + 0x14E8, 0);
+    for (std::uint32_t i = 0; i < 2; ++i) {
+        put(kPuzzleObject + 0x1234 + i * 0x1C, {-4.5F});
+        memory.store32(kPuzzleObject + 0x123C + i * 0x1C, 1);
+    }
+    const auto stick = [&](bool finger, float x, float y) {
+        memory.store32(0x088002F4, kModule);
+        bdu2k5::Pad pad;
+        pad.finger = finger, pad.finger_x = x, pad.finger_y = y;
+        direct.apply(memory, pad);
+        return pad.y;
+    };
+    touch(false, 0, 0);
+    check(stick(true, 240, 170) == 128 && stick(true, 240, 200) == 255, "a rod is pulled by dragging it down");
+    put(kPuzzleObject + 0x1234, {-2.4F});
+    check(stick(true, 240, 200) == 128 && stick(true, 240, 230) == 255, "as far as the finger went");
+    memory.store32(kPuzzleObject + 0x123C, 0);
+    check(stick(true, 240, 240) == 128 && stick(false, 0, 0) == 128, "and no more when it is out");
+    check(tap(400, 160) == Buttons{0x20} && tap(80, 160) == Buttons{0x80} && tap(240, 160).empty(), "a tap beside it turns to the next one");
+    touch(true, 300, 150);
+    check(touch(true, 200, 150) == 0x20 && tap(240, 160) == Buttons{0x20}, "a swipe turns with the finger");
     memory.store32(kPuzzleObject, 0x12345678);
     check(touch(false, 0, 0) == 0 && touch(true, 240, 136) == 0, "other puzzles ignore it");
     check(direct.minigame().empty(), "and have no name if unknown");

@@ -25,11 +25,19 @@ class ControlsTests(unittest.TestCase):
     def test_every_minigame_of_the_program_is_there(self) -> None:
         source = (ROOT / "src" / "game" / "minigames.hpp").read_text(encoding="utf-8")
         names = set(re.findall(r'"(\w+)"', source.split("kMinigames{")[1].split("};")[0]))
-        self.assertEqual(set(self.controls["minigames"]), names - UNUSED)
+        self.assertEqual(set(self.controls["minigames"]), (names - UNUSED) | {"Bomb"})
 
     def test_the_buttons_hide_only_where_the_picture_can_be_touched(self) -> None:
-        source = (ROOT / "src" / "game" / "direct_touch.cpp").read_text(encoding="utf-8")
-        self.assertEqual(set(self.controls["touch"]), set(re.findall(r'minigame_name\(\w+\) == "(\w+)"', source)))
+        puzzles = (ROOT / "src" / "game" / "direct_touch.cpp").read_text(encoding="utf-8")
+        places = (ROOT / "src" / "game" / "menu_touch.cpp").read_text(encoding="utf-8")
+        names = set(re.findall(r'minigame_name\(\w+\) == "(\w+)"', puzzles)) | set(re.findall(r'case Place::\w+: return "(\w+)"', places))
+        self.assertEqual(set(self.controls["touch"]), names - {"Scene"})
+
+    def test_a_scene_only_has_the_button_that_skips_it(self) -> None:
+        self.assertEqual(self.controls["scenes"], ["start"])
+        java = (ROOT / "android/app/src/main/java/org/bdu2k5/app/GameActivity.java").read_text(encoding="utf-8")
+        for source in (java, (ROOT / "web/app.js").read_text(encoding="utf-8"), (ROOT / "src/game/menu_touch.cpp").read_text(encoding="utf-8")):
+            self.assertIn('"Scene"', source)
 
     def test_android_and_the_page_know_the_same_buttons(self) -> None:
         java = (ROOT / "android/app/src/main/java/org/bdu2k5/app/TouchOverlayView.java").read_text(encoding="utf-8")

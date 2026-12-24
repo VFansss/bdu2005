@@ -58,7 +58,9 @@ public final class TouchOverlayView extends View {
     private int shown = 0;
     private boolean physical = false;  // the player uses real buttons
     private boolean canHide = false;   // only where the picture itself can be touched
-    private boolean away = false;      // the player touches the picture: only START and the hand that brings the others back
+    private boolean onPicture = false;  // the player touches the picture, and wants no buttons where it can be touched
+    private boolean away = false;      // so now there are only START and the hand that brings the others back
+    private boolean scene = false;     // only START, which skips it and says so
     private long awaySince = 0L;
     private int taps = 0;
     private String speed = "";         // text at the top, empty for none
@@ -124,10 +126,17 @@ public final class TouchOverlayView extends View {
         }
     }
 
-    /** The buttons to show, with the names of config/controls.json. `touch`: this minigame is played on the picture too. */
-    public void setShown(Collection<String> names, boolean touch) {
+    /**
+     * The buttons to show, with the names of config/controls.json. `touch`: the picture itself can be touched here.
+     * `loading`: between two places, where the buttons stay as they were.
+     */
+    public void setShown(Collection<String> names, boolean touch, boolean loading, boolean skip) {
         canHide = touch;
-        if (!touch) setAway(false);
+        if (scene != skip) {
+            scene = skip;
+            invalidate();
+        }
+        if (!loading && !skip) setAway(onPicture && touch);
         int now = 0;
         for (String name : names) now |= bit(name);
         if (now == shown) return;
@@ -150,6 +159,11 @@ public final class TouchOverlayView extends View {
         away = now;
         awaySince = SystemClock.uptimeMillis();
         invalidate();
+    }
+
+    private void setOnPicture(boolean now) {
+        onPicture = now;
+        setAway(now);
     }
 
     /** Real buttons hide these ones, except HOLD MENU, until the screen is touched again. */
@@ -308,7 +322,8 @@ public final class TouchOverlayView extends View {
 
         if (!isPadVisible()) return;
 
-        if (isShown(BTN_START)) drawPill(c, startRect, 14f * dp, "START", (currentButtons & BTN_START) != 0, fillPaint, 11f * dp);
+        if (isShown(BTN_START)) drawPill(c, startRect, 14f * dp, scene ? "SKIP" : "START", (currentButtons & BTN_START) != 0, fillPaint, 11f * dp);
+        if (scene) return;
         if (!away) {
             drawPad(c, corner);
             return;
@@ -414,12 +429,12 @@ public final class TouchOverlayView extends View {
                 return true;
             }
             if (physical) {  // the buttons come back, and this touch does not press what could not be seen
-                setAway(false);
+                setOnPicture(false);
                 setPhysical(false);
                 return false;
             }
-            if (away && handRect.contains(x, y)) {
-                setAway(false);
+            if (away && !scene && handRect.contains(x, y)) {
+                setOnPicture(false);
                 return true;
             }
             if (!speed.isEmpty() && speedRect.contains(x, y)) return true;
@@ -530,7 +545,7 @@ public final class TouchOverlayView extends View {
 
         send(buttons, lx, ly);
         if (hitAny) taps = 0;
-        else if (action == MotionEvent.ACTION_DOWN && canHide && !away && ++taps >= TAPS_TO_HIDE) setAway(true);
+        else if (action == MotionEvent.ACTION_DOWN && canHide && !away && ++taps >= TAPS_TO_HIDE) setOnPicture(true);
         return hitAny || currentButtons != 0 || analogPointerId >= 0
                 || action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL;
     }

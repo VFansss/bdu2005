@@ -21,9 +21,10 @@ using Vector = std::array<float, 3>;
 // Where the puzzle begins in its module, and the first word there for the puzzles played here.
 constexpr std::uint32_t kPuzzle = 0x20;
 constexpr std::uint32_t kWires = minigame_table(4);
+constexpr std::uint32_t kRods = minigame_table(6);
 constexpr std::uint32_t kDeflector = minigame_table(12);
 constexpr std::uint32_t kLasers = minigame_table(18);
-static_assert(minigame_name(kWires) == "Wires" && minigame_name(kDeflector) == "Deflections" && minigame_name(kLasers) == "Hex");
+static_assert(minigame_name(kWires) == "Wires" && minigame_name(kRods) == "DetonatorRods" && minigame_name(kDeflector) == "Deflections" && minigame_name(kLasers) == "Hex");
 
 // In every puzzle: where the camera stands, and its rotation as a quaternion, both seen from the puzzle.
 constexpr std::uint32_t kCamera = 0x580;
@@ -52,6 +53,21 @@ constexpr std::uint32_t kDetectorStep = 0x26C;
 constexpr std::uint32_t kDetectorOffset = 0x6D4;
 constexpr float kStepLength = 0.75F;
 constexpr float kLastStep = 2;  // on both sides
+
+// Detonator Rods: the list of the rods, how many they are and the number of the one in front.
+constexpr std::uint32_t kRodList = 0x1230;
+constexpr std::uint32_t kRodSize = 0x1C;
+constexpr std::uint32_t kRodCount = 0x14E4;
+constexpr std::uint32_t kRodInFront = 0x14E8;
+constexpr std::uint32_t kMostRods = 24;
+// In a rod: how far it is out, from -4.5 to 0, and 0 when it is done, 1 for a good one, 2 for a red one.
+constexpr std::uint32_t kRodPull = 0x4;
+constexpr std::uint32_t kRodState = 0xC;
+// On the screen. The camera comes closer during a pull, so the finger counts from where it came down.
+constexpr float kPullPixels = 15;  // for one unit: 68 pixels for a whole rod
+constexpr float kPullStart = 8, kTurnStart = 45;
+constexpr float kFrontLeft = 165, kFrontRight = 315, kScreenEnd = 262;
+constexpr int kTurnPress = 4;
 
 constexpr int kPress = 3;  // vblanks: the game reads the buttons every second one
 constexpr int kRelease = 3;
@@ -202,10 +218,13 @@ void DirectTouch::apply(GuestMemory& memory, Pad& pad) {
     if (unseen_ > 6 || !is_pointer(puzzle_)) {  // no puzzle: it is updated every second vblank
         waiting_.reset();
         detector_.reset();
+        held_ = false;
         left_ = 0;
-        minigame_ = {};
+        elsewhere_.apply(memory, pad);
+        minigame_ = elsewhere_.name();
         return;
     }
+    elsewhere_.leave();
     const std::uint32_t kind = memory.load32(puzzle_);
     minigame_ = minigame_name(kind);
     if (touched) {
@@ -213,7 +232,8 @@ void DirectTouch::apply(GuestMemory& memory, Pad& pad) {
         tries_ = 0;
         if (kind == kWires || (kind == kLasers && !find_detector(memory, pad, puzzle_))) waiting_ = Tap{pad.finger_x, pad.finger_y};
     }
-    if (kind == kDeflector) drag(memory, pad, puzzle_);
+    if (kind == kRods) pull(memory, pad, puzzle_, touched);
+    else if (kind == kDeflector) drag(memory, pad, puzzle_);
     else if (detector_ && left_ == 0) move_detector(memory, pad, puzzle_);
     else tap(memory, pad, puzzle_);
 }
@@ -316,6 +336,42 @@ void DirectTouch::tap(GuestMemory& memory, Pad& pad, std::uint32_t puzzle) {
         if (left_ == 0) return;
     }
     if ((left_ - 1) % kStep >= kRelease) pad.buttons |= left_ > kStep ? step_ : pspweb::pad::kCross;
+    --left_;
+}
+
+void DirectTouch::pull(const GuestMemory& memory, Pad& pad, std::uint32_t puzzle, bool touched) {
+    const std::uint32_t front = memory.load32(puzzle + kRodInFront);
+    if (front >= std::min(memory.load32(puzzle + kRodCount), kMostRods)) return;
+    const std::uint32_t rod = puzzle + kRodList + front * kRodSize;
+    const float out = load_float(memory, rod + kRodPull);
+    const bool done = memory.load32(rod + kRodState) == 0;
+    const auto turn = [&](bool right) {
+        step_ = right ? pspweb::pad::kRight : pspweb::pad::kLeft;
+        left_ = kTurnPress;
+        hand_ = Hand::kTurning;
+    };
+    if (touched) from_ = {pad.finger_x, pad.finger_y}, last_ = from_, hand_ = Hand::kFree, held_ = true;
+    if (pad.finger && held_) {
+        last_ = {pad.finger_x, pad.finger_y};
+        const float x = last_.x - from_.x;
+        const float y = last_.y - from_.y;
+        if (hand_ != Hand::kPulling && std::abs(x) > kTurnStart && std::abs(x) > std::abs(y)) {
+            turn(x < 0);  // the detonator follows the finger
+            from_ = last_;
+        } else if (hand_ == Hand::kFree && y > kPullStart && !done) {
+            hand_ = Hand::kPulling;
+            pulled_ = out;
+            pulled_rod_ = front;
+        }
+        // The game pulls it back in as soon as nobody holds it.
+        if (hand_ == Hand::kPulling && front == pulled_rod_ && !done && (last_.y > kScreenEnd || out < pulled_ + y / kPullPixels)) pad.y = 255;
+    } else if (held_) {
+        held_ = false;
+        if (hand_ == Hand::kFree && last_.x < kFrontLeft) turn(false);
+        else if (hand_ == Hand::kFree && last_.x > kFrontRight) turn(true);
+    }
+    if (left_ == 0) return;
+    pad.buttons |= step_;
     --left_;
 }
 

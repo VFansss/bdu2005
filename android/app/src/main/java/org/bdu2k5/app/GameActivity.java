@@ -27,6 +27,7 @@ public final class GameActivity extends SDLActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TouchOverlayView buttons;
     private JSONObject controls;
+    private static final String SCENE = "Scene";  // the name in menu_touch.cpp
     private String minigame = "";
 
     private static native void nativeSetTouch(int buttons, int x, int y);
@@ -45,7 +46,7 @@ public final class GameActivity extends SDLActivity {
             String now = nativeMinigame();
             if (!now.equals(minigame)) {
                 minigame = now;
-                buttons.setShown(shownIn(now), isTouched(now));
+                buttons.setShown(shownIn(now), isTouched(now), now.isEmpty(), now.equals(SCENE));
             }
             String request = nativeTakeNameRequest();
             if (request != null) {
@@ -105,9 +106,11 @@ public final class GameActivity extends SDLActivity {
         JSONObject minigames = controls.optJSONObject("minigames");
         JSONArray own = minigames == null ? null : minigames.optJSONArray(name);
         List<String> names = new ArrayList<>();
-        for (JSONArray list : new JSONArray[] {controls.optJSONArray("always"), own != null ? own : controls.optJSONArray("menus")})
+        JSONArray[] lists = name.equals(SCENE) ? new JSONArray[] {controls.optJSONArray("scenes")}
+                : new JSONArray[] {controls.optJSONArray("always"), own != null ? own : controls.optJSONArray("menus")};
+        for (JSONArray list : lists)
             for (int i = 0; list != null && i < list.length(); i++) names.add(list.optString(i));
-        if (own != null && getIntent().getBooleanExtra("debug", false)) names.add("defuse");
+        if (own != null && !name.equals("Bomb") && getIntent().getBooleanExtra("debug", false)) names.add("defuse");
         return names;
     }
 
@@ -129,7 +132,7 @@ public final class GameActivity extends SDLActivity {
             }
         });
         controls = Portal.read(this, "controls.json");
-        buttons.setShown(shownIn(minigame), false);
+        buttons.setShown(shownIn(minigame), false, true, false);
         mLayout.addView(buttons, new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         handler.postDelayed(watchGame, 100);

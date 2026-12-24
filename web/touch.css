@@ -32,7 +32,7 @@ body.touch-running #menu-button { display: block; position: absolute; z-index: 3
 #touch.away [data-name]:not([data-name="start"]), #touch.away [data-name="dpad"] button { pointer-events: none; }
 #touch #hand { position: absolute; left: max(8px, env(safe-area-inset-left)); top: 6px; width: 38px; height: 38px; border-radius: 50%; }
 #touch #hand .icon { width: 22px; height: 22px; }
-#touch:not(.away) #hand { display: none; }
+#touch:not(.away) #hand, #touch.scene #hand { display: none; }
 #touch button.held { background: #fff5; }
 .cross { position: absolute; left: 2%; top: 22%; width: min(34cqh, 24cqw); aspect-ratio: 1; }
 .cross.faces { left: auto; right: 2%; top: auto; bottom: 8%; width: min(50cqh, 28cqw); }

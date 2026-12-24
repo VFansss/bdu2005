@@ -29,7 +29,7 @@ namespace bdu2k5 {
 ///   run FRAMES | press HEX FRAMES [FRAMES AFTER] | stick X Y FRAMES | hold HEX (0 lets go)
 ///   touch X Y FRAMES [FRAMES AFTER] | drag X Y TO_X TO_Y FRAMES [FRAMES STILL] [FRAMES AFTER]   (pixels of 480x272)
 ///   shot FILE | peek HEX WORDS | poke HEX HEX | poke8 HEX HEX | freeze HEX HEX (at every frame) | save-ram FILE | say TEXT | quit | profile start | profile stop
-///   skip-module | jit 0 | jit 1 | draw 0 (go faster without pictures) | draw 1 (some frames before the next picture)
+///   where (the minigame or the place on the screen) | skip-module | jit 0 | jit 1 | draw 0 (go faster without pictures) | draw 1 (some frames before the next picture)
 class Remote {
 public:
     /// `touch`: a window gets the finger of `touch` and `drag` here at every frame, to send it the way of a real one.
@@ -165,6 +165,8 @@ private:
                 profiler_.stop();
                 profiler_.report(60);
             }
+        } else if (name == "where") {
+            std::cout << "[where] " << (session_.minigame().empty() ? "nowhere" : session_.minigame()) << std::endl;
         } else if (name == "say") {
             std::cout << line << std::endl;
         } else if (!name.empty()) {

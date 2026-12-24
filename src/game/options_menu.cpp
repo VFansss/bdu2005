@@ -18,17 +18,8 @@ constexpr std::uint32_t kLine = 0x41CED130;         // "line19", the line that p
 constexpr std::uint32_t kLineTop = 0x41CED12F;      // "line18"
 constexpr std::uint32_t kOurs = 0xBD020050;         // ours: one name per row
 
-// The menu object lives in the game's heap for as long as the menus do.
-constexpr std::uint32_t kMenuClass = 0x089864D0;
-constexpr std::uint32_t kClassAt = 0x20, kDataAt = 0x24;
-constexpr std::uint32_t kHeapStart = 0x08C00000, kHeapEnd = 0x08F00000, kScanStep = 0x10000;
-
-// The data of the open menu. Its name comes first.
-constexpr std::uint32_t kEntries = 0x8, kEntrySize = 0x1B8, kEntryLimit = 0x28;
-constexpr std::uint32_t kList = 0x7C64, kListCount = 0x7D20, kEntryCount = 0x7D24, kSelected = 0x7D3C;
-
-// An entry. Each value that moves is: from, to, progress, speed, moving.
-constexpr std::uint32_t kName = 0x8, kX = 0x10, kY = 0x24, kVisibility = 0xC4, kText = 0x13C, kUp = 0x168, kDown = 0x16C;
+constexpr std::uint32_t kEntries = 0x8, kEntrySize = 0x1B8;  // in the data of the menu
+using namespace menu;
 
 // The game searches five tables of texts and fills only the first: the last one is ours.
 // A table: mark, count, (hash, offset) in order of hash, texts.
@@ -83,16 +74,6 @@ std::uint32_t add(GuestMemory& m, std::uint32_t data, std::uint32_t model, std::
 
 }  // namespace
 
-bool OptionsMenu::find_menu(const GuestMemory& memory) {
-    if (menu_ != 0 && memory.load32(menu_ + kClassAt) == kMenuClass) return true;
-    menu_ = 0;
-    // A slice per frame: the whole heap would take too long.
-    if (scan_ < kHeapStart || scan_ >= kHeapEnd) scan_ = kHeapStart;
-    for (const std::uint32_t end = scan_ + kScanStep; scan_ < end; scan_ += 4)
-        if (memory.load32(scan_) == kMenuClass && in_ram(memory.load32(scan_ + kDataAt - kClassAt))) menu_ = scan_ - kClassAt;
-    return menu_ != 0;
-}
-
 void OptionsMenu::write_texts(GuestMemory& memory, const std::vector<Row>& rows) {
     for (std::uint32_t i = 0; i < kMaxRows; ++i) {
         const std::string text = i < rows.size() ? rows[i].text : "";
@@ -118,9 +99,8 @@ std::optional<OptionsMenu::Change> OptionsMenu::update(GuestMemory& memory, std:
     ignored_ &= held;
     buttons &= ~ignored_;
 
-    const bool found = find_menu(memory);
-    const std::uint32_t data = found ? memory.load32(menu_ + kDataAt) : 0;
-    const std::uint32_t scores = in_ram(data) && memory.load32(data) == kOptionsMenu ? find(memory, data, kScores) : 0;
+    const std::uint32_t data = menu_.data(memory);
+    const std::uint32_t scores = data != 0 && memory.load32(data) == kOptionsMenu ? find(memory, data, kScores) : 0;
     const std::uint32_t audio = scores != 0 ? find(memory, data, kAudio) : 0;
     if (audio == 0) return std::nullopt;  // another menu, or a bomb
 

@@ -39,12 +39,14 @@ public:
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
 
-    /// The input for the next frame. A finger on the picture becomes buttons, in the puzzles that allow it.
-    void set_pad(Pad pad);
+    /// Turns a finger on the picture into buttons, where the game can be touched. Once for each frame, before set_pad.
+    void read_finger(Pad& pad);
+    /// The input for the next frame.
+    void set_pad(const Pad& pad);
     /// Runs one vblank (1/59.94 s) of the game, for at most `budget_ms`. False when the game has stopped.
     bool frame(double budget_ms);
 
-    /// The minigame being played, for the buttons on the screen. See DirectTouch.
+    /// The minigame being played, or "Menu", "Bomb" or "Scene", for the buttons on the screen. See DirectTouch.
     [[nodiscard]] std::string_view minigame() const { return touch_.minigame(); }
 
     /// Debug mode: other saves, every mode open, and the cheats of cheats.hpp. It lasts until the end of the session, because
@@ -68,6 +70,7 @@ private:
     bool cheats_ready_ = false;
     bool debug_ = false;
     bool translating_ = false;
+    bool typing_ = false;  // a name, see player_name.hpp
 };
 
 }  // namespace bdu2k5

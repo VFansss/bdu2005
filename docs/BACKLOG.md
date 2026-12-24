@@ -12,6 +12,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 - Propose `patches/0011` and `patches/0012` to hell2k: another game can then use its Memory Card without copies.
 - Android in CI and in the releases, when the owner has a signing key. Decide on the application id `org.bdu2k5.app` before the first public APK: it cannot change later.
 - `src/jit/` is MIT and knows nothing of this game: propose it to hell2k in place of PSP-V-JIT, with `patches/0003`.
+- Find out whether Start skips the movies at boot (`EIDOS`, `CORE`), and give them the SKIP button if it does. The runner without a window does not draw them.
 - Try the page on a phone (touch controls, speed), in Safari, and on a PC with a graphics card: 60 FPS should hold there.
 - Publish the page with GitHub Pages when the owner wants it.
 - Decide whether to ship ANGLE with the Windows package, for computers without OpenGL 3.3 (software drawing covers them for now).

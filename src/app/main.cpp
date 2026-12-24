@@ -546,6 +546,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             shown_flips = static_cast<int>(session.kernel().display().flips);
             continue;
         }
+        session.read_finger(pad);  // before what follows, which hides from the game the buttons of our own entries
         const auto request = bdu2k5::name_request();
 #ifdef __ANDROID__
         if (request) {
