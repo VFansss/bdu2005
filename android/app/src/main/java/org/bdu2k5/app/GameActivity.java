@@ -43,7 +43,7 @@ public final class GameActivity extends SDLActivity {
             String now = nativeMinigame();
             if (!now.equals(minigame)) {
                 minigame = now;
-                buttons.setShown(shownIn(now));
+                buttons.setShown(shownIn(now), isTouched(now));
             }
             handler.postDelayed(this, 100);
         }
@@ -60,6 +60,12 @@ public final class GameActivity extends SDLActivity {
             Log.e("bdu2k5", "controls.json", e);
             return new JSONObject();
         }
+    }
+
+    private boolean isTouched(String name) {
+        JSONArray touch = controls.optJSONArray("touch");
+        for (int i = 0; touch != null && i < touch.length(); i++) if (name.equals(touch.optString(i))) return true;
+        return false;
     }
 
     private List<String> shownIn(String name) {
@@ -90,7 +96,7 @@ public final class GameActivity extends SDLActivity {
             }
         });
         controls = readControls();
-        buttons.setShown(shownIn(minigame));
+        buttons.setShown(shownIn(minigame), false);
         mLayout.addView(buttons, new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         handler.postDelayed(watchGame, 100);

@@ -330,7 +330,7 @@ let minigame = null;  // the one whose buttons are shown
 fetch("controls.json").then((r) => r.json()).then((c) => { controls = c; }, (e) => console.warn("controls.json:", e));
 let finger = null;  // on the picture: { id, x, y } in pixels of 480x272, for the puzzles that can be touched
 
-/** After some taps on the picture the buttons go away, except Start; the hand brings them back. */
+/** In the minigames played on the picture, some taps on it send the buttons away, except Start; the hand brings them back. */
 function putAway(away) {
   taps = 0;
   $("touch").classList.toggle("away", away);
@@ -349,7 +349,7 @@ addEventListener("pointerdown", (e) => {
   if (e.pointerType !== "touch") return;
   if (e.target !== $("canvas")) taps = 0;
   else if ($("touch").hidden) putAway(false);
-  else if (++taps >= TAPS_TO_HIDE) putAway(true);
+  else if (controls?.touch.includes(minigame) && ++taps >= TAPS_TO_HIDE) putAway(true);
   showButtons(false);
 }, true);
 
@@ -359,6 +359,7 @@ function chooseButtons() {
   const now = Module.UTF8ToString(Module._bdu_minigame());
   if (now === minigame) return;
   minigame = now;
+  if (!controls.touch.includes(now)) putAway(false);
   const shown = [...controls.always, ...(controls.minigames[now] ?? controls.menus)];
   for (const element of document.querySelectorAll("#touch [data-name]")) element.classList.toggle("unused", !shown.includes(element.dataset.name));
 }

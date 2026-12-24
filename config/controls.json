@@ -1,7 +1,8 @@
 {
-  "help": "Buttons on the touch screen. 'always' are there everywhere, 'menus' also in menus, scenes and pauses, and each minigame adds its own. Names: dpad, stick, l, r, cross, circle, square, triangle, start, select.",
+  "help": "Buttons on the touch screen. 'always' are there everywhere, 'menus' also in menus, scenes and pauses, and each minigame adds its own. 'touch' are the minigames played on the picture itself: only there some taps hide the buttons. Names: dpad, stick, l, r, cross, circle, square, triangle, start, select.",
   "always": ["start", "cross", "triangle", "dpad"],
   "menus": ["circle", "square", "select"],
+  "touch": ["Wires", "Deflections", "Hex"],
   "minigames": {
     "Wires": ["circle"],
     "Mirror": ["circle"],

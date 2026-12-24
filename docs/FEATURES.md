@@ -77,11 +77,11 @@ Criteria:
 - Only the buttons that serve are shown, so that the picture stays free. START, Cross, Triangle and the D-pad are always there. Menus show everything except L, R and the stick. Each minigame adds its own. There is no LITE/FULL choice.
 - A file says what each minigame shows.
 - Using real buttons (gamepad or keyboard) hides them all. On Android HOLD MENU and the frame rate stay. A touch anywhere else brings them back.
-- Four taps on the picture, without using a button in between, make them fade away: START stays, with HOLD MENU and the frame rate. A small hand at the top left brings the others back.
+- Only in the minigames that can be played on the picture (Wires, Deflector, Detonator Lasers), four taps on it, without using a button in between, make them fade away: START stays, with HOLD MENU and the frame rate. A small hand at the top left brings the others back, and so do menus, pauses and other minigames. So the player also learns which minigames can be touched.
 - Android: the frame rate and the amount of translated code are at the top, as in hell2k. FPS COUNTER in the OPTIONS menu hides them.
 
 How it is made:
-- `config/controls.json`: `always`, `menus` (also scenes and pauses) and `minigames`, by the names of `src/game/minigames.hpp`. The first list comes from the texts of the game's own tutorials. It is in the APK and beside the page.
+- `config/controls.json`: `always`, `menus` (also scenes and pauses), `touch` (where they may hide) and `minigames`, by the names of `src/game/minigames.hpp`. The first list comes from the texts of the game's own tutorials. It is in the APK and beside the page.
 - The program knows the minigame from the object that the game updates (`DirectTouch::minigame`).
 - Android: `TouchOverlayView.java`, adapted from hell2k. In debug mode a DEFUSE button replaces L, R and SELECT together, which a minigame may hide. Web: `chooseButtons`, `showButtons` and `putAway` in `web/app.js`.
 

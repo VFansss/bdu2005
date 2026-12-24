@@ -57,6 +57,7 @@ public final class TouchOverlayView extends View {
 
     private int shown = 0;
     private boolean physical = false;  // the player uses real buttons
+    private boolean canHide = false;   // only where the picture itself can be touched
     private boolean away = false;      // the player touches the picture: only START and the hand that brings the others back
     private long awaySince = 0L;
     private int taps = 0;
@@ -123,8 +124,10 @@ public final class TouchOverlayView extends View {
         }
     }
 
-    /** The buttons to show, with the names of config/controls.json. */
-    public void setShown(Collection<String> names) {
+    /** The buttons to show, with the names of config/controls.json. `touch`: this minigame is played on the picture too. */
+    public void setShown(Collection<String> names, boolean touch) {
+        canHide = touch;
+        if (!touch) setAway(false);
         int now = 0;
         for (String name : names) now |= bit(name);
         if (now == shown) return;
@@ -527,7 +530,7 @@ public final class TouchOverlayView extends View {
 
         send(buttons, lx, ly);
         if (hitAny) taps = 0;
-        else if (action == MotionEvent.ACTION_DOWN && !away && ++taps >= TAPS_TO_HIDE) setAway(true);
+        else if (action == MotionEvent.ACTION_DOWN && canHide && !away && ++taps >= TAPS_TO_HIDE) setAway(true);
         return hitAny || currentButtons != 0 || analogPointerId >= 0
                 || action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL;
     }
