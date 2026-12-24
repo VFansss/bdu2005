@@ -58,6 +58,10 @@ final class GameFiles {
         }
     }
 
+    static void remove(Context context) {
+        delete(disc(context));
+    }
+
     /** From the volume descriptor, as in src/app/player_files.cpp. Empty: not a PSP disc. */
     private static String discId(FileChannel in) throws IOException {
         ByteBuffer sector = ByteBuffer.allocate(2048);

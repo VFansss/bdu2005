@@ -106,7 +106,7 @@ No game data is needed to build or test. Only `run headless` needs your own copy
 | `relayUrl` | The published relay. Empty: Memory Card Sync is hidden |
 | `nativeDownloads`, `firefoxNotice`, `mobileNotice` | Show that part or not |
 
-The Android app reads the same links and the same `relayUrl`. To see a notice without its browser, add `?notice=firefox`, `firefox-mobile` or `mobile` to the address.
+The Android app reads the same names, links and `relayUrl`; its theme is `Look.java`, to be changed together with the one of the page. To see a notice without its browser, add `?notice=firefox`, `firefox-mobile` or `mobile` to the address.
 
 ## The PSP runtime
 

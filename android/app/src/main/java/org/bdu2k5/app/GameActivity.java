@@ -3,20 +3,14 @@ package org.bdu2k5.app;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.RelativeLayout;
 
 import org.json.JSONArray;
-import org.json.JSONException;
 import org.json.JSONObject;
 import org.libsdl.app.SDLActivity;
 
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,19 +42,6 @@ public final class GameActivity extends SDLActivity {
             handler.postDelayed(this, 100);
         }
     };
-
-    /** config/controls.json, which build.gradle.kts puts in the assets. */
-    private JSONObject readControls() {
-        try (InputStream in = getAssets().open("controls.json")) {
-            ByteArrayOutputStream text = new ByteArrayOutputStream();
-            byte[] part = new byte[4096];
-            for (int n; (n = in.read(part)) > 0; ) text.write(part, 0, n);
-            return new JSONObject(new String(text.toByteArray(), StandardCharsets.UTF_8));
-        } catch (IOException | JSONException e) {
-            Log.e("bdu2k5", "controls.json", e);
-            return new JSONObject();
-        }
-    }
 
     private boolean isTouched(String name) {
         JSONArray touch = controls.optJSONArray("touch");
@@ -95,7 +76,7 @@ public final class GameActivity extends SDLActivity {
                 nativeRequestExit();
             }
         });
-        controls = readControls();
+        controls = Portal.read(this, "controls.json");
         buttons.setShown(shownIn(minigame), false);
         mLayout.addView(buttons, new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

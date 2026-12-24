@@ -155,6 +155,7 @@ Date, decision, reason. Include deliberate differences from the usual method.
 - 2026-12-24: Windows first, then Web. No online feature for now. The public title is `bdu2k5`; until later that day it was `bdu2005`.
 - 2026-12-24: the web page takes its user experience from hell2k's portal specification, and only the theme is ours. **Reusable:** the first themes, built on ideas ("a red case", "a warning label"), were all rejected; the one that worked takes its colours from the screens of the game itself, and joins two of them.
 - 2026-12-24: Memory Card Sync uses hell2k's script and server through a small configuration object, instead of a copy. The relay is published by the owner; without its address the page hides the feature.
+- 2026-12-24: **Reusable:** Android screens can be looked at without a device or an emulator. Robolectric 4.16 with `GraphicsMode.NATIVE` draws an activity to a PNG on a plain JVM in about a minute and a half, even on a computer without virtualization. The same way hell2k's Java sync engine was tried against a browser, through the local relay. It was a project of its own outside the repository: not a dependency.
 - 2026-12-24: no more tests in the Android emulator: without virtualization the title alone takes four minutes. The owner tests on real phones. Touch is tested on Windows, with the same SDL events.
 
 ## Confirmed facts

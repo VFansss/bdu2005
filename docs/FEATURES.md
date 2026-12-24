@@ -126,6 +126,27 @@ How it is made:
 - `web/index.html` is a template; `stage_page` in `build.py` fills it from `config/web-portal.json` and adds the style and the sync of hell2k from the submodule.
 - `web/saves.js` reads the save as `SAVEDATA.md` describes it. It is one object that works also in Node, where the tests try it.
 
+## Android launcher
+**Status: done.** Not yet seen on a phone.
+
+Criteria:
+- The web page as an app: same theme, same parts, same words and order. When the game is there it starts at once, and this is the screen the player finds on the way back.
+- Setup in two steps, then one large Play. Change or remove the ISO.
+- Memory Card with the three profiles, ZIP export and import, sync when there is a relay.
+- Extra Options: frame rate, resolution, FPS counter, JIT, debug mode.
+- Controls, general information, donation, releases, compatibility and version.
+
+Details:
+- The stage comes before the Memory Card, unlike hell2k's launcher: with three profiles the card is tall, and would push Play off the screen.
+- The saves also appear in Android's Files app, where they can be copied from and to a PSP. The game files do not.
+- A ZIP made by the app opens in the page, and the other way round. The save that an import replaces stays beside it as `.bak`.
+
+How it is made:
+- `LauncherActivity.java` builds the screen, `Look.java` is `web/themes/lab.css` in Java, and texts are in `strings.xml`. Links and relay come from `config/web-portal.json`.
+- Frame rate, resolution and FPS counter are in the game's own `settings.txt`, so the OPTIONS menu of the game shows the same values.
+- Sync and Files app are hell2k's, taken from the submodule while building. `patches/0012` moves what concerns one game into four classes, and ours are in `android/app/src/main/java/org/hell2k/app/`.
+- `tests/test_android_saves.py` checks that app and page read the same save in the same way.
+
 ## Memory Card Sync
 **Status: ready, waiting for the relay to be published** (`server/README.md`).
 
@@ -137,6 +158,7 @@ Criteria:
 
 How it is made:
 - hell2k's own script and server. `patches/0011` lets another game say where its save is, how to read it and how to draw it; the encryption labels have the name of the project, so two games never mix.
+- The Android app has the same sync, with hell2k's Java engine. Checked on a computer against the page, in both directions.
 - Checked with two browsers and the relay on one computer: the same check code on both, the save received, kept after the reload, and loaded by the game.
 
 ## Debug mode

@@ -45,6 +45,10 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     signingConfigs {
         if (releaseKeystore != null) {
             create("release") {
@@ -105,16 +109,19 @@ abstract class CollectFiles : DefaultTask() {
     }
 }
 
-// From hell2k, unchanged: SDL's Java part (the same release as the native one) and the reader of disc images.
+// From hell2k: SDL's Java part (the same release as the native one), the reader of disc images, and the Memory Card.
+// What the Memory Card needs to know about this game is in src/main/java/org/hell2k/app/.
 val sharedJava = tasks.register<CollectFiles>("collectSharedJava") {
     base.set(hell2kJava)
     from.from(fileTree(hell2kJava) {
-        include("org/libsdl/app/**", "org/hell2k/app/IsoExtractor.java")
+        include("org/libsdl/app/**", "org/hell2k/app/IsoExtractor.java", "org/hell2k/app/WssClient.java",
+                "org/hell2k/app/MemoryCardActivity.java", "org/hell2k/app/MemoryCardEngine.java", "org/hell2k/app/MemoryCardView.java",
+                "org/hell2k/app/SavePaths.java", "org/hell2k/app/SaveDocumentsProvider.java")
     })
 }
-val controls = tasks.register<CollectFiles>("collectControls") {
+val configuration = tasks.register<CollectFiles>("collectConfiguration") {
     base.set(repoRoot.resolve("config"))
-    from.from(repoRoot.resolve("config/controls.json"))
+    from.from(repoRoot.resolve("config/controls.json"), repoRoot.resolve("config/web-portal.json"))
 }
 val licenses = tasks.register<CollectFiles>("collectLicenses") {
     base.set(repoRoot)
@@ -125,6 +132,6 @@ androidComponents {
     onVariants { variant ->
         variant.sources.java?.addGeneratedSourceDirectory(sharedJava, CollectFiles::into)
         variant.sources.assets?.addGeneratedSourceDirectory(licenses, CollectFiles::into)
-        variant.sources.assets?.addGeneratedSourceDirectory(controls, CollectFiles::into)
+        variant.sources.assets?.addGeneratedSourceDirectory(configuration, CollectFiles::into)
     }
 }
