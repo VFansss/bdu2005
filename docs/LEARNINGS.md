@@ -96,6 +96,9 @@ In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran 
 - **Reusable.** Repeatable runs also compare two renderers on the very same frame, software against OpenGL. A lamp that was white in one picture and turquoise in the other turned out to blink: the same in both.
 - **Reusable.** Test scripts should read from the game's memory which menu is open. Fixed waits went to the wrong menu as soon as a movie took longer.
 
+- **Reusable.** To try a whole game quickly, decode the save first. A save with everything open, signed again, opened all 35 levels in about half an hour, several at a time, and the game accepting it proves that the format is understood.
+- **Reusable.** Do not name fields by their order. The list of names next to the code (`unlocked_story_02`) had the right order and the wrong names; only the hash showed that they are `_STORY02`.
+
 ### Tools
 - **Reusable.** On Windows, `git diff` with `core.autocrlf=false` on a CRLF checkout marks every file as changed. When generating patches keep the user's setting.
 
@@ -127,8 +130,10 @@ Edition, hashes, entry point, memory map. Move them to their own document when t
 - 184 imports. 162 have their NID in hell2k's host at `497445a`; that says they are present, not that they are right.
 - Game data: `GLOBAL.PSP` and `USA.PSP`, both starting with `01 00 00 10 "CLU" 00`. Format not studied. No sign of code overlays so far.
 - The game draws at 30 FPS and waits by calling `sceKernelGetSystemTime` in a loop.
-- Modules of the bomb are "BSComponentObject"s. `0x0881FABC` updates the one on screen, `0x0881B450` completes it (seven callers, one for each kind of puzzle); both get the object in `a0`, its state is at `+16592`. `src/game/cheats.cpp` uses them.
-- The levels of the story are 10 (`_STORY02` to `_STORY10`, `unlocked_story_*` in the executable), plus an arcade mode.
+- Modules of the bomb are "BSComponentObject"s. `0x0881FABC` updates the one on screen, `0x0881B450` completes it (seven callers); both get the object in `a0`, its state is at `+16592`. `src/game/cheats.cpp` uses them.
+- Modes: 10 story bombs, 4 arcade levels, 10 challenges, 11 special puzzles. What was tried is in `COMPATIBILITY.md`, the save in `SAVEDATA.md`.
+- Names become numbers with one hash, in lower case: `h = h * 0x183 + character`, from 0, 32 bits. Menus, texts and values of the save use it.
+- The program still has the names of its C++ classes. The name leads to the description of the class, that to its table of functions, and the objects of that class begin with the address of the table: this counts the puzzles of a bomb (`BSMirrorGameObject`, `BSBallGameObject`...) in a picture of the memory. In `BSBombObject` the countdown is at `+0xD78`, in milliseconds.
 - Menus are compiled scripts (`SCRT`) that call functions by hash of their name (`menu_add_component`, `menu_set_component_text`...), all through the dispatcher at `0x088C2190`. The open menu is a plain list in memory: name of the menu, up to 40 entries of `0x1B8` bytes, selected entry. The object is found by its class, `0x089864D0`; the layout is in `src/game/options_menu.cpp`.
 - Texts are found by hash in five tables (`0x08982E74`), and the game fills only one. A table of ours in the last place gives new texts without touching the game's.
 - The names of the menus mislead: `gameopt_menu` is the one with SINGLE PLAYER and OPTIONS.

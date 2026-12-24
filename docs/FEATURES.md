@@ -13,7 +13,7 @@ Criteria:
 How it is made and what is missing:
 - One program on the PSP runtime of hell2k. Windows runs the interpreter; the web page translates the game while it runs (`src/jit/`).
 - Without a graphics card Windows draws with the processor, on every core.
-- Played so far: Bomb 1 from start to end, much of Bomb 2 by an automatic player, the first arcade puzzles. The rest of the game is untested.
+- What was played and what was only opened is in `COMPATIBILITY.md`.
 - Still open: a few short sound gaps at scene changes, and tests by us on a computer with a graphics card and on phones. See `docs/BACKLOG.md`.
 
 ## Options menu

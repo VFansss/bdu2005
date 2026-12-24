@@ -12,7 +12,7 @@ Cross-platform recompilation for *Smart Bomb*, the 2005 PSP game.
 
 <p align="center"><sub>Screenshots of <b>bdu2k5</b> running with a user-supplied copy of <i>Smart Bomb</i> (<code>ULUS-10016</code>). Click any image to view full size.</sub></p>
 
-**Work in progress:** it runs on Windows and in the browser. The first bomb can be played from start to end; the rest of the game is mostly untested. There is no public release yet.
+**Work in progress:** it runs on Windows and in the browser. Every mode except multiplayer opens; most puzzles still wait for somebody to play them for real. [What works](docs/COMPATIBILITY.md) has the details. There is no public release yet.
 
 bdu2k5 contains no game files. It needs your own copy of the game, USA edition (`ULUS-10016`).
 
@@ -35,6 +35,8 @@ To play the same bomb again, or give it to a friend, start `bdu2k5.exe --seed 12
 ## More
 
 - [How to build it](BUILDING.md)
+- [What works](docs/COMPATIBILITY.md)
+- [Format of the saves](docs/SAVEDATA.md)
 - [Third-party licenses](THIRD_PARTY_LICENSES.md)
 
 ## License

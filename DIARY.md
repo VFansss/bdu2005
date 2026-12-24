@@ -109,3 +109,10 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 
 ### Afternoon: a new name
 - The project is now called bdu2k5 instead of bdu2005: the owner likes it more, and before the first release it costs little. Programs, folder of the saves, browser storage and repository all change name. Old test saves are not deleted, but the program no longer looks for them.
+
+### 13:00 to 14:30: the save, and a first look at the whole game
+- The save turned out to be simple: a signature, three profiles, and values named by a number. Once I found how names become numbers, every value got its real name. The order alone would have given me wrong ones.
+- Then the save paid for itself: with everything open, I could try all the modes. Arcade works to the end at all four levels, every Challenge and Special opens, eight story bombs out of ten reach their end, and the ending plays.
+- Bombs 8 and 9 were not finished. My automatic player wanders at random and left modules behind; I do not know whether something is blocked.
+- A stumble: I tried to speed it up by completing modules that had never been opened, and the game crashed. My fault, not the game's.
+- Almost everything was completed with the cheat. It says that the puzzles load and look right, not that they are fun or even solvable: that needs somebody to play.

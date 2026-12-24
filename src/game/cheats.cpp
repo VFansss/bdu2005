@@ -8,7 +8,7 @@ namespace {
 
 // Addresses of ULUS-10016. Both functions get the module (a "BSComponentObject") in a0.
 constexpr std::uint32_t kUpdateModule = 0x0881FABC;    // called at every frame for the module on screen
-constexpr std::uint32_t kCompleteModule = 0x0881B450;  // each of the seven kinds of puzzle calls it when solved
+constexpr std::uint32_t kCompleteModule = 0x0881B450;  // called when a puzzle is solved
 constexpr std::uint32_t kRequest = kCheatMemory + 0xF0;
 
 constexpr std::uint32_t jump(std::uint32_t target, bool link) {
