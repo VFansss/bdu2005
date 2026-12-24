@@ -102,7 +102,7 @@ No game data is needed to build or test. Only `run headless` needs your own copy
 | --- | --- |
 | `projectName`, `gameTitle`, `discId`, `isoLabel`, `repository` | Texts and links |
 | `donationUrl` | Empty: no donation link |
-| `theme` | A file in `web/themes/` |
+| `theme` | A file in `web/themes/`. The present one is described in `DESIGN.md` |
 | `relayUrl` | The published relay. Empty: Memory Card Sync is hidden |
 | `nativeDownloads`, `firefoxNotice`, `mobileNotice` | Show that part or not |
 

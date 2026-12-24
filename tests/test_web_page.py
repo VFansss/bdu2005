@@ -46,6 +46,22 @@ class WebPageTests(unittest.TestCase):
         used |= set(re.findall(r'href="#([^"]+)"', self.html))
         self.assertLessEqual(used, set(ids))
 
+    def test_the_theme_is_the_same_everywhere(self) -> None:
+        """web/themes/lab.css, the Android app and DESIGN.md describe one theme."""
+        theme = (WEB / "themes" / "lab.css").read_text(encoding="utf-8").lower()
+        look = (ROOT / "android/app/src/main/java/org/bdu2k5/app/Look.java").read_text(encoding="utf-8")
+        design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
+        listed = dict(re.findall(r'^  ([\w-]+): "(#[0-9a-f]{6})"$', design, re.MULTILINE))
+        self.assertGreater(len(listed), 20)
+        for name, color in listed.items():
+            self.assertIn(color, theme, f"{name} of DESIGN.md")
+        css = dict(re.findall(r"--([\w-]+): (#[0-9a-f]{6});", theme.split("}")[0]))
+        java = {name: "#" + color for name, color in re.findall(r"\b([A-Z_0-9]+) = 0xff([0-9a-f]{6})", look)}
+        same = {"PAGE": "bg", "PANEL": "panel", "PANEL_ALT": "panel-alt", "WELL": "well", "TAB": "tab", "TEXT": "text", "TEXT_2": "text-2",
+                "MUTED": "muted", "BORDER": "border", "RULE": "rule", "ACCENT": "accent", "ACCENT_INK": "accent-ink", "LCD": "lcd",
+                "LCD_INK": "lcd-ink", "BEZEL": "bezel", "OK": "ok", "ERROR": "err", "TUBE": "tube", "TUBE_DARK": "tube-dark", "TUBE_LIGHT": "tube-light"}
+        self.assertEqual({name: java[name] for name in same}, {name: css[key] for name, key in same.items()})
+
     def test_the_language_of_the_labels(self) -> None:
         for svg in re.findall(r"<svg[^>]*>", self.html):
             self.assertIn('aria-hidden="true"', svg)

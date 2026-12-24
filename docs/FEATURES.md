@@ -118,7 +118,7 @@ Criteria:
 - A theme of its own, chosen by the owner, without pictures of the game.
 
 Details:
-- Theme "lab": the page is the bronze laboratory of the main menu, the window of the game is the violet dusk inside the bomb framed by its petrol-blue tubes, and buttons and states are the amber display of the modules.
+- Theme "lab", described in `DESIGN.md`: the page is the bronze laboratory of the main menu, the window of the game is the violet dusk inside the bomb framed by its petrol-blue tubes, and buttons and states are the amber display of the modules.
 - Full screen with F or F11: the bar with the options stays on top. On a touch screen, HOLD MENU opens a menu with everything the bar has.
 - The Memory Card shows the three profiles of the save with their progress, and exports and imports it as a ZIP. Before replacing a save the page says what would be lost.
 
