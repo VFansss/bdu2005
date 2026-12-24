@@ -70,7 +70,7 @@ How it is made:
 - Android 10 or later.
 
 ## Touching the puzzles
-**Status: done** on Windows and on the web, with a finger or the mouse. On Android it waits for a real phone.
+**Status: experimental.** It works on Windows and on the web, with a finger or the mouse; on Android it waits for a real phone. The owner may drop it.
 
 Criteria:
 - Puzzles that suit it are played with a finger on the picture: tap a square to turn it by 90 degrees, drag the mirror sideways.
@@ -89,6 +89,7 @@ How it is made:
 - The mirror is heavy in the game, and keeps its weight: it is steered with left and right, braking in time to stop under the finger.
 - A tap outside the board does nothing.
 - To test it without a touch screen, the text commands `touch` and `drag` of `--remote` send SDL's touch events to the Windows program.
+- To switch it off, take the call of `touch_.apply` out of `Session::set_pad`. To remove it: `src/game/direct_touch.*` and its tests, `take_module` in `cheats.*`, the `finger` fields of `Pad`, `Finger` and `TestFinger` in `src/app/main.cpp`, `touch` and `drag` in `remote.hpp`, `finger` in `web/app.js` and `bdu_pad`, and the lines for players in `README.md` and `web/index.html`. Nothing else depends on it.
 
 ## Debug mode
 **Status: done** on Windows and web.
