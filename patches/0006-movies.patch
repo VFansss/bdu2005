@@ -1,0 +1,634 @@
+diff --git a/src/host/kernel.hpp b/src/host/kernel.hpp
+index ef70426..60d7520 100644
+--- a/src/host/kernel.hpp
++++ b/src/host/kernel.hpp
+@@ -5,6 +5,7 @@
+ // title imports that is not implemented here gets a logging stub returning 0,
+ // so bring-up shows which services a game actually needs.
+ 
++#include "movie_decoder.hpp"
+ #include "ge.hpp"
+ #include "ge_worker.hpp"
+ #include "generated_modules.hpp"
+@@ -253,6 +254,9 @@ public:
+     // Receives the mixed 44.1 kHz stereo output once per frame.
+     using AudioSink = void (*)(const std::int16_t *samples, std::uint32_t frames);
+     void set_audio_sink(AudioSink sink) { audio_sink_ = sink; }
++    // Who decodes the pictures of movies.  Without one, sceMpeg reports that a
++    // movie has no data and the game goes on.  The browser has its own.
++    void set_movie_decoder(std::shared_ptr<MovieDecoder> decoder) { movie_decoder_ = std::move(decoder); }
+     void play_host_sound(std::span<const std::int16_t> stereo);
+     using SavedataObserver = std::function<void(std::uint32_t addr, std::uint32_t size, bool is_load)>;
+     void set_savedata_observer(SavedataObserver obs) { savedata_observer_ = std::move(obs); }
+@@ -542,6 +546,7 @@ private:
+ 
+     // mpeg.cpp: sceMpeg (movies are consumed without decoding for now).
+     void install_mpeg();
++    std::shared_ptr<MovieDecoder> movie_decoder_;
+     void install_sas();      // sas.cpp: the SAS voice synthesizer (sound effects)
+     // Mixes a buffer that starts playing at `start_sample` into the output.
+     void mix_audio(std::uint64_t start_sample, const std::int16_t *stereo, std::uint32_t frames,
+diff --git a/src/host/movie_decoder.hpp b/src/host/movie_decoder.hpp
+new file mode 100644
+index 0000000..73725ff
+--- /dev/null
++++ b/src/host/movie_decoder.hpp
+@@ -0,0 +1,27 @@
++#pragma once
++
++// The host's H.264 decoder, as sceMpeg sees it.  Pictures are 480x272 and are
++// numbered from 0 in the order they are shown.
++
++#include <cstdint>
++#include <span>
++
++namespace pspweb {
++
++class MovieDecoder {
++public:
++    virtual ~MovieDecoder() = default;
++    // Prepares for a new movie.  False: this host cannot decode it.
++    virtual bool open() = 0;
++    // The data of one picture (Annex B), in decoding order.  May return before
++    // it is decoded.
++    virtual void push(std::span<const std::uint8_t> data, std::uint64_t microseconds, bool key) = 0;
++    // Copies the newest picture not after `number`, RGBA, rows `stride` pixels
++    // apart.  False when there is none yet.
++    virtual bool take(std::uint32_t number, std::uint8_t *rgba, std::uint32_t stride) = 0;
++    // The movie cannot be decoded after all.
++    [[nodiscard]] virtual bool failed() const = 0;
++    virtual void close() = 0;
++};
++
++} // namespace pspweb
+diff --git a/src/host/mpeg.cpp b/src/host/mpeg.cpp
+index ca0de1e..ca83fd8 100644
+--- a/src/host/mpeg.cpp
++++ b/src/host/mpeg.cpp
+@@ -1,15 +1,24 @@
+ // sceMpeg for the web profile.  The ring buffer and stream bookkeeping follow
+-// the real library, including the game's read callback, but access units are
+-// not decoded yet: every packet the game feeds is consumed and reported as "no
+-// data", so a movie runs to its end without producing frames or sound.
++// the real library, including the game's read callback.  Packets are split into
++// pictures and ATRAC3+ frames; the pictures go to the host's MovieDecoder ahead
++// of time, because it may take a while to answer.  The packets leave the ring
++// buffer only when all they hold has been returned to the game, because players
++// take an empty buffer for the end of the movie.  Without a decoder every movie is reported as having no data, and
++// runs to its end without pictures or sound.
+ 
+ #include "kernel.hpp"
+ #include "psmf_demuxer.hpp"
+ 
++#include "at3_decoders.h"
++
+ #include <algorithm>
++#include <array>
++#include <cmath>
+ #include <cstdio>
++#include <cstring>
+ #include <deque>
+ #include <iostream>
++#include <memory>
+ #include <vector>
+ 
+ #if defined(__EMSCRIPTEN__)
+@@ -40,10 +49,200 @@ std::uint32_t big_endian32(const psprecomp::GuestMemory &memory, std::uint32_t a
+            static_cast<std::uint32_t>(memory.load8(address + 3u));
+ }
+ 
++#if defined(__EMSCRIPTEN__)
++// Through WebCodecs: see web/scripts/webcodecs_video.js.
++class BrowserMovieDecoder final : public MovieDecoder {
++public:
++    bool open() override {
++        return EM_ASM_INT({ return window.hell2kVideo && window.hell2kVideo.open(480, 272) ? 1 : 0; }) != 0;
++    }
++    void push(std::span<const std::uint8_t> data, std::uint64_t microseconds, bool key) override {
++        EM_ASM({ window.hell2kVideo.feed(HEAPU8.slice($0, $0 + $1), $2, $3 !== 0); },
++               data.data(), static_cast<int>(data.size()), static_cast<double>(microseconds), key ? 1 : 0);
++    }
++    bool take(std::uint32_t number, std::uint8_t *rgba, std::uint32_t stride) override {
++        return EM_ASM_INT({
++            const picture = window.hell2kVideo.take($0);
++            if (!picture) return 0;
++            for (let y = 0; y < 272; y++) HEAPU8.set(picture.subarray(y * 1920, (y + 1) * 1920), $1 + y * $2 * 4);
++            return 1;
++        }, static_cast<int>(number), rgba, static_cast<int>(stride)) != 0;
++    }
++    [[nodiscard]] bool failed() const override { return EM_ASM_INT({ return window.hell2kVideo.failed ? 1 : 0; }) != 0; }
++    void close() override { EM_ASM({ if (window.hell2kVideo) window.hell2kVideo.close(); }); }
++};
++#endif
++
++// One movie being played.
++class Movie {
++public:
++    static constexpr std::uint32_t kAhead = 8u; // pictures decoded before they are needed
++    static constexpr int kSamples = 2048;       // of an ATRAC3+ frame, for each channel
++
++    struct Unit {
++        std::vector<std::uint8_t> data;
++        std::uint64_t pts{};
++        std::uint32_t packet{}; // the one where it ended, counted from 1
++    };
++    std::deque<Unit> pictures, sounds; // not yet returned to the game
++    std::uint32_t seen{}, released{};  // packets taken from the ring buffer, and given back to it
++    std::uint32_t total{};             // in the movie; 0: not known
++
++    ~Movie() { reset(nullptr); }
++    void reset(std::shared_ptr<MovieDecoder> decoder) {
++        if (decoder_ && open_) decoder_->close();
++        if (atrac_ != nullptr) atrac3p_free(atrac_);
++        atrac_ = nullptr;
++        open_ = false;
++        decoder_ = std::move(decoder);
++        pictures.clear();
++        sounds.clear();
++        to_decode_.clear();
++        video_.clear();
++        audio_.clear();
++        video_scanned_ = 0u;
++        pushed_ = taken_ = 0u;
++        seen = released = 0u;
++        pts_ = sound_pts_ = 0u;
++    }
++    [[nodiscard]] bool playable() const { return decoder_ && (!open_ || !decoder_->failed()); }
++
++    void add(const hell2k::PsmfPacket &packet) {
++        if (packet.kind == hell2k::PsmfPacket::Kind::VideoAvc) {
++            video_.insert(video_.end(), packet.payload.begin(), packet.payload.end());
++            if (packet.has_pts) next_pts_ = packet.pts;
++            split_video(packet.has_pts);
++        } else {
++            if (packet.has_pts && sounds.empty()) sound_pts_ = packet.pts;
++            audio_.insert(audio_.end(), packet.payload.begin(), packet.payload.end());
++            split_audio();
++        }
++    }
++    // Nothing follows: what is left is the last picture.
++    void finish() {
++        if (!video_.empty()) cut_picture(video_.size());
++    }
++    // How many packets hold nothing that the game still has to receive.
++    [[nodiscard]] std::uint32_t used_up() const {
++        std::uint32_t result = seen;
++        if (!pictures.empty()) result = std::min(result, pictures.front().packet - 1u);
++        if (!sounds.empty()) result = std::min(result, sounds.front().packet - 1u);
++        return std::max(result, released);
++    }
++
++    // False when the host cannot decode the movie.
++    bool decode_ahead() {
++        if (!decoder_) return false;
++        if (!open_) {
++            if (!decoder_->open()) {
++                decoder_.reset();
++                return false;
++            }
++            open_ = true;
++        }
++        for (; !to_decode_.empty() && pushed_ < taken_ + kAhead; ++pushed_) {
++            const Unit unit = std::move(to_decode_.front());
++            to_decode_.pop_front();
++            decoder_->push(unit.data, unit.pts * 1000u / 90u, is_key(unit.data));
++        }
++        return !decoder_->failed();
++    }
++    bool take(std::uint8_t *rgba, std::uint32_t stride) {
++        if (!decode_ahead()) return false;
++        return decoder_->take(taken_++, rgba, stride);
++    }
++
++    // Writes kSamples stereo samples.
++    void decode_sound(const Unit &unit, std::int16_t *out) {
++        std::fill(out, out + kSamples * 2, std::int16_t{0});
++        if (unit.data.size() <= 8u) return;
++        const int channels = (unit.data[2] >> 2u) & 7;
++        int align = static_cast<int>(unit.data.size() - 8u);
++        if (atrac_ == nullptr && channels >= 1 && channels <= 2) atrac_ = atrac3p_alloc(channels, &align);
++        if (atrac_ == nullptr) return;
++        for (auto &channel : pcm_) channel.assign(kSamples, 0.0f);
++        float *planes[2] = {pcm_[0].data(), pcm_[1].data()};
++        int samples = 0;
++        if (atrac3p_decode_frame(atrac_, planes, &samples, unit.data.data() + 8u, static_cast<int>(unit.data.size() - 8u)) < 0) return;
++        for (int i = 0; i < std::min(samples, kSamples); ++i) {
++            for (int c = 0; c < 2; ++c) {
++                const float value = pcm_[channels == 2 ? static_cast<std::size_t>(c) : 0u][static_cast<std::size_t>(i)];
++                out[i * 2 + c] = static_cast<std::int16_t>(std::lrint(std::clamp(value * 32768.0f, -32768.0f, 32767.0f)));
++            }
++        }
++    }
++
++private:
++    static bool is_key(const std::vector<std::uint8_t> &data) {
++        for (std::size_t i = 0; i + 3u < data.size(); ++i)
++            if (data[i] == 0u && data[i + 1u] == 0u && data[i + 2u] == 1u && (data[i + 3u] & 0x1Fu) == 5u) return true;
++        return false;
++    }
++    // A picture spans several packets, and one packet may hold the end of a
++    // picture and the start of the next: every picture begins with an access
++    // unit delimiter (NAL type 9).
++    void split_video(bool has_pts) {
++        for (std::size_t i = video_scanned_; i + 3u < video_.size(); ++i) {
++            if (video_[i] != 0u || video_[i + 1u] != 0u || video_[i + 2u] != 1u || (video_[i + 3u] & 0x1Fu) != 9u) continue;
++            const std::size_t start = i > 0u && video_[i - 1u] == 0u ? i - 1u : i;
++            if (start > 0u) {
++                cut_picture(start);
++                i -= start;
++            }
++            if (has_pts) {
++                pts_ = next_pts_;
++                has_pts = false;
++            }
++        }
++        video_scanned_ = video_.size() > 3u ? video_.size() - 3u : 0u;
++    }
++    void cut_picture(std::size_t size) {
++        const auto end = video_.begin() + static_cast<std::ptrdiff_t>(size);
++        Unit unit{{video_.begin(), end}, pts_, seen};
++        video_.erase(video_.begin(), end);
++        pictures.push_back({std::vector<std::uint8_t>(unit.data.size()), unit.pts, seen}); // the game sees only its size
++        to_decode_.push_back(std::move(unit));
++        pts_ += 3003u; // 29.97 pictures a second, unless a packet says otherwise
++        video_scanned_ = 0u;
++    }
++    // Frames of 8 bytes of header (0F D0, channels and size) and their data.
++    void split_audio() {
++        std::size_t at = 0u;
++        while (at + 8u <= audio_.size()) {
++            if (audio_[at] != 0x0Fu || audio_[at + 1u] != 0xD0u) {
++                ++at;
++                continue;
++            }
++            const std::size_t size = (((audio_[at + 2u] & 3u) << 8u) | audio_[at + 3u]) * 8u + 16u;
++            if (at + size > audio_.size()) break;
++            const auto from = audio_.begin() + static_cast<std::ptrdiff_t>(at);
++            sounds.push_back({{from, from + static_cast<std::ptrdiff_t>(size)}, sound_pts_, seen});
++            sound_pts_ += 4180u; // 2048 samples at 44.1 kHz
++            at += size;
++        }
++        audio_.erase(audio_.begin(), audio_.begin() + static_cast<std::ptrdiff_t>(at));
++    }
++
++    std::shared_ptr<MovieDecoder> decoder_;
++    ATRAC3PContext *atrac_{};
++    std::array<std::vector<float>, 2> pcm_;
++    std::deque<Unit> to_decode_;
++    std::vector<std::uint8_t> video_, audio_; // bytes still to split
++    std::size_t video_scanned_{};
++    std::uint64_t pts_{}, next_pts_{}, sound_pts_{};
++    std::uint32_t pushed_{}, taken_{};
++    bool open_{};
++};
++
+ } // namespace
+ 
+ void Kernel::install_mpeg() {
+     auto &m = rt_.memory();
++#if defined(__EMSCRIPTEN__)
++    if (!movie_decoder_) movie_decoder_ = std::make_shared<BrowserMovieDecoder>();
++#endif
++    auto movie = std::make_shared<Movie>();
++    auto sound = std::make_shared<Movie::Unit>(); // the one of the last sceMpegGetAtracAu
+     auto simple = [this](std::uint32_t nid, const char *name, std::function<std::uint32_t(Ctx &)> body) {
+         static const bool trace = std::getenv("PSPWEB_TRACE_HLE") != nullptr;
+         rt_.register_hle("sceMpeg", nid, [body, name](psprecomp::Runtime &, Ctx &ctx) {
+@@ -86,9 +285,10 @@ void Kernel::install_mpeg() {
+         const std::uint32_t rb = ctx.gpr[4];
+         return m.load32(rb + kRbPackets) - m.load32(rb + kRbPacketsAvail);
+     });
+-    simple(0xD8C5F121u, "sceMpegCreate", [&m](Ctx &ctx) {
++    simple(0xD8C5F121u, "sceMpegCreate", [this, &m, movie](Ctx &ctx) {
+         const std::uint32_t mpeg = ctx.gpr[4], data = ctx.gpr[5], size = ctx.gpr[6], rb = ctx.gpr[7];
+         if (size < kMpegMemSize) return 0x80610022u; // SCE_MPEG_ERROR_NO_MEMORY
++        movie->reset(movie_decoder_);
+         const std::uint32_t handle = data + 0x30u;
+         m.store32(mpeg, handle);
+         const char magic[12] = {'L', 'I', 'B', 'M', 'P', 'E', 'G', '\0', '0', '0', '1', '\0'};
+@@ -101,7 +301,10 @@ void Kernel::install_mpeg() {
+         }
+         return 0u;
+     });
+-    simple(0x606A4649u, "sceMpegDelete", [](Ctx &) { return 0u; });
++    simple(0x606A4649u, "sceMpegDelete", [movie](Ctx &) {
++        movie->reset(nullptr);
++        return 0u;
++    });
+     simple(0x42560F23u, "sceMpegRegistStream",
+            [](Ctx &ctx) { return 0x34340000u | ((ctx.gpr[5] & 0xFFu) << 8u) | (ctx.gpr[6] & 0xFFu); });
+     simple(0x591A4AA2u, "sceMpegUnRegistStream", [](Ctx &) { return 0u; });
+@@ -130,123 +333,100 @@ void Kernel::install_mpeg() {
+         if (out != 0u) m.store32(out, big_endian32(m, buffer + 8u));
+         return 0u;
+     });
+-    simple(0x611E9E11u, "sceMpegQueryStreamSize", [&m](Ctx &ctx) {
++    simple(0x611E9E11u, "sceMpegQueryStreamSize", [&m, movie](Ctx &ctx) {
+         const std::uint32_t buffer = ctx.gpr[4], out = ctx.gpr[5];
++        movie->total = big_endian32(m, buffer + 12u) / kPacketSize;
+         if (out != 0u) m.store32(out, big_endian32(m, buffer + 12u));
+         return 0u;
+     });
+-    // Demux MPEG-2 PS packs from the guest ringbuffer via hell2k::demux_psmf_packs.
+-    // On browsers with WebCodecs VideoDecoder, H.264 frames are decoded and blitted
+-    // to the guest framebuffer; otherwise packs are drained cleanly without stalling.
+-    struct MpegDemuxState {
+-        std::deque<hell2k::PsmfPacket> video_q;
+-        std::deque<hell2k::PsmfPacket> audio_q;
+-        bool decoder_open{};
+-    };
+-    auto demux_state = std::make_shared<MpegDemuxState>();
+-
+-    auto pull_packs = [&m, demux_state](std::uint32_t mpeg) {
+-        if (mpeg == 0u || !m.contains(mpeg, 4u)) return;
++    // The ring buffer of a movie, or 0.
++    auto ring_of = [&m](std::uint32_t mpeg) -> std::uint32_t {
++        if (mpeg == 0u || !m.contains(mpeg, 4u)) return 0u;
+         const std::uint32_t handle = m.load32(mpeg);
+-        if (handle == 0u || !m.contains(handle + 16u, 4u)) return;
++        if (handle == 0u || !m.contains(handle + 16u, 4u)) return 0u;
+         const std::uint32_t rb = m.load32(handle + 16u);
+-        if (rb == 0u || !m.contains(rb, 40u)) return;
+-        const std::uint32_t total = std::max(m.load32(rb + kRbPackets), 1u);
+-        const std::uint32_t avail = std::min(m.load32(rb + kRbPacketsAvail), total);
+-        if (avail == 0u) return;
+-        const std::uint32_t read_idx = m.load32(rb + kRbPacketsRead);
+-        const std::uint32_t data_base = m.load32(rb + kRbData);
+-        std::vector<std::uint8_t> raw;
+-        raw.reserve(static_cast<std::size_t>(avail) * kPacketSize);
+-        for (std::uint32_t i = 0u; i < avail; ++i) {
+-            const std::uint32_t slot = (read_idx + i) % total;
+-            const std::uint32_t addr = data_base + slot * kPacketSize;
+-            if (const auto *ptr = m.raw_pointer(addr, kPacketSize)) {
+-                raw.insert(raw.end(), ptr, ptr + kPacketSize);
+-            }
+-        }
+-        m.store32(rb + kRbPacketsRead, read_idx + avail);
+-        m.store32(rb + kRbPacketsAvail, 0u);
+-        std::vector<hell2k::PsmfPacket> pkts;
+-        hell2k::demux_psmf_packs(raw, pkts);
+-        for (auto &pkt : pkts) {
+-            if (pkt.kind == hell2k::PsmfPacket::Kind::VideoAvc) demux_state->video_q.push_back(std::move(pkt));
+-            else demux_state->audio_q.push_back(std::move(pkt));
++        return rb != 0u && m.contains(rb, 40u) ? rb : 0u;
++    };
++    // Reads packets until there are enough pictures to decode ahead, or a sound.
++    auto pull_packs = [&m, movie, ring_of](std::uint32_t mpeg, bool for_pictures) {
++        const std::uint32_t rb = ring_of(mpeg);
++        if (rb == 0u) return;
++        const std::uint32_t slots = std::max(m.load32(rb + kRbPackets), 1u);
++        const std::uint32_t first = m.load32(rb + kRbPacketsRead), avail = std::min(m.load32(rb + kRbPacketsAvail), slots);
++        std::vector<hell2k::PsmfPacket> packets;
++        while (for_pictures ? movie->pictures.size() <= Movie::kAhead : movie->sounds.empty()) {
++            const std::uint32_t held = movie->seen - movie->released;
++            if (held >= avail) break;
++            const auto *data = m.raw_pointer(m.load32(rb + kRbData) + (first + held) % slots * kPacketSize, kPacketSize);
++            ++movie->seen;
++            if (data == nullptr) continue;
++            packets.clear();
++            hell2k::demux_psmf_packs({data, kPacketSize}, packets);
++            for (const auto &packet : packets) movie->add(packet);
+         }
++        if (movie->total != 0u && movie->seen >= movie->total) movie->finish();
++    };
++    auto release_packs = [&m, movie, ring_of](std::uint32_t mpeg) {
++        const std::uint32_t rb = ring_of(mpeg);
++        if (rb == 0u) return;
++        const std::uint32_t count = std::min(movie->used_up() - movie->released, m.load32(rb + kRbPacketsAvail));
++        m.store32(rb + kRbPacketsRead, m.load32(rb + kRbPacketsRead) + count);
++        m.store32(rb + kRbPacketsAvail, m.load32(rb + kRbPacketsAvail) - count);
++        movie->released += count;
++    };
++    auto store_au = [&m](std::uint32_t au, const Movie::Unit &unit) {
++        if (au == 0u || !m.contains(au, 24u)) return;
++        m.store32(au + 0u, static_cast<std::uint32_t>(unit.pts >> 32u));
++        m.store32(au + 4u, static_cast<std::uint32_t>(unit.pts & 0xFFFFFFFFu));
++        m.store32(au + 20u, static_cast<std::uint32_t>(unit.data.size()));
+     };
+ 
+-    simple(0xFE246728u, "sceMpegGetAvcAu", [&m, pull_packs, demux_state](Ctx &ctx) {
+-        pull_packs(ctx.gpr[4]);
+-#if defined(__EMSCRIPTEN__)
+-        const bool webcodecs_ok = EM_ASM_INT({
+-            return (window.hell2kVideo && window.hell2kVideo.supported()) ? 1 : 0;
+-        }) != 0;
+-        if (webcodecs_ok && !demux_state->video_q.empty()) {
+-            if (!demux_state->decoder_open) {
+-                EM_ASM({ window.hell2kVideo.open(480, 272); });
+-                demux_state->decoder_open = true;
+-            }
+-            auto pkt = std::move(demux_state->video_q.front());
+-            demux_state->video_q.pop_front();
+-            const std::uint64_t pts_us = pkt.has_pts ? (pkt.pts * 1000000ull) / 90000ull : 0ull;
+-            // Detect IDR/SPS keyframe NAL (00 00 00 01 67 or 65)
+-            bool is_key = false;
+-            for (std::size_t i = 0; i + 4u < pkt.payload.size(); ++i) {
+-                if (pkt.payload[i] == 0u && pkt.payload[i + 1u] == 0u && pkt.payload[i + 2u] == 1u) {
+-                    const std::uint8_t nal = pkt.payload[i + 3u] & 0x1Fu;
+-                    if (nal == 5u || nal == 7u) { is_key = true; break; }
+-                }
+-            }
+-            EM_ASM({
+-                const bytes = HEAPU8.slice($0, $0 + $1);
+-                window.hell2kVideo.feed(bytes, $2, $3 !== 0);
+-            }, pkt.payload.data(), static_cast<int>(pkt.payload.size()), static_cast<double>(pts_us), is_key ? 1 : 0);
+-            const std::uint32_t au = ctx.gpr[6];
+-            if (au != 0u && m.contains(au, 24u)) {
+-                m.store32(au + 0u, static_cast<std::uint32_t>(pkt.pts >> 32u));
+-                m.store32(au + 4u, static_cast<std::uint32_t>(pkt.pts & 0xFFFFFFFFu));
+-                m.store32(au + 20u, static_cast<std::uint32_t>(pkt.payload.size()));
+-            }
+-            return 0u;
++    simple(0xFE246728u, "sceMpegGetAvcAu", [pull_packs, release_packs, store_au, movie](Ctx &ctx) {
++        pull_packs(ctx.gpr[4], true);
++        if (!movie->decode_ahead()) movie->pictures.clear();
++        if (movie->pictures.empty()) {
++            release_packs(ctx.gpr[4]);
++            return kErrorMpegNoData;
+         }
+-#endif
+-        demux_state->video_q.clear();
+-        return kErrorMpegNoData;
++        store_au(ctx.gpr[6], movie->pictures.front());
++        movie->pictures.pop_front();
++        release_packs(ctx.gpr[4]);
++        return 0u;
+     });
+-    simple(0xE1CE83A7u, "sceMpegGetAtracAu", [pull_packs, demux_state](Ctx &ctx) {
+-        pull_packs(ctx.gpr[4]);
+-        demux_state->audio_q.clear();
+-        return kErrorMpegNoData;
++    simple(0xE1CE83A7u, "sceMpegGetAtracAu", [pull_packs, release_packs, store_au, movie, sound](Ctx &ctx) {
++        pull_packs(ctx.gpr[4], false);
++        if (!movie->playable()) movie->sounds.clear();
++        if (movie->sounds.empty()) {
++            release_packs(ctx.gpr[4]);
++            return kErrorMpegNoData;
++        }
++        *sound = std::move(movie->sounds.front());
++        movie->sounds.pop_front();
++        release_packs(ctx.gpr[4]);
++        store_au(ctx.gpr[6], *sound);
++        return 0u;
+     });
+-    simple(0x0E3C2E9Du, "sceMpegAvcDecode", [this, &m](Ctx &ctx) {
+-        std::uint32_t produced = 0u;
+-#if defined(__EMSCRIPTEN__)
++    simple(0x800C44DFu, "sceMpegAtracDecode", [&m, movie, sound](Ctx &ctx) {
++        if (!m.contains(ctx.gpr[6], kAtracOutputSize)) return kErrorMpegInvalidValue;
++        if (auto *out = m.raw_pointer(ctx.gpr[6], kAtracOutputSize)) {
++            std::array<std::int16_t, Movie::kSamples * 2> samples;
++            movie->decode_sound(*sound, samples.data());
++            std::memcpy(out, samples.data(), sizeof samples);
++        }
++        return 0u;
++    });
++    simple(0x0E3C2E9Du, "sceMpegAvcDecode", [this, &m, movie](Ctx &ctx) {
+         const std::uint32_t frame_width = ctx.gpr[6] != 0u ? ctx.gpr[6] : 512u;
+-        const std::uint32_t buf_ptr_addr = ctx.gpr[7];
+-        const std::uint32_t dst_addr = (buf_ptr_addr != 0u && m.contains(buf_ptr_addr, 4u)) ? m.load32(buf_ptr_addr) : 0u;
+-        if (dst_addr != 0u && m.contains(dst_addr, frame_width * 272u * 4u)) {
+-            if (auto *dst = m.raw_pointer(dst_addr, frame_width * 272u * 4u)) {
+-                produced = static_cast<std::uint32_t>(EM_ASM_INT({
+-                    const rgba = window.hell2kVideo && window.hell2kVideo.lastRgba;
+-                    if (!rgba) return 0;
+-                    const w = 480;
+-                    const h = 272;
+-                    const stride = $1;
+-                    for (let y = 0; y < h; y++) {
+-                        const srcOff = y * w * 4;
+-                        const dstOff = $0 + y * stride * 4;
+-                        HEAPU8.set(rgba.subarray(srcOff, srcOff + w * 4), dstOff);
+-                    }
+-                    return 1;
+-                }, dst, static_cast<int>(frame_width)));
+-                if (produced != 0u) {
+-                    ge_worker_->post([ge = ge_.get(), dst_addr, bytes = frame_width * 272u * 4u] {
+-                        ge->cpu_wrote(dst_addr, bytes);
+-                    });
+-                }
++        const std::uint32_t pointer = ctx.gpr[7];
++        const std::uint32_t target = pointer != 0u && m.contains(pointer, 4u) ? m.load32(pointer) : 0u;
++        const std::uint32_t bytes = frame_width * 272u * 4u;
++        std::uint32_t produced = 0u;
++        if (frame_width >= 480u && frame_width <= 1024u && target != 0u && m.contains(target, bytes)) {
++            if (auto *rgba = m.raw_pointer(target, bytes); rgba != nullptr && movie->take(rgba, frame_width)) {
++                produced = 1u;
++                ge_worker_->post([ge = ge_.get(), target, bytes] { ge->cpu_wrote(target, bytes); });
+             }
+         }
+-#endif
+         if (ctx.gpr[8] != 0u) m.store32(ctx.gpr[8], produced);
+         return 0u;
+     });
+@@ -274,7 +454,6 @@ void Kernel::install_mpeg() {
+         return 0u;
+     });
+     simple(0x31BD0272u, "sceMpegAvcCsc", [](Ctx &) { return 0u; });
+-    simple(0x800C44DFu, "sceMpegAtracDecode", [](Ctx &) { return 0u; });
+ 
+     // sceMpegRingbufferPut calls the game's reader on a guest thread.
+     rt_.register_hle("sceMpeg", 0xB240A59Eu, [this, &m](psprecomp::Runtime &, Ctx &ctx) {
+diff --git a/web/scripts/webcodecs_video.js b/web/scripts/webcodecs_video.js
+index 4941361..441864c 100644
+--- a/web/scripts/webcodecs_video.js
++++ b/web/scripts/webcodecs_video.js
+@@ -1,12 +1,15 @@
+-// Hardware-accelerated H.264/AVC decoder bridge for browser .pmf playback via WebCodecs.
+-// Falls back cleanly to no-op when VideoDecoder is unavailable.
++// H.264 for the movies (.pmf), decoded by the browser through WebCodecs.
++// Where it is missing, or refuses the video, `failed` makes the game skip them.
+ (function () {
+   class Hell2kVideoDecoder {
+     constructor() {
+       this.decoder = null;
+       this.canvas = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(480, 272) : null;
+       this.ctx = this.canvas ? this.canvas.getContext("2d", { willReadFrequently: true }) : null;
+-      this.lastRgba = null;
++      this.failed = !this.supported();
++      this.ready = [];   // decoded and not shown yet, in order
++      this.count = 0;    // decoded so far
++      this.picture = null;
+     }
+ 
+     supported() {
+@@ -14,42 +17,54 @@
+     }
+ 
+     open(width, height) {
+-      if (!this.supported()) return false;
++      if (this.failed) return false;
+       this.close();
+-      this.canvas.width = width || 480;
+-      this.canvas.height = height || 272;
+-      this.decoder = new VideoDecoder({
++      this.canvas.width = width;
++      this.canvas.height = height;
++      const decoder = new VideoDecoder({
+         output: (frame) => {
+-          try {
+-            this.ctx.drawImage(frame, 0, 0, this.canvas.width, this.canvas.height);
+-            this.lastRgba = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height).data;
+-          } finally {
+-            frame.close();
+-          }
++          if (decoder === this.decoder) this.ready.push({ number: this.count++, frame });
++          else frame.close();  // of a movie that is over
++        },
++        error: (err) => {
++          console.warn("[webcodecs] H.264 decode error: " + err);
++          this.failed = true;
+         },
+-        error: (err) => console.warn("[webcodecs] H.264 decode error:", err),
+       });
+-      this.decoder.configure({ codec: "avc1.4D401E", optimizeForLatency: true });
++      this.decoder = decoder;
++      // Main profile, as the PSP's movies; Annex B, because no description is given.
++      decoder.configure({ codec: "avc1.4D4015", optimizeForLatency: true });
+       return true;
+     }
+ 
+-    feed(nalBytes, timestampUs, isKey) {
++    /** The data of one whole picture. */
++    feed(data, timestamp, isKey) {
+       if (!this.decoder || this.decoder.state !== "configured") return;
+-      this.decoder.decode(
+-        new EncodedVideoChunk({
+-          type: isKey ? "key" : "delta",
+-          timestamp: timestampUs,
+-          data: nalBytes,
+-        })
+-      );
++      this.decoder.decode(new EncodedVideoChunk({ type: isKey ? "key" : "delta", timestamp, data }));
+     }
+ 
+-    close() {
+-      if (this.decoder) {
+-        try { this.decoder.close(); } catch {}
+-        this.decoder = null;
++    /** RGBA of the newest picture not after `number`, or null. */
++    take(number) {
++      let newest = null;
++      while (this.ready.length > 0 && this.ready[0].number <= number) {
++        if (newest) newest.close();
++        newest = this.ready.shift().frame;
+       }
+-      this.lastRgba = null;
++      if (newest) {
++        this.ctx.drawImage(newest, 0, 0, this.canvas.width, this.canvas.height);
++        newest.close();
++        this.picture = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height).data;
++      }
++      return this.picture;
++    }
++
++    close() {
++      if (this.decoder && this.decoder.state !== "closed") this.decoder.close();
++      this.decoder = null;
++      for (const { frame } of this.ready) frame.close();
++      this.ready = [];
++      this.count = 0;
++      this.picture = null;
+     }
+   }
+ 

@@ -54,13 +54,15 @@ target_include_directories(bdu2005_game PUBLIC src/game)
 target_link_libraries(bdu2005_game PUBLIC hell2k_host bdu2005_jit PRIVATE bdu2005_warnings)
 
 if(NOT EMSCRIPTEN)
-    add_executable(bdu2005 WIN32 src/app/main.cpp src/app/audio.cpp src/app/player_files.cpp src/app/screen.cpp)
+    add_executable(bdu2005 WIN32 src/app/main.cpp src/app/audio.cpp src/app/player_files.cpp src/app/screen.cpp
+        src/app/system_movie_decoder.cpp)
     target_include_directories(bdu2005 PRIVATE "${HELL2K_DIR}/src/platform")
     target_link_libraries(bdu2005 PRIVATE bdu2005_core bdu2005_game SDL3::SDL3 bdu2005_warnings)
     if(MINGW)
         target_link_options(bdu2005 PRIVATE -static)  # no libstdc++/libgcc DLLs to ship
     endif()
     if(WIN32)
+        target_link_libraries(bdu2005 PRIVATE mfuuid ole32)
         add_custom_command(TARGET bdu2005 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:bdu2005>")
     endif()

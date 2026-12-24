@@ -7,6 +7,7 @@
 #include "remote.hpp"
 #include "screen.hpp"
 #include "session.hpp"
+#include "system_movie_decoder.hpp"
 #include "version.hpp"
 
 #include <SDL3/SDL.h>
@@ -211,6 +212,7 @@ bdu2005::Audio* g_audio = nullptr;  // the kernel's sink is a plain function
 
 int play(const Options& o, const fs::path& disc, const fs::path& data) {
     bdu2005::Session session({.disc = disc, .memstick = data / "ms0", .cheats = o.cheats});
+    session.kernel().set_movie_decoder(bdu2005::make_system_movie_decoder());
     const auto screen = bdu2005::Screen::create(session, o.screen);
     SDL_Window* window = screen->window();
     bdu2005::Audio audio;

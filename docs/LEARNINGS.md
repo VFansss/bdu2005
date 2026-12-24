@@ -77,6 +77,17 @@ In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran 
 - **Reusable.** Before optimising for 60 FPS, look for the game's own frame rate variable: follow the callers of its clock function up to the main loop. An engine with a fixed step often computes it from one global.
 - **Reusable.** `SDL_GetAudioStreamQueued` hardly ever returns 0, even when the sound is interrupted all the time. Count a gap below about 2 ms. Use `SDL_AUDIO_DRIVER=dummy` to test timing on a machine without a sound card.
 
+### Movies (PMF)
+hell2k handed each packet of the file to the decoder and emptied the ring buffer at once; no movie could play. `patches/0006` fixes both, for the browser (WebCodecs) and for any host that offers a `MovieDecoder`; on Windows it is the system's own, through Media Foundation.
+
+- **Reusable.** A decoder wants whole pictures. One picture spans several packets; each begins with an access unit delimiter (NAL type 9).
+- **Reusable.** Release packets from the ring buffer only when all they hold has been returned to the game. Players poll `sceMpegRingbufferAvailableSize` and take an empty buffer for the end of the movie.
+- **Reusable.** Decode about 8 pictures ahead: WebCodecs answers later, never within the same call.
+- **Reusable.** These movies declare the full range of colours (0 to 255) in their H.264 header. With the usual 16 to 235 conversion the whites burn. Compare one pixel with a browser.
+- **Reusable.** The Chromium that Playwright downloads has no H.264. Test movies with `channel: "msedge"`.
+- **Reusable.** The "N" editions of Windows lack Media Foundation: load `mfplat.dll` by hand, or the program does not start there.
+- **Reusable.** A software rasterizer needs the top-left rule, with whole-number edges. Without it, the pixels on the diagonal of a translucent rectangle are blended twice and a line appears (`patches/0007`).
+
 ## Decisions
 
 Date, decision, reason. Include deliberate differences from the usual method.

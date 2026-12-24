@@ -67,3 +67,9 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - The glue between translated functions was a false trail. I removed almost all of it and the time stayed the same, so I threw the change away.
 - The good surprise: with the processor free, Bomb 1 at 60 different pictures a second needs less than 5 ms out of 16.7. In the browser on this machine it does not show, because without a graphics card Chrome uses more than half of the processor to imitate one. The owner had warned about it. A normal PC should hold 60.
 - The automatic mode now also counts the pictures: if 60 comes out uneven, it goes back to a steady 30.
+
+### 05:20: other browsers, and the opening movies
+- The page works in Firefox and WebKit too. WebKit sometimes refuses to read a piece of the file and accepts a moment later, so now the page asks again. After closing and reopening, the copy of the disc and the save are still there.
+- The opening movies now play, with sound, in the browser and on Windows: the Eidos logo in the water, one of two Core Design logos. They were black for two reasons: the decoder received pieces of pictures instead of whole ones, and the game thought that the movie had ended because we read it too quickly.
+- Two details found by comparing the two versions: colours too bright on Windows (the movies use the full range), and a thin diagonal line in the BDU logo when it fades, a very old mistake of software drawing. Both fixed.
+- A burst in the recorded sound looked like a crackle. It is the original effect, when the logo takes its colour: the decoder reports no error in any frame.

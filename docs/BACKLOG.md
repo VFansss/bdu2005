@@ -13,7 +13,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 
 ## Known problems
 
-- Browser: the opening movies fail with "H.264 decode error" and show black, as on Windows, where there is no video decoder yet.
+- Movies are skipped on Linux and macOS, and in browsers without H.264: `src/app/system_movie_decoder.cpp` knows only Windows. Android has MediaCodec, macOS VideoToolbox.
 - hell2k answers `sceIoPollAsync` with 0 even when no operation is in progress; `call_system` in `src/game/` corrects it here. It belongs in hell2k, after testing its own game.
 - hell2k should treat Sony's plain-ELF libraries as emulated by itself; today `src/game/smart_bomb.cpp` overrides the module calls.
 - hell2k writes "WTF: Work Time Fun" as the save title in `savedata.cpp`: it must become a setting before saves are used here.
