@@ -190,6 +190,25 @@ How it is made:
 - Windows shows it for six seconds when the bomb starts and in the F1 menu; the page shows it under the options.
 - Checked: two runs with seed 1234, one of which waited longer in the menu, gave identical pictures of the first two modules; seed 77 gave another mirror puzzle. The first module, the gears, was the same with both seeds. The browser gave the same mirrors as Windows with seed 1234.
 
+## Name of the profile
+**Status: done** on Windows and web. On Android it waits for a try on a phone.
+
+Criteria:
+- When the game asks for the name of a new profile, the player writes it instead of being "Player" for ever.
+- Each system in its own way: a native window on Android, a small window in the page on web, and on Windows a keyboard of ours on the screen, so that a gamepad alone is enough (a Steam Deck, for example).
+
+Details:
+- On Windows the directions move, Cross writes, Square deletes, Triangle is the space, L and R are Shift, Start ends and Circle goes back. The mouse and a finger press the keys, and a real keyboard simply types: Enter ends, Esc goes back.
+- The first letter is a capital, the next ones small, as on phones.
+- Without typing the name is "Player", shown in grey. Going back returns to the choice of the profile.
+- The game goes on behind it, with its music, but receives no buttons.
+
+How it is made:
+- The PSP has a keyboard of the system, `sceUtilityOsk`, which the game opens. `src/game/player_name.cpp` answers in its place, tells the platform that a name is wanted and leaves the game waiting until it comes. It removes what the game cannot write and what is too long.
+- `src/app/name_keyboard.cpp` is the behaviour of the Windows keyboard, `Overlay` draws it. `GameActivity.askName` is the window on Android, `name-modal` the one of the page.
+- Automatic tests are not asked, unless they use `--ask-name`.
+- Checked in the real game on Windows: name with capitals, digits and signs, going back, and the name in the list of the profiles.
+
 ## Simulated clock
 **Status: done** for the window and the headless runner. For automatic tests only.
 

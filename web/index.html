@@ -516,6 +516,18 @@
   </div>
 </div>
 
+<!-- The keyboard of the PSP's system, which the game opens to name a profile -->
+<div id="name-modal" class="opt-modal" hidden role="dialog" aria-modal="true" aria-labelledby="name-title">
+  <form id="name-form" class="opt-panel name-panel" autocomplete="off">
+    <h2 id="name-title">Name of the profile</h2>
+    <input id="name-field" type="text" placeholder="Player" aria-labelledby="name-title" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+    <div class="opt-foot">
+      <button id="name-cancel" type="button" class="btn">Cancel</button>
+      <button type="submit" class="btn btn-accent">Done</button>
+    </div>
+  </form>
+</div>
+
 <!-- Menu of the touch screen -->
 <div id="touch-menu" class="touch-menu" hidden role="dialog" aria-modal="true" aria-label="Game Menu">
   <div class="touch-menu-card">

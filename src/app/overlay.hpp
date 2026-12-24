@@ -1,5 +1,6 @@
 #pragma once
 
+#include "name_keyboard.hpp"
 #include "settings.hpp"
 
 #include <cstdint>
@@ -7,12 +8,13 @@
 #include <string>
 #include <vector>
 
+struct SDL_FRect;
 struct SDL_Renderer;
 struct SDL_Surface;
 
 namespace bdu2k5 {
 
-/// What the program writes over the game: the settings menu, the FPS counter and short messages.
+/// What the program writes over the game: the settings menu, the keyboard for a name, the FPS counter and short messages.
 /// A picture as large as the PSP's screen, with transparency.
 class Overlay {
 public:
@@ -41,6 +43,7 @@ public:
         int speed;      // percent
         bool debug;
         std::optional<std::uint32_t> seed;  // of the bomb being played, shown in debug mode
+        const NameKeyboard* keyboard = nullptr;  // over everything else, while there is one
     };
     /// Draws again if something changed, and then returns true.
     bool update(const State& state);
@@ -49,7 +52,9 @@ public:
 
 private:
     void draw(const State& state);
+    void draw(const NameKeyboard& keyboard);
     void text(float x, float y, const std::string& what, std::uint32_t rgb);
+    void fill(const SDL_FRect& box, std::uint32_t rgb);
     void plate(float x, float y, float w, float h, std::uint8_t alpha);
 
     SDL_Surface* surface_ = nullptr;

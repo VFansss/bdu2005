@@ -1,7 +1,9 @@
 #pragma once
 
 #include "input_script.hpp"
+#include "player_name.hpp"
 
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -20,5 +22,9 @@ void physical_input();
 void set_minigame(std::string_view name);
 /// The text at the top of the screen, empty for none.
 void set_speed(const std::string& text);
+
+/// Call it at every frame while the game waits for a name: the first time it opens the window of Android. A value is the
+/// answer, for answer_name; the inner one is missing when the player gave up.
+[[nodiscard]] std::optional<std::optional<std::string>> ask_name(const NameRequest& request);
 
 }  // namespace bdu2k5::android

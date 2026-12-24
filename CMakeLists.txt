@@ -49,12 +49,12 @@ target_include_directories(bdu2k5_jit PUBLIC src/jit)
 target_link_libraries(bdu2k5_jit PUBLIC psprecomp_core PRIVATE bdu2k5_warnings)
 
 # The game's own side of the runtime, shared by every program below.
-add_library(bdu2k5_game STATIC src/game/bomb_seed.cpp src/game/cheats.cpp src/game/debug_mode.cpp src/game/direct_touch.cpp src/game/frame_rate.cpp src/game/options_menu.cpp src/game/session.cpp src/game/smart_bomb.cpp)
+add_library(bdu2k5_game STATIC src/game/bomb_seed.cpp src/game/cheats.cpp src/game/debug_mode.cpp src/game/direct_touch.cpp src/game/frame_rate.cpp src/game/options_menu.cpp src/game/player_name.cpp src/game/session.cpp src/game/smart_bomb.cpp)
 target_include_directories(bdu2k5_game PUBLIC src/game)
 target_link_libraries(bdu2k5_game PUBLIC hell2k_host bdu2k5_jit PRIVATE bdu2k5_warnings)
 
 if(NOT EMSCRIPTEN)
-    set(APP_SOURCES src/app/main.cpp src/app/audio.cpp src/app/overlay.cpp src/app/player_files.cpp
+    set(APP_SOURCES src/app/main.cpp src/app/audio.cpp src/app/name_keyboard.cpp src/app/overlay.cpp src/app/player_files.cpp
         src/app/screen.cpp src/app/settings.cpp src/app/system_movie_decoder.cpp)
     if(ANDROID)  # built by android/: GameActivity loads libmain.so
         add_library(bdu2k5 SHARED ${APP_SOURCES} src/app/android.cpp src/app/android_movie_decoder.cpp)
@@ -136,7 +136,7 @@ if(BDU2K5_BUILD_TESTS)
     endif()
     add_test(NAME smart_bomb COMMAND bdu2k5_game_tests)
     if(NOT EMSCRIPTEN)
-        add_executable(bdu2k5_settings_tests tests/test_settings.cpp src/app/overlay.cpp src/app/settings.cpp)
+        add_executable(bdu2k5_settings_tests tests/test_settings.cpp src/app/name_keyboard.cpp src/app/overlay.cpp src/app/settings.cpp)
         target_include_directories(bdu2k5_settings_tests PRIVATE src/app)
         target_link_libraries(bdu2k5_settings_tests PRIVATE bdu2k5_game SDL3::SDL3 bdu2k5_warnings)
         if(MINGW)

@@ -17,7 +17,7 @@ Unless a note says otherwise, the checks are of 2026-12-24, on Windows without a
 | Mode | Windows | Web | Notes |
 | --- | --- | --- | --- |
 | Start, title, menus | Played | Played | |
-| Profiles, save and load | Played | Played | Three profiles. A new one is always called "Player", see [BACKLOG.md](BACKLOG.md). Format in [SAVEDATA.md](SAVEDATA.md) |
+| Profiles, save and load | Played | Played | Three profiles. A new one takes the name you type, up to 9 characters; the game shows small and capital letters, digits and signs. On Android the window for the name was not tried on a phone yet. Format in [SAVEDATA.md](SAVEDATA.md) |
 | Options, high scores | Played | Partly | Web: the game's own options were not checked one by one |
 | Story | Opens, but for the end of 8 and 9 | Partly | 10 bombs, listed below |
 | Arcade: Easy, Medium, Hard, Extreme | Opens | Untested | All four from the first puzzle to "Mission Complete": 10 puzzles in Easy, 20 in Medium, 15 in Hard and Extreme (one run each). The last is always Detonator Lasers |

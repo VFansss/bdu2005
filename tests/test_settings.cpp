@@ -2,6 +2,8 @@
 #include "overlay.hpp"
 #include "settings.hpp"
 
+#include "kernel.hpp"
+
 #include <SDL3/SDL.h>
 
 #include <filesystem>
@@ -73,6 +75,80 @@ int main(int argc, char** argv) {
     overlay.say("DEBUG MODE: separate saves, F10 defuses a module", 2);
     check(overlay.update(state(4, true)) && overlay.picture() != nullptr, "a message shows");
     if (!pictures.empty()) write(pictures + ".message.ppm", *overlay.picture());
+
+    using Keyboard = bdu2k5::NameKeyboard;
+    namespace button = pspweb::pad;
+    Keyboard name("", 8);
+    const auto tap = [&](std::uint32_t buttons, int frames = 1) {
+        for (int i = 0; i < frames; ++i) name.update({.buttons = buttons});
+        name.update({});
+    };
+    const auto touch = [&](const std::string& label) {
+        for (const auto& key : name.keys())
+            if (key.label == label) name.update({.finger = true, .finger_x = key.x + key.w / 2, .finger_y = key.y + key.h / 2});
+        name.update({});
+    };
+    tap(button::kCross, 30);
+    check(name.text().empty(), "the button that opened the keyboard does not write");
+    tap(button::kCross);
+    tap(button::kRight);
+    tap(button::kCross);
+    check(name.text() == "Qw", "a capital, then small letters");
+    tap(button::kR);
+    tap(button::kDown);
+    tap(button::kCross);
+    tap(button::kTriangle);
+    tap(button::kSquare);
+    check(name.text() == "QwS", "shift, space, delete");
+    touch("7");
+    touch("Space");
+    touch("-");
+    check(name.text() == "QwS7 -", "a finger on the keys");
+    touch("Shift");
+    touch("P");
+    for (int i = 0; i < 3; ++i) name.type('x');
+    name.type('\n');
+    check(name.text() == "QwS7 -Px", "never longer than the game accepts");
+    touch("Delete");
+    check(name.text() == "QwS7 -P" && name.state() == Keyboard::State::kOpen, "delete");
+    if (!pictures.empty()) {
+        auto with = state(4, false);
+        with.keyboard = &name;
+        overlay.update(with);
+        write(pictures + ".name.ppm", *overlay.picture());
+    }
+    for (int i = 0; i < 4; ++i) tap(button::kUp);
+    for (int i = 0; i < 4; ++i) name.move(0, 1);
+    int selected = 0;
+    for (const auto& key : name.keys()) selected += key.selected ? 1 : 0;
+    check(selected == 1, "one key is selected, wherever it is");
+    const auto place = [&] {
+        for (const auto& key : name.keys())
+            if (key.selected) return key.label;
+        return std::string();
+    };
+    touch("Delete");
+    tap(button::kRight);
+    check(place() == "Done", "the wide keys are one step each");
+    tap(button::kRight);
+    check(place() == "Shift", "and go round");
+    touch("q");
+    tap(button::kRight, 40);
+    check(place() != "w", "holding a direction repeats it");
+    tap(button::kStart);
+    check(name.state() == Keyboard::State::kDone, "done");
+    Keyboard other("Ann", 8);
+    other.update({});
+    other.update({.buttons = button::kCircle});
+    check(other.state() == Keyboard::State::kCancelled && other.text() == "Ann", "cancel");
+    {
+        auto with = state(4, false);
+        with.keyboard = &other;
+        check(overlay.update(with) && !overlay.update(with), "the keyboard is drawn once");
+        other.erase();
+        check(overlay.update(with), "and again when it changes");
+    }
+
     settings.show_fps = false;
     overlay.tick();
     overlay.tick();

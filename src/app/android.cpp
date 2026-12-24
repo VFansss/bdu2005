@@ -8,8 +8,10 @@
 #include <cstdint>
 #include <iostream>
 #include <mutex>
+#include <optional>
 #include <streambuf>
 #include <string>
+#include <utility>
 
 namespace bdu2k5::android {
 namespace {
@@ -20,6 +22,14 @@ std::atomic<bool> g_physical{false};
 std::atomic<const char*> g_minigame{""};
 std::mutex g_speed_mutex;
 std::string g_speed;
+
+struct NameWindow {
+    std::mutex mutex;
+    bool open = false;
+    std::optional<NameRequest> request;  // until Java takes it
+    std::optional<std::optional<std::string>> answer;
+};
+NameWindow g_name;
 
 class LogBuffer final : public std::streambuf {
 protected:
@@ -64,6 +74,18 @@ void set_speed(const std::string& text) {
     g_speed = text;
 }
 
+std::optional<std::optional<std::string>> ask_name(const NameRequest& request) {
+    const std::lock_guard lock(g_name.mutex);
+    if (!g_name.open) {
+        g_name.open = true;
+        g_name.answer.reset();
+        g_name.request = request;
+    }
+    if (!g_name.answer) return {};
+    g_name.open = false;
+    return std::exchange(g_name.answer, {});
+}
+
 }  // namespace bdu2k5::android
 
 extern "C" {
@@ -82,6 +104,29 @@ JNIEXPORT jstring JNICALL Java_org_bdu2k5_app_GameActivity_nativeMinigame(JNIEnv
 JNIEXPORT jstring JNICALL Java_org_bdu2k5_app_GameActivity_nativeSpeed(JNIEnv* env, jclass) {
     const std::lock_guard lock(bdu2k5::android::g_speed_mutex);
     return env->NewStringUTF(bdu2k5::android::g_speed.c_str());
+}
+
+/// "limit text", once for each name the game asks for, or null.
+JNIEXPORT jstring JNICALL Java_org_bdu2k5_app_GameActivity_nativeTakeNameRequest(JNIEnv* env, jclass) {
+    auto& name = bdu2k5::android::g_name;
+    const std::lock_guard lock(name.mutex);
+    if (!name.request) return nullptr;
+    const std::string text = std::to_string(name.request->limit) + ' ' + name.request->text;
+    name.request.reset();
+    return env->NewStringUTF(text.c_str());
+}
+/// Null: the player gave up.
+JNIEXPORT void JNICALL Java_org_bdu2k5_app_GameActivity_nativeAnswerName(JNIEnv* env, jclass, jstring text) {
+    std::optional<std::string> answer;
+    if (text != nullptr) {
+        const char* letters = env->GetStringUTFChars(text, nullptr);
+        if (letters == nullptr) return;
+        answer = letters;
+        env->ReleaseStringUTFChars(text, letters);
+    }
+    auto& name = bdu2k5::android::g_name;
+    const std::lock_guard lock(name.mutex);
+    name.answer = std::move(answer);
 }
 
 }  // extern "C"

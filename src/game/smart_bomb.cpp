@@ -1,5 +1,7 @@
 #include "smart_bomb.hpp"
 
+#include "player_name.hpp"
+
 #include "psprecomp/runtime.hpp"
 
 #include <cstdint>
@@ -134,63 +136,6 @@ bool sleep_before_read(Runtime& rt, Ctx& ctx) {
     ctx.set_gpr(31, ctx.pc);  // wake up on this same call
     rt.invoke_import("ThreadManForUser", 0xCEADEB47, ctx);  // sceKernelDelayThread
     return true;
-}
-
-// The name of the PSP's owner, and the system keyboard that the game opens to name a new profile. There is
-// no keyboard to show yet: it closes by itself, keeping the text it was given or else the owner's name.
-void install_player_name(Runtime& rt) {
-    static constexpr std::string_view kName = "Player";
-    // sceUtilityGetSystemParamString(id, out, size)
-    rt.register_hle("sceUtility", 0x34B78343, [](Runtime& r, Ctx& ctx) {
-        constexpr std::uint32_t kNickname = 1;
-        constexpr std::uint32_t kErrorNoParam = 0x80110103;
-        constexpr std::uint32_t kErrorTooLong = 0x80110102;
-        const std::uint32_t out = ctx.gpr[5];
-        if (ctx.gpr[4] != kNickname || out == 0) return finish(ctx, kErrorNoParam);
-        if (ctx.gpr[6] <= kName.size()) return finish(ctx, kErrorTooLong);
-        for (std::uint32_t i = 0; i <= kName.size(); ++i)
-            r.memory().store8(out + i, i < kName.size() ? static_cast<std::uint8_t>(kName[i]) : 0);
-        finish(ctx, 0);
-    });
-
-    enum Status : std::uint32_t { kNone, kStarting, kVisible, kDone, kClosing };
-    auto status = std::make_shared<std::uint32_t>(kNone);
-    rt.register_hle("sceUtility", 0xF6269B82, [status](Runtime& r, Ctx& ctx) {  // sceUtilityOskInitStart(params)
-        auto& memory = r.memory();
-        const std::uint32_t params = ctx.gpr[4];
-        const std::uint32_t field = memory.load32(params + 0x34);
-        const std::uint32_t given = memory.load32(field + 0x20);
-        const std::uint32_t size = memory.load32(field + 0x24);  // in characters, with the final zero
-        const std::uint32_t out = memory.load32(field + 0x28);
-        const std::uint32_t limit = memory.load32(field + 0x30);
-        std::u16string text;
-        for (std::uint32_t i = 0; given != 0 && i < size; ++i) {
-            const auto letter = static_cast<char16_t>(memory.load16(given + i * 2));
-            if (letter == 0) break;
-            text += letter;
-        }
-        if (text.empty()) text.assign(kName.begin(), kName.end());
-        if (limit != 0 && text.size() > limit) text.resize(limit);
-        if (size != 0 && text.size() >= size) text.resize(size - 1);
-        for (std::uint32_t i = 0; out != 0 && size != 0 && i <= text.size(); ++i)
-            memory.store16(out + i * 2, i < text.size() ? static_cast<std::uint16_t>(text[i]) : 0);
-        constexpr std::uint32_t kChanged = 2;
-        memory.store32(field + 0x2C, kChanged);
-        memory.store32(params + 0x1C, 0);  // no error
-        *status = kStarting;
-        finish(ctx, 0);
-    });
-    rt.register_hle("sceUtility", 0xF3F76017, [status](Runtime&, Ctx& ctx) {  // sceUtilityOskGetStatus
-        const std::uint32_t now = *status;
-        if (now == kStarting || now == kVisible) ++*status;
-        if (now == kClosing) *status = kNone;
-        finish(ctx, now);
-    });
-    rt.register_hle("sceUtility", 0x4B85C861, [](Runtime&, Ctx& ctx) { finish(ctx, 0); });  // sceUtilityOskUpdate
-    rt.register_hle("sceUtility", 0x3DFAEBA9, [status](Runtime&, Ctx& ctx) {  // sceUtilityOskShutdownStart
-        *status = kClosing;
-        finish(ctx, 0);
-    });
 }
 
 }  // namespace

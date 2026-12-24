@@ -8,7 +8,9 @@
 #include "frame_rate.hpp"
 #include "input_script.hpp"
 #include "options_menu.hpp"
+#include "name_keyboard.hpp"
 #include "overlay.hpp"
+#include "player_name.hpp"
 #include "player_files.hpp"
 #include "region_jit.hpp"
 #include "remote.hpp"
@@ -88,6 +90,7 @@ struct Options {
     bool jit = regionjit::available();
     std::optional<std::uint32_t> seed;  // the same for every bomb
     bool fast = false;   // tests: do not wait for the clock
+    bool keyboard = false;  // tests: ask for the name of a profile, as in a real game
     bool simulated_clock = false;  // tests: equal runs, see Session::Config
     bdu2k5::InputScript script;
     fs::path remote;     // file with commands, see remote.hpp
@@ -99,6 +102,7 @@ bool parse(int argc, char** argv, Options& o) {
         if (flag == "--hidden") { o.screen.hidden = true; continue; }
         if (flag == "--software") { o.screen.software = true; continue; }
         if (flag == "--debug") { o.debug = true; continue; }
+        if (flag == "--ask-name") { o.keyboard = true; continue; }
         if (flag == "--fast") { o.fast = true; continue; }
         if (flag == "--simulated-clock") { o.simulated_clock = o.fast = true; continue; }
         if (flag[0] != '-') { o.iso = from_utf8(argv[i]); continue; }  // a file dropped on the program
@@ -156,9 +160,11 @@ constexpr PadBinding kPadButtons[] = {
     {SDL_GAMEPAD_BUTTON_START, pspweb::pad::kStart},      {SDL_GAMEPAD_BUTTON_BACK, pspweb::pad::kSelect},
 };
 
-bdu2k5::Pad read_input(SDL_Gamepad* gamepad) {
+/// `typing`: the keys of the keyboard are letters, not buttons.
+bdu2k5::Pad read_input(SDL_Gamepad* gamepad, bool typing) {
     bdu2k5::Pad pad;
-    const bool* keys = SDL_GetKeyboardState(nullptr);
+    static constexpr bool kNoKeys[SDL_SCANCODE_COUNT] = {};
+    const bool* keys = typing ? kNoKeys : SDL_GetKeyboardState(nullptr);
     if ((SDL_GetModState() & SDL_KMOD_ALT) == 0)
         for (const auto& k : kKeys)
             if (keys[k.key]) pad.buttons |= k.button;
@@ -204,6 +210,25 @@ std::optional<bdu2k5::Overlay::Key> menu_key(const SDL_Event& event) {
         }
     }
     return {};
+}
+
+/// A key pressed or a text typed while the keyboard for the name is open. `fresh`: a key was pressed since it opened;
+/// before that, letters come from the key held to open it.
+void type_name(const SDL_Event& event, bdu2k5::NameKeyboard& keyboard, bool& fresh) {
+    if (event.type == SDL_EVENT_TEXT_INPUT && fresh)
+        for (const char* letter = event.text.text; *letter != 0; ++letter) keyboard.type(*letter);
+    if (event.type != SDL_EVENT_KEY_DOWN || (event.key.repeat && !fresh)) return;
+    fresh = true;
+    switch (event.key.scancode) {
+        case SDL_SCANCODE_UP: keyboard.move(0, -1); break;
+        case SDL_SCANCODE_DOWN: keyboard.move(0, 1); break;
+        case SDL_SCANCODE_LEFT: keyboard.move(-1, 0); break;
+        case SDL_SCANCODE_RIGHT: keyboard.move(1, 0); break;
+        case SDL_SCANCODE_BACKSPACE: keyboard.erase(); break;
+        case SDL_SCANCODE_RETURN: case SDL_SCANCODE_KP_ENTER: keyboard.done(); break;
+        case SDL_SCANCODE_ESCAPE: keyboard.cancel(); break;
+        default: break;
+    }
 }
 
 // ---- the player's copy of the game --------------------------------------------------------------
@@ -423,8 +448,11 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         SDL_SetWindowFullscreen(window, settings.fullscreen || kAlwaysFull);
         if (!testing) settings.save(settings_file);
     };
+    std::optional<bdu2k5::NameKeyboard> keyboard;  // open while the game waits for a name
+    bool typed = false;
+    bdu2k5::let_player_type(!testing || o.keyboard);
     const auto show_overlay = [&] {
-        if (overlay.update({settings, screen->scale(), screen->max_scale(), fps, speed, session.debug(), bdu2k5::bomb_seed()}))
+        if (overlay.update({settings, screen->scale(), screen->max_scale(), fps, speed, session.debug(), bdu2k5::bomb_seed(), keyboard ? &*keyboard : nullptr}))
             screen->set_overlay(overlay.picture());
     };
     const auto show_menu = [&](bool open) {
@@ -447,8 +475,9 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) running = false;
+            if (keyboard) type_name(event, *keyboard, typed);
             if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
-                if (event.key.scancode == SDL_SCANCODE_F1 && !overlay.is_open()) {
+                if (event.key.scancode == SDL_SCANCODE_F1 && !keyboard && !overlay.is_open()) {
                     show_menu(true);
                     continue;
                 }
@@ -459,7 +488,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
                     continue;
                 }
                 if (event.key.scancode == SDL_SCANCODE_F10) session.skip_module();
-                if (event.key.scancode == SDL_SCANCODE_ESCAPE && !overlay.is_open()) {
+                if (event.key.scancode == SDL_SCANCODE_ESCAPE && !overlay.is_open() && !keyboard) {
                     if (settings.fullscreen) {
                         settings.fullscreen = false;
                         apply();
@@ -468,7 +497,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
                     }
                 }
             }
-            if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK && !overlay.is_open()) {
+            if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK && !overlay.is_open() && !keyboard) {
                 show_menu(true);
                 continue;
             }
@@ -487,7 +516,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
                 gamepad = nullptr;
             }
         }
-        bdu2k5::Pad pad = testing ? o.script.at(frame) : read_input(gamepad);
+        bdu2k5::Pad pad = testing ? o.script.at(frame) : read_input(gamepad, keyboard.has_value());
         finger.add_to(pad);
 #ifdef __ANDROID__
         if (pad.buttons != 0 || std::abs(pad.x - 128) > 40 || std::abs(pad.y - 128) > 40) bdu2k5::android::physical_input();
@@ -517,6 +546,30 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             shown_flips = static_cast<int>(session.kernel().display().flips);
             continue;
         }
+        const auto request = bdu2k5::name_request();
+#ifdef __ANDROID__
+        if (request) {
+            if (const auto name = bdu2k5::android::ask_name(*request)) bdu2k5::answer_name(*name);
+            pad = {};
+        }
+#else
+        if (request && !keyboard) {
+            keyboard.emplace(request->text, request->limit);
+            typed = false;
+            SDL_StartTextInput(window);
+        }
+        if (keyboard) {
+            using State = bdu2k5::NameKeyboard::State;
+            keyboard->update(pad);
+            pad = {};
+            if (keyboard->state() != State::kOpen) {
+                bdu2k5::answer_name(keyboard->state() == State::kDone ? std::optional(keyboard->text()) : std::nullopt);
+                keyboard.reset();
+                SDL_StopTextInput(window);
+                ignored = ~0u;  // the button that closed it is not for the game
+            }
+        }
+#endif
         if (!session.debug() && pad.buttons != buttons_before &&
             konami.feed(pad.buttons, pad.buttons == 0 || menus.in_menu(session.runtime().memory()))) {
             session.enable_debug();
@@ -618,10 +671,11 @@ int main(int argc, char** argv) {
     Options options;
     if (!parse(argc, argv, options)) {
         std::cerr << "usage: bdu2k5 [game.iso] [--data folder] [--scale n] [--software] [--fps auto|30|60] [--seed n] [--jit 0|1] [--debug]\n"
-                     "tests: --frames n [--hidden] [--fast] [--simulated-clock] [--disc folder] [--dump prefix] [--dump-every n] [--press frame:hex:length] [--remote file] [--threads 0]\n";
+                     "tests: --frames n [--hidden] [--fast] [--ask-name] [--simulated-clock] [--disc folder] [--dump prefix] [--dump-every n] [--press frame:hex:length] [--remote file] [--threads 0]\n";
         return 2;
     }
     g_silent = options.screen.hidden;
+    SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");  // the program has its own, see NameKeyboard
 #ifdef __ANDROID__
     options.screen.threads = false;  // SDL gives up the picture and takes it back, on the thread that reads the events
 #endif

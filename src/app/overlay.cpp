@@ -1,5 +1,7 @@
 #include "overlay.hpp"
 
+#include "player_name.hpp"
+
 #include <SDL3/SDL.h>
 
 #include <cstring>
@@ -21,7 +23,7 @@ bool shows_fps([[maybe_unused]] const Overlay::State& s) {
 constexpr int kWidth = 480;
 constexpr int kHeight = 272;
 constexpr float kLetter = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
-constexpr std::uint32_t kInk = 0xECE7DB, kQuiet = 0xA3AAAE, kAccent = 0xFF6A45;
+constexpr std::uint32_t kInk = 0xECE7DB, kQuiet = 0xA3AAAE, kAccent = 0xFF6A45, kKey = 0x343A46, kDark = 0x101218;
 
 constexpr int kReturn = Settings::kRows, kRows = kReturn + 1;
 
@@ -53,11 +55,15 @@ void Overlay::say(std::string text, int vblanks) {
 
 bool Overlay::update(const State& s) {
     const bool message = message_left_ > 0 && !open_;
-    const bool visible = open_ || message || shows_fps(s);
-    const std::string now = !visible ? "" : std::to_string(open_ ? row_ : -1) + '|' + std::to_string(static_cast<int>(s.settings.rate)) + '|' +
+    const bool visible = open_ || message || shows_fps(s) || s.keyboard != nullptr;
+    std::string now = !visible ? "" : std::to_string(open_ ? row_ : -1) + '|' + std::to_string(static_cast<int>(s.settings.rate)) + '|' +
                             std::to_string(s.settings.scale) + '|' + std::to_string(s.scale) + '|' + std::to_string(s.max_scale) + '|' +
                             (shows_fps(s) ? std::to_string(s.fps) + '/' + std::to_string(s.speed) : "") + '|' +
                             (s.settings.fullscreen ? 'F' : '-') + (s.debug ? 'D' + std::to_string(s.seed.value_or(0)) : "-") + (message ? message_ : "");
+    if (s.keyboard != nullptr) {
+        now += "|name " + s.keyboard->text();
+        for (const auto& key : s.keyboard->keys()) now += key.selected ? '>' + key.label : key.on ? "+" : key.label;
+    }
     if (now == drawn_) return false;
     drawn_ = now;
     if (visible) draw(s);
@@ -73,6 +79,12 @@ void Overlay::plate(float x, float y, float w, float h, std::uint8_t alpha) {
     const SDL_FRect box{x, y, w, h};
     SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_NONE);
     SDL_SetRenderDrawColor(renderer_, 16, 18, 24, alpha);
+    SDL_RenderFillRect(renderer_, &box);
+}
+
+void Overlay::fill(const SDL_FRect& box, std::uint32_t rgb) {
+    SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_NONE);
+    SDL_SetRenderDrawColor(renderer_, static_cast<Uint8>(rgb >> 16), static_cast<Uint8>(rgb >> 8), static_cast<Uint8>(rgb), 255);
     SDL_RenderFillRect(renderer_, &box);
 }
 
@@ -107,7 +119,38 @@ void Overlay::draw(const State& s) {
         plate((kWidth - w) / 2 - 8, 20, w + 16, kLetter + 12, 215);
         text((kWidth - w) / 2, 26, message_, kInk);
     }
+    if (s.keyboard != nullptr) draw(*s.keyboard);
     SDL_FlushRenderer(renderer_);
+}
+
+void Overlay::draw(const NameKeyboard& keyboard) {
+    const auto centred = [&](const std::string& what, float y, std::uint32_t rgb) {
+        text((kWidth - static_cast<float>(what.size()) * kLetter) / 2, y, what, rgb);
+    };
+    plate(0, 0, kWidth, kHeight, 225);
+    centred("NAME OF THE PROFILE", 16, kAccent);
+
+    // The name, twice as large, with a line under each place it may use. Without one the default is there in grey.
+    const bool empty = keyboard.text().empty();
+    const std::string shown = empty ? std::string(kDefaultName) : keyboard.text();
+    const auto places = static_cast<float>(keyboard.limit());
+    const float size = places * kLetter * 2 <= 400 ? 2 : 1;
+    const float left = (kWidth - places * kLetter * size) / 2;
+    SDL_SetRenderScale(renderer_, size, size);
+    text(left / size, 40 / size, shown.substr(0, keyboard.limit()), empty ? kQuiet : kInk);
+    SDL_SetRenderScale(renderer_, 1, 1);
+    for (std::size_t i = 0; i < keyboard.limit(); ++i) {
+        const SDL_FRect line{left + static_cast<float>(i) * kLetter * size + 1, 62, kLetter * size - 2, 2};
+        fill(line, i == keyboard.text().size() ? kAccent : kKey);
+    }
+
+    for (const auto& key : keyboard.keys()) {
+        fill({key.x, key.y, key.w, key.h}, key.selected ? kAccent : kKey);
+        const auto width = static_cast<float>(key.label.size()) * kLetter;
+        text(key.x + (key.w - width) / 2, key.y + (key.h - kLetter) / 2, key.label, key.selected ? kDark : key.on ? kAccent : kInk);
+    }
+    centred("Cross: letter  Square: delete  L/R: shift", 242, kQuiet);
+    centred("Start: done  Circle: cancel  Or just type", 256, kQuiet);
 }
 
 }  // namespace bdu2k5

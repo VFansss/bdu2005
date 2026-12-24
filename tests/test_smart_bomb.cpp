@@ -5,6 +5,7 @@
 #include "direct_touch.hpp"
 #include "frame_rate.hpp"
 #include "options_menu.hpp"
+#include "player_name.hpp"
 #include "smart_bomb.hpp"
 
 #include "kernel.hpp"
@@ -49,6 +50,76 @@ std::uint32_t call(psprecomp::Runtime& rt, const char* library, std::uint32_t ni
     return ctx.gpr[2];
 }
 
+/// The game's side of the system keyboard: opens it with `given` and room for `size` characters with the final zero.
+struct SystemKeyboard {
+    static constexpr std::uint32_t kParams = 0x08900200, kData = 0x08900300, kGiven = 0x08900400, kText = 0x08900500;
+    psprecomp::Runtime& rt;
+
+    SystemKeyboard(psprecomp::Runtime& runtime, const std::string& given, std::uint32_t size, std::uint32_t limit) : rt(runtime) {
+        auto& memory = rt.memory();
+        memory.store32(kParams + 0x34, kData);
+        memory.store32(kData + 0x20, kGiven);
+        memory.store32(kData + 0x24, size);
+        memory.store32(kData + 0x28, kText);
+        memory.store32(kData + 0x2C, 0);
+        memory.store32(kData + 0x30, limit);
+        for (std::uint32_t i = 0; i <= given.size(); ++i)
+            memory.store16(kGiven + i * 2, i < given.size() ? static_cast<std::uint16_t>(given[i]) : 0);
+        memory.store16(kText, 0xEEEE);
+        call(rt, "sceUtility", 0xF6269B82, {kParams});
+    }
+    std::uint32_t status() { return call(rt, "sceUtility", 0xF3F76017, {}); }
+    std::uint32_t result() { return rt.memory().load32(kData + 0x2C); }
+    std::string text() {
+        std::string text;
+        for (std::uint32_t at = kText; rt.memory().load16(at) != 0; at += 2) text += static_cast<char>(rt.memory().load16(at));
+        return text;
+    }
+    /// Answers, and returns what the game reads.
+    std::string answer(const std::optional<std::string>& name) {
+        status();
+        status();
+        bdu2k5::answer_name(name);
+        status();
+        check(status() == 3, "the keyboard has finished");
+        call(rt, "sceUtility", 0x3DFAEBA9, {});
+        check(status() == 4 && status() == 0, "and closes");
+        return result() == 2 ? text() : "result " + std::to_string(result());
+    }
+};
+
+void test_name(psprecomp::Runtime& rt) {
+    {
+        SystemKeyboard automatic(rt, "", 11, 10);
+        check(automatic.status() == 1 && automatic.status() == 2 && automatic.status() == 3, "nobody to ask: it closes at once");
+        check(automatic.result() == 2 && automatic.text() == "Player", "with the default name");
+        SystemKeyboard kept(rt, "Ann", 11, 10);
+        kept.status();
+        kept.status();
+        check(kept.text() == "Ann" && !bdu2k5::name_request(), "or the name it was given");
+    }
+    bdu2k5::let_player_type(true);
+    {
+        SystemKeyboard asked(rt, "Annabel", 6, 10);
+        check(!bdu2k5::name_request(), "not before the game looks");
+        asked.status();
+        for (int i = 0; i < 100; ++i) check(asked.status() == 2, "it waits for the player");
+        const auto request = bdu2k5::name_request();
+        check(request && request->text == "Annab" && request->limit == 5, "the room of the game is the limit");
+    }
+    {
+        SystemKeyboard proposed(rt, "Player", 11, 10);
+        proposed.status();
+        check(bdu2k5::name_request() && bdu2k5::name_request()->text.empty(), "our own default is not a text to delete");
+    }
+    check(SystemKeyboard(rt, "", 11, 10).answer("  Dr. No\xC3\xA8 7 ") == "Dr. No 7", "spaces around and unknown letters go");
+    check(SystemKeyboard(rt, "", 11, 10).answer("A very long name") == "A very lon", "and what is too long");
+    check(SystemKeyboard(rt, "Ann", 11, 10).answer("   ") == "Player", "nothing is the default name");
+    check(SystemKeyboard(rt, "Ann", 11, 10).answer(std::nullopt) == "result 1", "the player can give up");
+    check(!bdu2k5::name_request(), "nothing is asked any more");
+    bdu2k5::let_player_type(false);
+}
+
 }  // namespace
 
 int main() {
@@ -77,28 +148,11 @@ int main() {
     check(static_cast<std::int32_t>(id) > 0, "a library loads");
     check(call(rt, "ModuleMgrForUser", 0x50F0C1EC, {id, 0, 0, 0, 0}) == id, "and starts");
 
-    // The name of a new profile: the system keyboard closes by itself with a name in it.
+    // The name of a new profile.
     check(call(rt, "sceUtility", 0x34B78343, {1, kOut, 128}) == 0 && memory.read_c_string(kOut, 128) == "Player",
           "the PSP has an owner");
     check(call(rt, "sceUtility", 0x34B78343, {1, kOut, 3}) != 0, "a short buffer is refused");
-    constexpr std::uint32_t kField = 0x08900200;
-    constexpr std::uint32_t kGiven = 0x08900300;
-    constexpr std::uint32_t kTyped = 0x08900400;
-    memory.store32(kIn + 0x34, kField);
-    memory.store32(kField + 0x20, kGiven);
-    memory.store32(kField + 0x24, 64);
-    memory.store32(kField + 0x28, kTyped);
-    memory.store32(kField + 0x30, 4);
-    check(call(rt, "sceUtility", 0xF6269B82, {kIn}) == 0, "the keyboard opens");
-    check(memory.load16(kTyped) == 'P' && memory.load16(kTyped + 6) == 'y' && memory.load16(kTyped + 8) == 0,
-          "the name respects the limit");
-    for (const std::uint32_t expected : {1u, 2u, 3u, 3u})
-        check(call(rt, "sceUtility", 0xF3F76017, {}) == expected, "the keyboard goes through its states");
-    call(rt, "sceUtility", 0x3DFAEBA9, {});
-    check(call(rt, "sceUtility", 0xF3F76017, {}) == 4 && call(rt, "sceUtility", 0xF3F76017, {}) == 0, "and closes");
-    memory.store16(kGiven, 'A');
-    call(rt, "sceUtility", 0xF6269B82, {kIn});
-    check(memory.load16(kTyped) == 'A' && memory.load16(kTyped + 2) == 0, "a name already there is kept");
+    test_name(rt);
 
     // The host's own answers: a read starts, and every question says that it is finished.
     const char* io = "IoFileMgrForUser";

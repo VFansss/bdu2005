@@ -1,10 +1,16 @@
 package org.bdu2k5.app;
 
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.RelativeLayout;
 
 import org.json.JSONArray;
@@ -28,6 +34,8 @@ public final class GameActivity extends SDLActivity {
     private static native boolean nativeTakePhysical();
     private static native String nativeMinigame();
     private static native String nativeSpeed();
+    private static native String nativeTakeNameRequest();
+    private static native void nativeAnswerName(String name);
 
     private final Runnable watchGame = new Runnable() {
         @Override
@@ -39,9 +47,53 @@ public final class GameActivity extends SDLActivity {
                 minigame = now;
                 buttons.setShown(shownIn(now), isTouched(now));
             }
+            String request = nativeTakeNameRequest();
+            if (request != null) {
+                int space = request.indexOf(' ');
+                askName(Integer.parseInt(request.substring(0, space)), request.substring(space + 1));
+            }
             handler.postDelayed(this, 100);
         }
     };
+
+    /** The name of a new profile, with the keyboard of the phone. The game waits in the meantime. */
+    private void askName(int limit, String given) {
+        nativeSetTouch(0, CENTER, CENTER);
+        EditText field = new EditText(this);
+        field.setSingleLine(true);
+        field.setText(given);
+        field.setSelection(field.length());
+        field.setHint(R.string.name_default);
+        field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        field.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        // The game's letters are those of plain ASCII. player_name.cpp removes the others in any case.
+        InputFilter plain = (text, start, end, before, from, to) -> {
+            StringBuilder kept = new StringBuilder();
+            for (int i = start; i < end; i++) if (text.charAt(i) >= ' ' && text.charAt(i) <= '~') kept.append(text.charAt(i));
+            return kept.length() == end - start ? null : kept;
+        };
+        field.setFilters(new InputFilter[] {plain, new InputFilter.LengthFilter(limit)});
+        FrameLayout frame = new FrameLayout(this);
+        int side = Math.round(20 * getResources().getDisplayMetrics().density);
+        frame.setPadding(side, 0, side, 0);
+        frame.addView(field);
+        AlertDialog dialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(R.string.name_title)
+                .setView(frame)
+                .setPositiveButton(R.string.name_done, (d, which) -> nativeAnswerName(field.getText().toString()))
+                .setNegativeButton(R.string.name_cancel, (d, which) -> nativeAnswerName(null))
+                .setOnCancelListener(d -> nativeAnswerName(null))
+                .create();
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        field.setOnEditorActionListener((view, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_DONE && action != EditorInfo.IME_NULL) return false;
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            return true;
+        });
+        dialog.show();
+        field.requestFocus();
+    }
 
     private boolean isTouched(String name) {
         JSONArray touch = controls.optJSONArray("touch");

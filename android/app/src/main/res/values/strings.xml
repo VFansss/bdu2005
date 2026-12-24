@@ -82,4 +82,8 @@
     <string name="not_written">The device did not store the setting.</string>
     <string name="no_browser">No app can open this address: %1$s</string>
     <string name="no_picker">This device has no app to choose files.</string>
+    <string name="name_title">Name of the profile</string>
+    <string name="name_default" translatable="false">Player</string>
+    <string name="name_done">Done</string>
+    <string name="name_cancel">Cancel</string>
 </resources>

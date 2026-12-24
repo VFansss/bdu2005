@@ -251,6 +251,12 @@ var Module = {
     $("seed").textContent = `Seed ${seed}`;
     if (testing) console.log(`[seed] ${seed}`);
   },
+  onNameRequest(text, limit) {
+    $("name-field").value = text;
+    $("name-field").maxLength = limit;
+    openDialog("name-modal");
+    $("name-field").select();
+  },
   onPicture(pixels) {
     software ??= $("canvas").getContext("2d");
     software.putImageData(new ImageData(new Uint8ClampedArray(pixels), 480, 272), 0, 0);
@@ -379,7 +385,7 @@ $("fullscreen").addEventListener("click", toggleFullScreen);
 // ---- options, menu of the touch screen, tabs, notices ---------------------------------------------
 
 /** While one of these is open the game receives no input. */
-const DIALOGS = { "options-modal": "opt-close", "touch-menu": "tm-resume" };
+const DIALOGS = { "options-modal": "opt-close", "touch-menu": "tm-resume", "name-modal": "name-cancel" };
 const dialogOpen = () => window.hell2kMemoryCardOpen || Object.keys(DIALOGS).some((id) => !$(id).hidden);
 let opener = null;
 function openDialog(id) {
@@ -389,6 +395,7 @@ function openDialog(id) {
   $(DIALOGS[id]).focus({ preventScroll: true });
 }
 function closeDialog(id) {
+  if (id === "name-modal" && !$(id).hidden) answerName(null);
   $(id).hidden = true;
   if (state === "running") backToGame();
   else opener?.focus?.();
@@ -407,6 +414,18 @@ for (const [id, close] of Object.entries(DIALOGS)) {
     if (document.activeElement === last) { e.preventDefault(); (e.shiftKey ? inside.at(-1) : inside[0]).focus(); }
   });
 }
+/** The game asked for the name of a profile, and waits. `null`: the player gave up. */
+function answerName(name) {
+  for (const letter of name ?? "") Module._bdu_name_letter(letter.charCodeAt(0));
+  Module._bdu_name_done(name === null ? 1 : 0);
+}
+$("name-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  answerName($("name-field").value);
+  $("name-modal").hidden = true;
+  backToGame();
+});
+
 $("options-btn").addEventListener("click", () => openDialog("options-modal"));
 
 /** On a phone the menu opens by holding its button, as in the Android app, so that no tap opens it by mistake. */

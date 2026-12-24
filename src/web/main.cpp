@@ -3,6 +3,7 @@
 // Threads and context set up as in hell2k's src/host/main.cpp.
 #include "bomb_seed.hpp"
 #include "frame_rate.hpp"
+#include "player_name.hpp"
 #include "session.hpp"
 #include "version.hpp"
 
@@ -40,6 +41,8 @@ struct Game {
     int bombs = 0;                           // those the page knows about
     double graphics_ms = 0;
     double waited_ms = 0;
+    bool asking_name = false;                // the page is showing the window for the name
+    std::string name;                        // written so far
     bdu2k5::Pad pad;                         // the last input from the page
     std::vector<std::uint8_t> picture;       // drawn in software; empty with WebGL
 };
@@ -111,6 +114,10 @@ bool run_vblank(double pause_ms) {
         g.bombs = bdu2k5::bombs_started();
         EM_ASM({ Module.onBomb($0 >>> 0); }, *bdu2k5::bomb_seed());
     }
+    const auto request = bdu2k5::name_request();
+    if (request && !g.asking_name)
+        EM_ASM({ Module.onNameRequest(UTF8ToString($0), $1); }, request->text.c_str(), static_cast<int>(request->limit));
+    g.asking_name = request.has_value();
     g.waited_ms = waited;
     g.graphics_ms = graphics;
     bdu2k5::set_game_rate(g.session->runtime().memory(), g.governor.update(g.rate, std::max(busy, pause_ms), kernel.display().flips));
@@ -153,6 +160,7 @@ EMSCRIPTEN_KEEPALIVE int bdu_start(int webgl, int threaded, int debug, int jit, 
         EM_ASM({ Module.onGameStopped(UTF8ToString($0)); }, e.what());
         return 0;
     }
+    bdu2k5::let_player_type(true);
     auto& kernel = g.session->kernel();
     if (webgl == 0) g.picture.resize(static_cast<std::size_t>(kWidth) * kHeight * 4);
     else if (threaded != 0) kernel.ge_worker().start([] { start_renderer(true); }, "#canvas");
@@ -186,6 +194,15 @@ EMSCRIPTEN_KEEPALIVE void bdu_skip_module() {
 EMSCRIPTEN_KEEPALIVE const char* bdu_minigame() {
     const auto name = g.session ? g.session->minigame() : std::string_view{};
     return name.empty() ? "" : name.data();  // constants
+}
+
+/// The answer to Module.onNameRequest: its letters one by one, then the end.
+EMSCRIPTEN_KEEPALIVE void bdu_name_letter(int letter) {
+    if (letter > 0 && letter < 0x80) g.name += static_cast<char>(letter);
+}
+EMSCRIPTEN_KEEPALIVE void bdu_name_done(int cancelled) {
+    bdu2k5::answer_name(cancelled != 0 ? std::nullopt : std::optional(g.name));
+    g.name.clear();
 }
 
 /// From now until the page is reloaded.

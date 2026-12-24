@@ -29,7 +29,6 @@ Broad next steps and problems found along the way. One line each, with enough co
 - hell2k answers `sceIoPollAsync` with 0 even when no operation is in progress; `call_system` in `src/game/` corrects it here. It belongs in hell2k, after testing its own game.
 - hell2k should treat Sony's plain-ELF libraries as emulated by itself; today `src/game/smart_bomb.cpp` overrides the module calls.
 - hell2k has "WTF: Work Time Fun" as the default save title in `savedata.cpp`. Saves here are not affected, because the game gives its own title; it should still become a setting.
-- A new profile is always called "Player": `install_player_name` in `src/game/` closes the system keyboard by itself. The windows and the page should let the player type a name.
 - `sceUmdRegisterUMDCallBack` is not answered. No effect seen: the disc is never taken out.
 - The library in the game has a second, simpler random generator (`0x0893C7B4`, used by a middleware at `0x08933C44` to `0x08934364`). `--seed` does not touch it: no effect on puzzles seen.
 - F10 (cheats) pressed outside a module is remembered and defuses the next one entered.

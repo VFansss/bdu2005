@@ -148,3 +148,4 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 
 ### While the owner is at dinner
 - The last sound gaps are gone: 8 in 5,000 frames before, none now. The game was allowed 40 ms for each frame, but nobody looked at the clock often enough, and loading a scene could hold everything for a third of a second.
+- New profiles can have a name at last. Windows was the hard one: a gamepad cannot type, so there is a small keyboard on the screen, drawn by us. The phone has its own window and the page another. The game used to propose "Player", which everybody would have had to delete first: now it is only a grey hint.
