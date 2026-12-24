@@ -78,6 +78,20 @@ if(EMSCRIPTEN)
         -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2)
 endif()
 
+if(EMSCRIPTEN)
+    # The program of the web page. build.py puts it beside web/ to make the site.
+    add_executable(bdu2005_web src/web/main.cpp)
+    set_target_properties(bdu2005_web PROPERTIES OUTPUT_NAME bdu2005)
+    target_link_libraries(bdu2005_web PRIVATE bdu2005_core bdu2005_game bdu2005_warnings)
+    target_compile_options(bdu2005_web PRIVATE -O3)
+    target_link_options(bdu2005_web PRIVATE
+        -O2 -pthread -fwasm-exceptions -sENVIRONMENT=web,worker -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1 -lidbfs.js
+        -sINITIAL_MEMORY=335544320 -sSTACK_SIZE=8388608 -sPTHREAD_POOL_SIZE=1 -sDEFAULT_PTHREAD_STACK_SIZE=2097152
+        -sOFFSCREENCANVAS_SUPPORT=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
+        "-sEXPORTED_FUNCTIONS=_main,_malloc,_free"
+        -sALLOW_TABLE_GROWTH=1 -sEXPORTED_RUNTIME_METHODS=wasmMemory,wasmTable)
+endif()
+
 if(NOT EMSCRIPTEN)
     install(TARGETS bdu2005 RUNTIME DESTINATION .)
     if(WIN32)

@@ -28,6 +28,7 @@ Each command leaves its finished result in a folder with its own name, emptied e
 | --- | --- |
 | `py build.py build windows` | Program in `dist/windows/bdu2005/`, ready to start, and beside it `bdu2005-<version>-windows-x64.zip` for players, checked for game data (`.tar.gz` on Linux) |
 | `py build.py build windows-debug` | Program for debugging, in `dist/windows-debug/`, without a package |
+| `py build.py build web` | The site in `dist/web/`, checked for game data. Needs Emscripten. Players choose their own ISO in the page |
 
 ### Run
 
@@ -36,7 +37,7 @@ Each command leaves its finished result in a folder with its own name, emptied e
 | `py build.py run windows` | Start the build that is there; it compiles nothing |
 | `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--fps 60`, `--cheats 1`, `--jit 1` (WebAssembly and ARM64 only) |
 | `py build.py run headless-web [-- <options>]` | The same in WebAssembly, in Node: it measures the web build without a browser. Needs Emscripten and Node |
-| `py build.py run web [--dir <folder>]` | Serve a web build (`--port`, `--lan` for other devices) |
+| `py build.py run web [--dir <folder>]` | Serve the web build on `http://localhost` (`--port`, `--lan` for other devices). Options in the address: `?threads=0`, `?video=software`, `?rate=60`, `?scale=1`, `?cheats`, `?jit=1`, `?test` (measures in the console) |
 
 ### Install
 
@@ -67,6 +68,7 @@ These run the commands above in order and stop at the first failure.
 | Command | Steps |
 | --- | --- |
 | `py build.py chain build-run-windows` | `build windows`, `run windows` |
+| `py build.py chain build-run-web` | `build web`, `run web` |
 | `py build.py chain check-all` | Every `check` command |
 | `py build.py chain for-testing` | The builds under `testing` in `config/build-for.json` |
 | `py build.py chain for-release` | `chain check-all`, then the builds under `release` |

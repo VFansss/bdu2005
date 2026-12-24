@@ -1,0 +1,179 @@
+// The game in a web page. The page (web/app.js) owns the player's disc image, input and sound; this program
+// asks it for pieces of the disc and hands it sound. The picture goes to #canvas with WebGL 2.
+// Threads and context set up as in hell2k's src/host/main.cpp.
+#include "cheats.hpp"
+#include "frame_rate.hpp"
+#include "session.hpp"
+#include "version.hpp"
+
+#include "ge_gl.hpp"
+
+#include <emscripten/emscripten.h>
+#include <emscripten/html5.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cstdint>
+#include <exception>
+#include <memory>
+#include <vector>
+
+#pragma clang diagnostic ignored "-Wdollar-in-identifier-extension"  // $0: the arguments of EM_ASM
+
+namespace {
+
+constexpr int kWidth = 480;
+constexpr int kHeight = 272;
+constexpr double kVblankMs = 1001.0 / 60.0;  // 59.94 Hz
+
+struct Game {
+    std::unique_ptr<bdu2005::Session> session;
+    std::unique_ptr<pspweb::GeGl> renderer;  // belongs to the graphics thread
+    std::atomic<bool> drawing{false};        // the renderer is ready
+    std::atomic<int> wanted_scale{1};
+    std::atomic<int> waiting{0};             // pictures queued and not drawn yet
+    bdu2005::RateGovernor governor;
+    bdu2005::RateMode rate = bdu2005::RateMode::kAutomatic;
+    double due = 0;                          // when the next vblank should start
+    double last_tick = 0;
+    double graphics_ms = 0;
+    double waited_ms = 0;
+    std::vector<std::uint8_t> picture;       // drawn in software; empty with WebGL
+};
+Game g;
+
+void start_renderer(bool threaded) {
+    EmscriptenWebGLContextAttributes attributes;
+    emscripten_webgl_init_context_attributes(&attributes);
+    attributes.majorVersion = 2;
+    attributes.alpha = attributes.depth = attributes.stencil = attributes.antialias = false;
+    attributes.powerPreference = EM_WEBGL_POWER_PREFERENCE_HIGH_PERFORMANCE;
+    if (threaded) attributes.proxyContextToMainThread = EMSCRIPTEN_WEBGL_CONTEXT_PROXY_DISALLOW;
+    const auto context = emscripten_webgl_create_context("#canvas", &attributes);
+    auto renderer = std::make_unique<pspweb::GeGl>(g.session->runtime().memory());
+    if (context <= 0 || emscripten_webgl_make_context_current(context) != EMSCRIPTEN_RESULT_SUCCESS || !renderer->init()) {
+        MAIN_THREAD_ASYNC_EM_ASM({ Module.onGameStopped("WebGL 2 does not start in this browser. Try ?video=software."); });
+        return;
+    }
+    g.renderer = std::move(renderer);
+    g.session->kernel().ge().set_gl(g.renderer.get());
+    g.drawing = true;
+}
+
+void show_picture() {
+    auto& kernel = g.session->kernel();
+    auto& worker = kernel.ge_worker();
+    if (!g.picture.empty()) {
+        kernel.read_framebuffer(g.picture.data());
+        EM_ASM({ Module.onPicture(HEAPU8.subarray($0, $0 + $1)); }, g.picture.data(), g.picture.size());
+        return;
+    }
+    if (g.waiting.load() > 1) return;  // the graphics thread is behind: do not make it later
+    ++g.waiting;
+    const auto& d = kernel.display();
+    worker.post([&worker, fb = d.framebuffer, stride = d.stride, format = d.format] {
+        --g.waiting;
+        if (!g.drawing) return;
+        const int scale = std::clamp(g.wanted_scale.load(), 1, g.renderer->max_render_scale());
+        int width = 0;
+        int height = 0;
+        emscripten_get_canvas_element_size("#canvas", &width, &height);
+        if (scale != g.renderer->render_scale() || width != kWidth * scale) {
+            const int used = g.renderer->set_render_scale(scale);
+            emscripten_set_canvas_element_size("#canvas", kWidth * used, kHeight * used);
+        }
+        const int used = g.renderer->render_scale();
+        g.renderer->present(fb, stride, format, 0, kWidth * used, kHeight * used);
+        worker.mark_presented();
+    });
+}
+
+/// `pause_ms`: how long the browser took to call again, when that is too long, or 0. A slow graphics card shows
+/// only there: WebGL calls return at once and are drawn later.
+bool run_vblank(double pause_ms) {
+    auto& kernel = g.session->kernel();
+    const double began = emscripten_get_now();
+    const bool alive = g.session->frame(14.0);
+    const double all = emscripten_get_now() - began;
+    if (g.picture.empty())
+        kernel.ge_worker().post([] { if (g.drawing) g.renderer->next_frame(); });
+
+    const double waited = kernel.ge_wait_ms();
+    const double graphics = kernel.ge_worker().busy_ms();
+    const double processor = all - (waited - g.waited_ms);
+    const double busy = kernel.ge_worker().threaded() ? std::max(processor, graphics - g.graphics_ms) : all;
+    EM_ASM({ Module.onVblank($0, $1, $2, $3); }, processor, graphics - g.graphics_ms, static_cast<int>(kernel.display().flips), g.governor.rate());
+    g.waited_ms = waited;
+    g.graphics_ms = graphics;
+    bdu2005::set_game_rate(g.session->runtime().memory(), g.governor.update(g.rate, std::max(busy, pause_ms)));
+    return alive;
+}
+
+// Called at the rate of the monitor. One vblank at most half a frame early, a second one only when more than
+// half a frame late: a 60 Hz monitor gets one per picture, not zero and two by turns because of jitter.
+void tick() {
+    const double now = emscripten_get_now();
+    const double pause = now - g.last_tick > kVblankMs * 1.5 ? now - g.last_tick : 0;
+    g.last_tick = now;
+    if (now - g.due > 100.0) g.due = now;  // hidden page or a long pause: do not catch up
+    int done = 0;
+    while (done < 2 && now - g.due >= (done == 0 ? -kVblankMs / 2 : kVblankMs / 2)) {
+        g.due += kVblankMs;
+        ++done;
+        if (!run_vblank(pause)) {
+            emscripten_cancel_main_loop();
+            EM_ASM({ Module.onGameStopped(UTF8ToString($0)); }, g.session->kernel().halt_reason().c_str());
+            return;
+        }
+    }
+    if (done > 0) show_picture();
+}
+
+}  // namespace
+
+extern "C" {
+
+/// The page has written BOOT.BIN and the list of files. Returns 0 when the game cannot start.
+EMSCRIPTEN_KEEPALIVE int bdu_start(int webgl, int threaded, int cheats, int jit) {
+    try {
+        g.session = std::make_unique<bdu2005::Session>(bdu2005::Session::Config{
+            .disc = "/disc", .memstick = "/bdu2005/ms0", .cheats = cheats != 0, .jit = jit != 0, .manifest = "/disc.manifest"});
+    } catch (const std::exception& e) {
+        EM_ASM({ Module.onGameStopped(UTF8ToString($0)); }, e.what());
+        return 0;
+    }
+    auto& kernel = g.session->kernel();
+    if (webgl == 0) g.picture.resize(static_cast<std::size_t>(kWidth) * kHeight * 4);
+    else if (threaded != 0) kernel.ge_worker().start([] { start_renderer(true); }, "#canvas");
+    else start_renderer(false);
+    kernel.set_audio_sink([](const std::int16_t* samples, std::uint32_t frames) {
+        EM_ASM({ Module.onSound(HEAP16.subarray($0 >> 1, ($0 >> 1) + $1 * 2)); }, samples, frames);
+    });
+    g.due = g.last_tick = emscripten_get_now();
+    emscripten_set_main_loop(tick, 0, false);
+    return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE void bdu_pad(int buttons, int x, int y) {
+    if (g.session)
+        g.session->kernel().set_pad(static_cast<std::uint32_t>(buttons), static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(y));
+}
+
+EMSCRIPTEN_KEEPALIVE void bdu_scale(int scale) { g.wanted_scale = scale; }
+
+/// 30, 60, or anything else for automatic.
+EMSCRIPTEN_KEEPALIVE void bdu_rate(int rate) {
+    g.rate = rate == 60 ? bdu2005::RateMode::k60 : rate == 30 ? bdu2005::RateMode::k30 : bdu2005::RateMode::kAutomatic;
+}
+
+EMSCRIPTEN_KEEPALIVE void bdu_skip_module() {
+    if (g.session) bdu2005::skip_module(g.session->runtime().memory());
+}
+
+}  // extern "C"
+
+int main() {
+    const std::string version(bdu2005::version());
+    EM_ASM({ Module.onProgramReady(UTF8ToString($0)); }, version.c_str());
+    return 0;
+}

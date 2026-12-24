@@ -315,6 +315,26 @@ def cmd_build_native(args: argparse.Namespace, preset: str = "native") -> int:
     return 0
 
 
+# Page files that come from hell2k: name in the site -> name there.
+WEB_FROM_HELL2K = {"video.js": "webcodecs_video.js", "coi-serviceworker.js": "coi-serviceworker.js"}
+
+
+def cmd_build_web(args: argparse.Namespace) -> int:
+    """The site: the program, the page and the licenses. The player's copy of the game stays on their device."""
+    built = build_preset("web", args.jobs, target="bdu2005_web")
+    folder = new_output(args.entry)
+    shutil.copytree(ROOT / "web", folder, dirs_exist_ok=True)
+    for name, source in WEB_FROM_HELL2K.items():
+        shutil.copy2(HELL2K_DIR / "web" / "scripts" / source, folder / name)
+    for path in (built / "bdu2005.js", built / "bdu2005.wasm", ROOT / "LICENSE", ROOT / "THIRD_PARTY_LICENSES.md"):
+        shutil.copy2(path, folder)
+    shutil.copy2(HELL2K_DIR / "THIRD_PARTY_LICENSES.md", folder / "THIRD_PARTY_LICENSES-hell2k.md")
+    if publish_check.main([str(folder)]) != 0:
+        raise ToolError(f"{folder} must not be published")
+    print(f"[build.py] Built {folder}")
+    return 0
+
+
 # ---- check ---------------------------------------------------------------------------------
 
 def cmd_legal(args: argparse.Namespace) -> int:
@@ -354,7 +374,7 @@ def find_iso() -> Path:
 
 def cmd_run_headless(args: argparse.Namespace, web: bool = False) -> int:
     """Boot the player's own copy without a window. Pictures and saves go to work/."""
-    built = build_preset("headless-web" if web else "native", target="bdu2005_headless")
+    built = build_preset("web" if web else "native", target="bdu2005_headless")
     folder = WORK_DIR / "disc"
     if not (folder / "PSP_GAME" / "SYSDIR" / "BOOT.BIN").is_file():
         print(f"[build.py] Extracted {disc.extract(find_iso(), folder)} files into {folder}")
@@ -568,13 +588,13 @@ COMMANDS: dict[str, list[Command]] = {
         *per_system("{}", "{}", cmd_build_native, jobs_option),
         *per_system("{}-debug", "{} + debug",
                     functools.partial(cmd_build_native, preset="native-debug"), jobs_option),
+        Command("web", "Web", cmd_build_web, jobs_option),
     ],
     "run": [
         *per_system("{}", "{}", cmd_run_native, program_args),
         Command("headless", "Headless boot of your own copy", cmd_run_headless, program_args),
         Command("headless-web", "Headless boot in WebAssembly (Node)",
                 functools.partial(cmd_run_headless, web=True), program_args),
-        # When there is a web target, add its build and the chain "build-run-web". Without one, remove this.
         Command("web", "Web", cmd_run_web, web_options),
     ],
     "install": [
@@ -599,6 +619,7 @@ COMMANDS: dict[str, list[Command]] = {
     "chain": [
         # "for-testing", "for-release" and "for-private" come from config/build-for.json.
         *per_system("build-run-{}", "Run fresh {} build", chain=("build {}", "run {}")),
+        Command("build-run-web", "Run fresh Web build", chain=("build web", "run web")),
         Command("check-all", "All checks", chain=("check legal", "check python", "check cpp")),
     ],
 }

@@ -69,6 +69,8 @@ Session::Session(const Config& config) : runtime_(std::make_unique<psprecomp::Ru
         kernel_->reserve(kCheatMemory, kCheatMemorySize, "cheats");
     }
     kernel_->set_roots(config.disc, config.memstick);
+    if (!config.manifest.empty() && !kernel_->enable_webfs(config.manifest.string(), "disc"))
+        throw std::runtime_error("the list of the disc's files is missing");
     kernel_->add_main_module(*module, start, end - start);
     kernel_->install(imports);
     install_smart_bomb(rt);

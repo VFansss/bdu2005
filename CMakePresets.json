@@ -20,8 +20,8 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
-      "name": "headless-web",
-      "displayName": "Headless runner in WebAssembly, for Node",
+      "name": "web",
+      "displayName": "WebAssembly: the page's program and the headless runner for Node",
       "inherits": "base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "BDU2005_BUILD_TESTS": "OFF" }
     }

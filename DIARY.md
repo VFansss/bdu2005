@@ -48,3 +48,9 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 ### 02:45: a small gain in the interpreter
 - The interpreter decoded the less common instructions again every time they ran. Keeping the decoded form saves 5-9% of the processor time. I expected more; real gains need generated code (a JIT).
 - Next: the browser.
+
+### 02:55: the game runs in the browser
+- Own page and small program: choose the ISO, press Play. The disc is read a piece at a time from the player's file, saves stay in the browser, sound has its own small reserve, touch buttons and gamepads are there.
+- It worked almost at the first try: movies (black for now), 3D menus, new profile, introduction, first bomb, save. The picture is sharper than on the PSP, because it is drawn at the size of the window.
+- Stumble: automatic mode chose 60 FPS while the picture was crawling. In a browser the graphics card works after the call returns, so the measured time was near zero. Now it also looks at how late the browser calls back.
+- The real problem is the processor: about 20 ms where 16.7 are available, so the first bomb runs at 78% speed on this machine. Next: find out why the JIT makes things worse instead of better.

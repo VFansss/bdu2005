@@ -52,6 +52,8 @@ Measured on 2026-12-24 on one Windows PC, WebAssembly in Node 26, one run each, 
 
 - **Reusable.** Remote desktops and virtual machines on Windows offer only OpenGL 1.1, and context creation may succeed anyway: check for a modern function (`glGenVertexArrays`) before trusting it. Fallback order here: OpenGL 3.3, OpenGL ES 3 through ANGLE, software drawing.
 - **Reusable.** ANGLE from Chromium does not export the standard `egl*` functions, so SDL cannot use it; Firefox's does. It runs on Direct3D's software device, which lets a machine without a GPU test the GPU renderer.
+- **Reusable.** In a browser WebGL calls return at once and are drawn later in another process, so timing them says nothing. A slow graphics card shows only as a longer pause between two `requestAnimationFrame` calls.
+- **Reusable.** With a 60 Hz monitor and a 59.94 Hz game, a plain "has 16.68 ms passed?" gives zero and two steps by turns because of jitter. Allow the first step half a frame early and the second only half a frame late.
 - **Reusable.** OpenGL ES refuses `glReadPixels` with `GL_RGB` and leaves the buffer untouched: black screenshots, correct picture. Read `GL_RGBA`.
 - **Reusable.** On Windows, `git diff` with `core.autocrlf=false` on a CRLF checkout marks every file as changed. When generating patches keep the user's setting.
 - **Reusable.** Instant file reads break games that free memory while a thread of theirs is still finishing: the disc's slowness was the protection. Symptom: a crash on overwritten objects right after a scene change, always in a sound thread. Let each synchronous read put its thread to sleep for a time proportional to its size; 8 MB/s is enough here and still much faster than a UMD.

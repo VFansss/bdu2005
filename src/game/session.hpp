@@ -21,6 +21,7 @@ public:
         std::filesystem::path memstick;  // folder that acts as the Memory Stick
         bool cheats = false;             // see cheats.hpp
         bool jit = false;                // WebAssembly and ARM64 only
+        std::filesystem::path manifest = {};  // browser only: list of the disc's files, which the page reads on demand
     };
 
     /// Loads the executable. Throws std::runtime_error with a readable reason.
