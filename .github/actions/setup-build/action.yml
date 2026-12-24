@@ -10,7 +10,10 @@ runs:
     - name: Linux toolchain
       if: runner.os == 'Linux'
       shell: bash
-      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build
+      run: >-
+        sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build
+        libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev
+        libwayland-dev libdecor-0-dev libgl1-mesa-dev libegl1-mesa-dev libasound2-dev libpulse-dev
     - name: macOS toolchain
       if: runner.os == 'macOS'
       shell: bash

@@ -18,6 +18,11 @@ if(EMSCRIPTEN)
     add_compile_options(-pthread -fwasm-exceptions -msimd128)  # as in hell2k: every object must agree
 endif()
 
+if(NOT MSVC)
+    # ARM64 has an instruction that multiplies and adds with one rounding. The PSP rounds twice, and so must we.
+    add_compile_options(-ffp-contract=off)
+endif()
+
 # The PSP runtime (system calls, graphics, interpreter) is hell2k's, as a library. EXCLUDE_FROM_ALL:
 # only what our targets link is compiled, not hell2k's own programs.
 set(HELL2K_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/hell2k")

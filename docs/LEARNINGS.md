@@ -71,6 +71,7 @@ In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran 
 - **Reusable.** Plant a bug on purpose now and then: a comparison that finds nothing proves something only if it can find something. Two planted bugs were both found.
 - **Reusable.** Unicorn crashes inside itself after some hundred thousand calls into changing code. Emptying its translation cache every 50,000 calls (`UC_CTL_TB_FLUSH`) avoids it.
 - **Reusable.** C++ exceptions cannot cross generated code, which has no unwind tables. Helpers called by it keep the exception aside, and it is thrown again after the generated code has returned.
+- **Reusable.** On ARM64 compilers join `a * b + c` into one instruction with one rounding, and the interpreter then differs from the PSP, from x86 and from the translated code in the last bit (or gives infinity instead of not-a-number). `-ffp-contract=off` for everything. Unicorn on x86 could not show it, because there the interpreter is x86 code: only the Mac of the CI did. 110 such instructions in the interpreter before, none after.
 - The comparison also found a mistake of the web version: saturation to 0..1 lost the sign of -0.
 
 ### A translator that silently stops translating [Important] [Reusable]

@@ -6,6 +6,7 @@ Everything goes through `build.py`: run it without arguments for a menu, or as `
 
 - Python 3.11+, Git, CMake 3.24+, Ninja
 - A C++20 compiler: GCC, Clang or MSVC
+- On Linux only: the development packages of X11, Wayland, OpenGL and sound that SDL needs. For Ubuntu they are listed in `.github/actions/setup-build/action.yml`
 - For WebAssembly only: Emscripten (`emsdk`, in `PATH`, `EMSDK`, `~/tools/emsdk` or `~/emsdk`) and Node
 - For Android only: a JDK 21, and the Android SDK (in `ANDROID_HOME`, `~/tools/android-sdk` or where Android Studio puts it) with platform 37, NDK 29.0.14206865 and CMake 4.1.2
 
