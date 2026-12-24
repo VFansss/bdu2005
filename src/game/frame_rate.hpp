@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 
 enum class RateMode { kAutomatic, k30, k60 };
 
@@ -36,4 +36,4 @@ private:
 /// started, or if the code in memory is not the one expected.
 void set_game_rate(psprecomp::GuestMemory& memory, int rate);
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

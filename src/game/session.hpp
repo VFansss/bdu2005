@@ -10,7 +10,7 @@
 #include <optional>
 #include <string>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 
 /// One run of the game: the PSP's memory, its emulated system and Smart Bomb loaded in it.
 /// The same object serves the window, the headless runner and the browser. One at a time: the runtime
@@ -60,4 +60,4 @@ private:
     bool translating_ = false;
 };
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

@@ -44,7 +44,7 @@ struct Options {
     std::optional<std::uint32_t> seed;  // the same for every bomb
     bool jit = regionjit::available();
     bool count = false;  // instructions that the translator leaves to the interpreter
-    bdu2005::InputScript script;
+    bdu2k5::InputScript script;
     std::filesystem::path remote;  // file with commands, see remote.hpp
 };
 
@@ -85,7 +85,7 @@ void write_ppm(const std::filesystem::path& path, const std::vector<std::uint8_t
 }
 
 int run(const Options& o) {
-    bdu2005::Session session({.disc = o.disc, .memstick = o.memstick, .debug = o.debug, .jit = o.jit, .jit_in_background = false, .seed = o.seed, .simulated_clock = o.simulated_clock});
+    bdu2k5::Session session({.disc = o.disc, .memstick = o.memstick, .debug = o.debug, .jit = o.jit, .jit_in_background = false, .seed = o.seed, .simulated_clock = o.simulated_clock});
     regionjit::count_helpers(o.count);
     auto& rt = session.runtime();
     auto& kernel = session.kernel();
@@ -105,7 +105,7 @@ int run(const Options& o) {
         kernel.ge_worker().call([&] { kernel.read_framebuffer(rgba.data()); });
         write_ppm(file, rgba);
     };
-    bdu2005::Remote remote(o.remote, session, take_picture);
+    bdu2k5::Remote remote(o.remote, session, take_picture);
     const auto began = Clock::now();
     auto window = began;
     double worst = 0;
@@ -113,12 +113,12 @@ int run(const Options& o) {
     int frame = 0;
     bool alive = true;
     while (alive && frame < o.frames && ms_since(began) < o.seconds * 1000.0) {
-        bdu2005::Pad pad = o.script.at(frame);
+        bdu2k5::Pad pad = o.script.at(frame);
         if (!o.remote.empty() && !remote.next(pad)) break;
         kernel.set_pad(pad.buttons, pad.x, pad.y);
         const auto frame_began = Clock::now();
         alive = session.frame(50.0);
-        bdu2005::set_game_rate(rt.memory(), o.fps);
+        bdu2k5::set_game_rate(rt.memory(), o.fps);
         worst = std::max(worst, ms_since(frame_began));
         ++frame;
         if (frame % 60 == 0) {
@@ -161,7 +161,7 @@ int run(const Options& o) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::cout << "bdu2005 " << bdu2005::version() << " headless" << std::endl;
+    std::cout << "bdu2k5 " << bdu2k5::version() << " headless" << std::endl;
     Options options;
     try {
         if (!parse(argc, argv, options)) {

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstdint>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 namespace {
 
 constexpr int kWindow = 120;             // two seconds of vblanks
@@ -62,4 +62,4 @@ void set_game_rate(psprecomp::GuestMemory& memory, int rate) {
     if (memory.load32(kStepCode) == kStepWord) memory.store32(kRate, static_cast<std::uint32_t>(rate));
 }
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

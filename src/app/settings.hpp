@@ -7,7 +7,7 @@
 #include <filesystem>
 #include <string>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 
 /// What the player chooses in the settings menu, kept in a text file beside the saves.
 struct Settings {
@@ -31,4 +31,4 @@ struct Settings {
     void save(const std::filesystem::path& file) const;
 };
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

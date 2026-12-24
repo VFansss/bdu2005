@@ -28,13 +28,13 @@ constexpr int kHeight = 272;
 constexpr double kVblankMs = 1001.0 / 60.0;  // 59.94 Hz
 
 struct Game {
-    std::unique_ptr<bdu2005::Session> session;
+    std::unique_ptr<bdu2k5::Session> session;
     std::unique_ptr<pspweb::GeGl> renderer;  // belongs to the graphics thread
     std::atomic<bool> drawing{false};        // the renderer is ready
     std::atomic<int> wanted_scale{1};
     std::atomic<int> waiting{0};             // pictures queued and not drawn yet
-    bdu2005::RateGovernor governor;
-    bdu2005::RateMode rate = bdu2005::RateMode::kAutomatic;
+    bdu2k5::RateGovernor governor;
+    bdu2k5::RateMode rate = bdu2k5::RateMode::kAutomatic;
     double due = 0;                          // when the next vblank should start
     double last_tick = 0;
     int bombs = 0;                           // those the page knows about
@@ -105,13 +105,13 @@ bool run_vblank(double pause_ms) {
     const double processor = all - (waited - g.waited_ms);
     const double busy = kernel.ge_worker().threaded() ? std::max(processor, graphics - g.graphics_ms) : all;
     EM_ASM({ Module.onVblank($0, $1, $2, $3); }, processor, graphics - g.graphics_ms, static_cast<int>(kernel.display().flips), g.governor.rate());
-    if (bdu2005::bombs_started() != g.bombs) {
-        g.bombs = bdu2005::bombs_started();
-        EM_ASM({ Module.onBomb($0 >>> 0); }, *bdu2005::bomb_seed());
+    if (bdu2k5::bombs_started() != g.bombs) {
+        g.bombs = bdu2k5::bombs_started();
+        EM_ASM({ Module.onBomb($0 >>> 0); }, *bdu2k5::bomb_seed());
     }
     g.waited_ms = waited;
     g.graphics_ms = graphics;
-    bdu2005::set_game_rate(g.session->runtime().memory(), g.governor.update(g.rate, std::max(busy, pause_ms), kernel.display().flips));
+    bdu2k5::set_game_rate(g.session->runtime().memory(), g.governor.update(g.rate, std::max(busy, pause_ms), kernel.display().flips));
     return alive;
 }
 
@@ -145,8 +145,8 @@ EMSCRIPTEN_KEEPALIVE int bdu_start(int webgl, int threaded, int debug, int jit, 
     std::optional<std::uint32_t> fixed;
     if (seed >= 0) fixed = static_cast<std::uint32_t>(seed);
     try {
-        g.session = std::make_unique<bdu2005::Session>(bdu2005::Session::Config{
-            .disc = "/disc", .memstick = "/bdu2005/ms0", .debug_memstick = "/bdu2005/ms0_debug", .debug = debug != 0, .jit = jit != 0, .seed = fixed, .manifest = "/disc.manifest"});
+        g.session = std::make_unique<bdu2k5::Session>(bdu2k5::Session::Config{
+            .disc = "/disc", .memstick = "/bdu2k5/ms0", .debug_memstick = "/bdu2k5/ms0_debug", .debug = debug != 0, .jit = jit != 0, .seed = fixed, .manifest = "/disc.manifest"});
     } catch (const std::exception& e) {
         EM_ASM({ Module.onGameStopped(UTF8ToString($0)); }, e.what());
         return 0;
@@ -172,7 +172,7 @@ EMSCRIPTEN_KEEPALIVE void bdu_scale(int scale) { g.wanted_scale = scale; }
 
 /// 30, 60, or anything else for automatic.
 EMSCRIPTEN_KEEPALIVE void bdu_rate(int rate) {
-    g.rate = rate == 60 ? bdu2005::RateMode::k60 : rate == 30 ? bdu2005::RateMode::k30 : bdu2005::RateMode::kAutomatic;
+    g.rate = rate == 60 ? bdu2k5::RateMode::k60 : rate == 30 ? bdu2k5::RateMode::k30 : bdu2k5::RateMode::kAutomatic;
 }
 
 EMSCRIPTEN_KEEPALIVE void bdu_skip_module() {
@@ -191,7 +191,7 @@ EMSCRIPTEN_KEEPALIVE void bdu_jit(int on) {
 }  // extern "C"
 
 int main() {
-    const std::string version(bdu2005::version());
+    const std::string version(bdu2k5::version());
     EM_ASM({ Module.onProgramReady(UTF8ToString($0)); }, version.c_str());
     return 0;
 }

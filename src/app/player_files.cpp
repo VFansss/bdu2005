@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <fstream>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 namespace {
 
 namespace fs = std::filesystem;
@@ -41,7 +41,7 @@ bool import_iso(const fs::path& iso, const fs::path& folder, std::string& error)
         return false;
     }
     if (id != kDiscId) {
-        error = "This is the disc " + id + ". bdu2005 needs Smart Bomb, USA edition (ULUS-10016).";
+        error = "This is the disc " + id + ". bdu2k5 needs Smart Bomb, USA edition (ULUS-10016).";
         return false;
     }
     std::error_code ignored;
@@ -63,4 +63,4 @@ fs::path find_iso(const fs::path& folder) {
     return {};
 }
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

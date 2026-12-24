@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 namespace {
 
 // Addresses of ULUS-10016. Both functions get the module (a "BSComponentObject") in a0.
@@ -59,4 +59,4 @@ bool install_cheats(psprecomp::GuestMemory& memory) {
 
 void skip_module(psprecomp::GuestMemory& memory) { memory.store32(kRequest, 1); }
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

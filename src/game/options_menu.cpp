@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <bit>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 namespace {
 
 using psprecomp::GuestMemory;
@@ -163,4 +163,4 @@ std::optional<OptionsMenu::Change> OptionsMenu::update(GuestMemory& memory, std:
     return change;
 }
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

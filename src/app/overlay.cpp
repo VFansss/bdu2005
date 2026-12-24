@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 namespace {
 
 constexpr int kWidth = 480;
@@ -101,4 +101,4 @@ void Overlay::draw(const State& s) {
     SDL_FlushRenderer(renderer_);
 }
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

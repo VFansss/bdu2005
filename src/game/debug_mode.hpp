@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 
 /// Up, up, down, down, left, right, left, right, Circle, Cross, as in hell2k.
 class KonamiCode {
@@ -27,4 +27,4 @@ private:
     std::uint32_t music_ = 0;  // where the game keeps it, once found
 };
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

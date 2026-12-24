@@ -1,4 +1,4 @@
-# Building bdu2005
+# Building bdu2k5
 
 Everything goes through `build.py`: run it without arguments for a menu, or as `build.py <category> <command>`. A category alone lists its commands, and `--help` after a command shows its options. Commands below use `py` (Windows); on macOS and Linux use `python3`.
 
@@ -26,7 +26,7 @@ Each command leaves its finished result in a folder with its own name, emptied e
 
 | Command | Purpose |
 | --- | --- |
-| `py build.py build windows` | Program in `dist/windows/bdu2005/`, ready to start, and beside it `bdu2005-<version>-windows-x64.zip` for players, checked for game data (`.tar.gz` on Linux) |
+| `py build.py build windows` | Program in `dist/windows/bdu2k5/`, ready to start, and beside it `bdu2k5-<version>-windows-x64.zip` for players, checked for game data (`.tar.gz` on Linux) |
 | `py build.py build windows-debug` | Program for debugging, in `dist/windows-debug/`, without a package |
 | `py build.py build web` | The site in `dist/web/`, checked for game data. Needs Emscripten. Players choose their own ISO in the page |
 

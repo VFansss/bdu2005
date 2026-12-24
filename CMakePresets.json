@@ -23,7 +23,7 @@
       "name": "web",
       "displayName": "WebAssembly: the page's program and the headless runner for Node",
       "inherits": "base",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "BDU2005_BUILD_TESTS": "OFF" }
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "BDU2K5_BUILD_TESTS": "OFF" }
     }
   ]
 }

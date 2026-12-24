@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 
 /// Memory for the texts of our entries: reserve it before the game starts, so that the game does not get it.
 constexpr std::uint32_t kOptionsMemory = 0x08800300;
@@ -45,4 +45,4 @@ private:
     std::array<std::string, kMaxRows> written_;
 };
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

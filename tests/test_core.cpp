@@ -17,6 +17,6 @@ void check(bool ok, const char* what) {
 }  // namespace
 
 int main() {
-    check(!bdu2005::version().empty(), "version is set");
+    check(!bdu2k5::version().empty(), "version is set");
     return failures == 0 ? 0 : 1;
 }

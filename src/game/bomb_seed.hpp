@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <optional>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 
 /// Gives the puzzles random numbers of their own, which start again from a known seed at every bomb: the same
 /// seed is the same bomb. In the game they share one generator with the sparks of the menus, so a bomb would
@@ -19,4 +19,4 @@ bool install_bomb_seed(psprecomp::Runtime& runtime, std::optional<std::uint32_t>
 /// How many bombs have started: it tells when to look at the seed again.
 [[nodiscard]] int bombs_started();
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

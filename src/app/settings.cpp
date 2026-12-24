@@ -3,7 +3,7 @@
 #include <fstream>
 #include <string>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 namespace {
 
 std::string size(int scale) { return std::to_string(480 * scale) + " x " + std::to_string(272 * scale); }
@@ -63,4 +63,4 @@ void Settings::save(const std::filesystem::path& file) const {
         << "full_screen=" << fullscreen << '\n';
 }
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

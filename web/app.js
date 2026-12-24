@@ -4,10 +4,10 @@
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
 const DISC_ID = "ULUS-10016";
-const SAVES = "/bdu2005/ms0";                   // also the name of the browser's database: sites of one owner share storage
-const DEBUG_SAVES = "/bdu2005/ms0_debug";
-const ISO_COPY = "bdu2005-disc.iso";
-const SETTINGS = "bdu2005-settings";
+const SAVES = "/bdu2k5/ms0";                   // also the name of the browser's database: sites of one owner share storage
+const DEBUG_SAVES = "/bdu2k5/ms0_debug";
+const ISO_COPY = "bdu2k5-disc.iso";
+const SETTINGS = "bdu2k5-settings";
 const testing = query.has("test");
 
 let settings = {};
@@ -73,7 +73,7 @@ async function mountDisc(file) {
   const id = files.get("umd_data.bin");
   const program = files.get("psp_game/sysdir/boot.bin");
   const found = id ? String.fromCharCode(...await slice(file, id.start, 10)) : "";
-  if (found !== DISC_ID) throw new Error(`This is ${found || "another disc"}. bdu2005 needs Smart Bomb, USA edition (${DISC_ID}).`);
+  if (found !== DISC_ID) throw new Error(`This is ${found || "another disc"}. bdu2k5 needs Smart Bomb, USA edition (${DISC_ID}).`);
   if (!program) throw new Error("The disc image has no BOOT.BIN.");
   FS.mkdirTree("/disc/PSP_GAME/SYSDIR");
   FS.writeFile("/disc/PSP_GAME/SYSDIR/BOOT.BIN", await slice(file, program.start, program.size));
@@ -407,8 +407,8 @@ $("export").addEventListener("click", () => {
   }));
   if (Object.keys(files).length === 0) { $("save-message").textContent = "There are no saves yet."; return; }
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([JSON.stringify({ format: "bdu2005-saves-1", files })], { type: "application/json" }));
-  link.download = `bdu2005-${folder === DEBUG_SAVES ? "debug-" : ""}saves-${new Date().toISOString().slice(0, 10)}.json`;
+  link.href = URL.createObjectURL(new Blob([JSON.stringify({ format: "bdu2k5-saves-1", files })], { type: "application/json" }));
+  link.download = `bdu2k5-${folder === DEBUG_SAVES ? "debug-" : ""}saves-${new Date().toISOString().slice(0, 10)}.json`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 });
@@ -421,7 +421,7 @@ $("import-file").addEventListener("change", async (event) => {
     const data = JSON.parse(await event.target.files[0].text());
     const files = Object.entries(data.files ?? {});
     const valid = ([path, text]) => /^PSP\/SAVEDATA\/ULUS10016[A-Z0-9]*\/[A-Z0-9_]+\.[A-Z0-9]+$/.test(path) && typeof text === "string";
-    if (data.format !== "bdu2005-saves-1" || files.length === 0 || !files.every(valid)) throw new Error("not a bdu2005 save file");
+    if (data.format !== "bdu2k5-saves-1" || files.length === 0 || !files.every(valid)) throw new Error("not a bdu2k5 save file");
     const decoded = files.map(([path, text]) => [path, Uint8Array.from(atob(text), (c) => c.charCodeAt(0))]);
     const folder = savesFolder();
     if (listFiles(folder).length > 0 && !confirm("Replace the saves in this browser with the imported ones?")) return;
@@ -443,7 +443,7 @@ if (typeof WebAssembly === "undefined" || typeof SharedArrayBuffer === "undefine
                                         : "Open this page over https: without it, browsers do not allow threads.", true), 3000);
 } else {
   const program = document.createElement("script");
-  program.src = "bdu2005.js";
+  program.src = "bdu2k5.js";
   program.onerror = () => show("The program did not load. Check the connection and reload.", true);
   document.body.append(program);
 }

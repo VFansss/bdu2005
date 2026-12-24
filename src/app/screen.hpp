@@ -8,7 +8,7 @@
 
 struct SDL_Window;
 
-namespace bdu2005 {
+namespace bdu2k5 {
 
 class Session;
 
@@ -48,4 +48,4 @@ protected:
     int skipped_ = 0;
 };
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

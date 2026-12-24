@@ -29,15 +29,15 @@ void write(const std::string& file, const std::vector<std::uint8_t>& rgba) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    using bdu2005::RateMode;
-    using Key = bdu2005::Overlay::Key;
+    using bdu2k5::RateMode;
+    using Key = bdu2k5::Overlay::Key;
     const std::string pictures = argc > 1 ? argv[1] : "";
-    bdu2005::Settings settings;
+    bdu2k5::Settings settings;
 
-    const auto file = std::filesystem::temp_directory_path() / "bdu2005-test-settings.txt";
+    const auto file = std::filesystem::temp_directory_path() / "bdu2k5-test-settings.txt";
     settings = {RateMode::k60, 3, true, true};
     settings.save(file);
-    bdu2005::Settings again;
+    bdu2k5::Settings again;
     again.load(file);
     check(again.rate == RateMode::k60 && again.scale == 3 && again.show_fps && again.fullscreen, "settings survive");
     std::ofstream(file) << "resolution=lots\nnonsense\nframe_rate=1000\n";
@@ -47,8 +47,8 @@ int main(int argc, char** argv) {
     std::filesystem::remove(file);
 
     settings = {};
-    bdu2005::Overlay overlay;
-    const auto state = [&](int max_scale, bool debug) { return bdu2005::Overlay::State{settings, 2, max_scale, 30, 100, debug, debug ? std::optional<std::uint32_t>(1234) : std::nullopt}; };
+    bdu2k5::Overlay overlay;
+    const auto state = [&](int max_scale, bool debug) { return bdu2k5::Overlay::State{settings, 2, max_scale, 30, 100, debug, debug ? std::optional<std::uint32_t>(1234) : std::nullopt}; };
     check(!overlay.update(state(4, false)) && overlay.picture() == nullptr, "nothing covers the game");
     overlay.open();
     check(overlay.update(state(4, false)) && overlay.picture() != nullptr, "the menu shows");

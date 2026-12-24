@@ -19,7 +19,7 @@
 #include <unordered_map>
 #include <utility>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 namespace {
 
 constexpr const char* kGuestPath = "disc0:/PSP_GAME/SYSDIR/BOOT.BIN";
@@ -94,7 +94,7 @@ void Session::enable_debug() {
 }
 
 void Session::skip_module() {
-    if (debug_ && cheats_ready_) bdu2005::skip_module(runtime_->memory());
+    if (debug_ && cheats_ready_) bdu2k5::skip_module(runtime_->memory());
 }
 
 void Session::set_jit(bool on) {
@@ -111,4 +111,4 @@ bool Session::frame(double budget_ms) {
 
 Session::~Session() = default;
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

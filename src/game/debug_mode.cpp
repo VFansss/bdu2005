@@ -2,7 +2,7 @@
 
 #include <array>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 namespace {
 
 constexpr std::uint32_t kUp = 0x10, kRight = 0x20, kDown = 0x40, kLeft = 0x80, kCircle = 0x2000, kCross = 0x4000;
@@ -48,4 +48,4 @@ bool MenuDetector::in_menu(const psprecomp::GuestMemory& memory) {
     return music_ != 0 && memory.load32(music_ + kState) == kPlaying;
 }
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

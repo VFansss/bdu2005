@@ -1,18 +1,18 @@
 cmake_minimum_required(VERSION 3.24)
 
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" BDU2005_VERSION)
-string(STRIP "${BDU2005_VERSION}" BDU2005_VERSION)
-if(NOT BDU2005_VERSION MATCHES "^([0-9]+\\.[0-9]+\\.[0-9]+)(-.+)?$")
-    message(FATAL_ERROR "Invalid VERSION: '${BDU2005_VERSION}'")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" BDU2K5_VERSION)
+string(STRIP "${BDU2K5_VERSION}" BDU2K5_VERSION)
+if(NOT BDU2K5_VERSION MATCHES "^([0-9]+\\.[0-9]+\\.[0-9]+)(-.+)?$")
+    message(FATAL_ERROR "Invalid VERSION: '${BDU2K5_VERSION}'")
 endif()
-project(bdu2005 VERSION "${CMAKE_MATCH_1}" LANGUAGES C CXX)
+project(bdu2k5 VERSION "${CMAKE_MATCH_1}" LANGUAGES C CXX)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(BDU2005_BUILD_TESTS "Build the C++ tests" ON)
+option(BDU2K5_BUILD_TESTS "Build the C++ tests" ON)
 
 if(EMSCRIPTEN)
     add_compile_options(-pthread -fwasm-exceptions -msimd128)  # as in hell2k: every object must agree
@@ -32,52 +32,52 @@ endif()
 add_subdirectory("${HELL2K_DIR}" "${CMAKE_BINARY_DIR}/hell2k" EXCLUDE_FROM_ALL)
 
 # Our own targets build warning-free; vendored code is not held to this.
-add_library(bdu2005_warnings INTERFACE)  # hell2k's headers have warnings of their own
-target_compile_options(bdu2005_warnings INTERFACE
+add_library(bdu2k5_warnings INTERFACE)  # hell2k's headers have warnings of their own
+target_compile_options(bdu2k5_warnings INTERFACE
     $<$<CXX_COMPILER_ID:MSVC>:/W4 /utf-8>
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>)
 
 # Portable core: standard C++20 only, no SDL or OS headers.
-add_library(bdu2005_core STATIC src/core/version.cpp)
-target_include_directories(bdu2005_core PUBLIC src/core)
-target_compile_definitions(bdu2005_core PRIVATE BDU2005_VERSION="${BDU2005_VERSION}")
-target_link_libraries(bdu2005_core PRIVATE bdu2005_warnings)
+add_library(bdu2k5_core STATIC src/core/version.cpp)
+target_include_directories(bdu2k5_core PUBLIC src/core)
+target_compile_definitions(bdu2k5_core PRIVATE BDU2K5_VERSION="${BDU2K5_VERSION}")
+target_link_libraries(bdu2k5_core PRIVATE bdu2k5_warnings)
 
 # Translates the game's code to WebAssembly while it runs. Elsewhere it only says that it is not available.
-add_library(bdu2005_jit STATIC src/jit/region_jit.cpp src/jit/region_translator.cpp)
-target_include_directories(bdu2005_jit PUBLIC src/jit)
-target_link_libraries(bdu2005_jit PUBLIC psprecomp_core PRIVATE bdu2005_warnings)
+add_library(bdu2k5_jit STATIC src/jit/region_jit.cpp src/jit/region_translator.cpp)
+target_include_directories(bdu2k5_jit PUBLIC src/jit)
+target_link_libraries(bdu2k5_jit PUBLIC psprecomp_core PRIVATE bdu2k5_warnings)
 
 # The game's own side of the runtime, shared by every program below.
-add_library(bdu2005_game STATIC src/game/bomb_seed.cpp src/game/cheats.cpp src/game/debug_mode.cpp src/game/frame_rate.cpp src/game/options_menu.cpp src/game/session.cpp src/game/smart_bomb.cpp)
-target_include_directories(bdu2005_game PUBLIC src/game)
-target_link_libraries(bdu2005_game PUBLIC hell2k_host bdu2005_jit PRIVATE bdu2005_warnings)
+add_library(bdu2k5_game STATIC src/game/bomb_seed.cpp src/game/cheats.cpp src/game/debug_mode.cpp src/game/frame_rate.cpp src/game/options_menu.cpp src/game/session.cpp src/game/smart_bomb.cpp)
+target_include_directories(bdu2k5_game PUBLIC src/game)
+target_link_libraries(bdu2k5_game PUBLIC hell2k_host bdu2k5_jit PRIVATE bdu2k5_warnings)
 
 if(NOT EMSCRIPTEN)
-    add_executable(bdu2005 WIN32 src/app/main.cpp src/app/audio.cpp src/app/overlay.cpp src/app/player_files.cpp
+    add_executable(bdu2k5 WIN32 src/app/main.cpp src/app/audio.cpp src/app/overlay.cpp src/app/player_files.cpp
         src/app/screen.cpp src/app/settings.cpp src/app/system_movie_decoder.cpp)
-    target_include_directories(bdu2005 PRIVATE "${HELL2K_DIR}/src/platform")
-    target_link_libraries(bdu2005 PRIVATE bdu2005_core bdu2005_game SDL3::SDL3 bdu2005_warnings)
+    target_include_directories(bdu2k5 PRIVATE "${HELL2K_DIR}/src/platform")
+    target_link_libraries(bdu2k5 PRIVATE bdu2k5_core bdu2k5_game SDL3::SDL3 bdu2k5_warnings)
     if(MINGW)
-        target_link_options(bdu2005 PRIVATE -static)  # no libstdc++/libgcc DLLs to ship
+        target_link_options(bdu2k5 PRIVATE -static)  # no libstdc++/libgcc DLLs to ship
     endif()
     if(WIN32)
-        target_link_libraries(bdu2005 PRIVATE mfuuid ole32)
-        add_custom_command(TARGET bdu2005 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:bdu2005>")
+        target_link_libraries(bdu2k5 PRIVATE mfuuid ole32)
+        add_custom_command(TARGET bdu2k5 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:bdu2k5>")
     endif()
 endif()
 
 # Development tool, not installed: the game without a window, reading files extracted into work/.
-add_executable(bdu2005_headless src/headless/main.cpp)
-target_link_libraries(bdu2005_headless PRIVATE bdu2005_core bdu2005_game bdu2005_warnings)
+add_executable(bdu2k5_headless src/headless/main.cpp)
+target_link_libraries(bdu2k5_headless PRIVATE bdu2k5_core bdu2k5_game bdu2k5_warnings)
 if(MINGW)
-    target_link_options(bdu2005_headless PRIVATE -static)
+    target_link_options(bdu2k5_headless PRIVATE -static)
 endif()
 if(EMSCRIPTEN)
     # Runs in Node, to measure WebAssembly on the same scenes without a browser.
-    target_compile_options(bdu2005_headless PRIVATE -O3)
-    target_link_options(bdu2005_headless PRIVATE
+    target_compile_options(bdu2k5_headless PRIVATE -O3)
+    target_link_options(bdu2k5_headless PRIVATE
         "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/src/headless/node_window.js"
         -O2 -pthread -fwasm-exceptions -sENVIRONMENT=node,worker -sNODERAWFS=1 -sEXIT_RUNTIME=1
         -sINITIAL_MEMORY=268435456 -sSTACK_SIZE=8388608 -sPTHREAD_POOL_SIZE=2
@@ -86,18 +86,18 @@ if(EMSCRIPTEN)
 endif()
 
 if(EMSCRIPTEN)
-    add_executable(bdu2005_jit_tests tests/test_region_jit.cpp)
-    target_link_libraries(bdu2005_jit_tests PRIVATE bdu2005_jit bdu2005_warnings)
-    target_link_options(bdu2005_jit_tests PRIVATE
+    add_executable(bdu2k5_jit_tests tests/test_region_jit.cpp)
+    target_link_libraries(bdu2k5_jit_tests PRIVATE bdu2k5_jit bdu2k5_warnings)
+    target_link_options(bdu2k5_jit_tests PRIVATE
         -O2 -pthread -fwasm-exceptions -sENVIRONMENT=node,worker -sEXIT_RUNTIME=1 -sINITIAL_MEMORY=268435456
         -sSTACK_SIZE=8388608 -sALLOW_TABLE_GROWTH=1 -sEXPORTED_RUNTIME_METHODS=wasmMemory,wasmTable)
 
     # The program of the web page. build.py puts it beside web/ to make the site.
-    add_executable(bdu2005_web src/web/main.cpp)
-    set_target_properties(bdu2005_web PROPERTIES OUTPUT_NAME bdu2005)
-    target_link_libraries(bdu2005_web PRIVATE bdu2005_core bdu2005_game bdu2005_warnings)
-    target_compile_options(bdu2005_web PRIVATE -O3)
-    target_link_options(bdu2005_web PRIVATE
+    add_executable(bdu2k5_web src/web/main.cpp)
+    set_target_properties(bdu2k5_web PROPERTIES OUTPUT_NAME bdu2k5)
+    target_link_libraries(bdu2k5_web PRIVATE bdu2k5_core bdu2k5_game bdu2k5_warnings)
+    target_compile_options(bdu2k5_web PRIVATE -O3)
+    target_link_options(bdu2k5_web PRIVATE
         -O2 -pthread -fwasm-exceptions -sENVIRONMENT=web,worker -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1 -lidbfs.js
         -sINITIAL_MEMORY=335544320 -sSTACK_SIZE=8388608 -sPTHREAD_POOL_SIZE=1 -sDEFAULT_PTHREAD_STACK_SIZE=2097152
         -sOFFSCREENCANVAS_SUPPORT=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
@@ -106,7 +106,7 @@ if(EMSCRIPTEN)
 endif()
 
 if(NOT EMSCRIPTEN)
-    install(TARGETS bdu2005 RUNTIME DESTINATION .)
+    install(TARGETS bdu2k5 RUNTIME DESTINATION .)
     if(WIN32)
         install(FILES "$<TARGET_FILE:SDL3::SDL3>" DESTINATION .)
     endif()
@@ -115,24 +115,24 @@ endif()
 install(FILES THIRD_PARTY_LICENSES.md README.md DESTINATION .)
 install(FILES LICENSE DESTINATION . OPTIONAL)  # build.py makes no package without it
 
-if(BDU2005_BUILD_TESTS)
+if(BDU2K5_BUILD_TESTS)
     enable_testing()
-    add_executable(bdu2005_tests tests/test_core.cpp)
-    target_link_libraries(bdu2005_tests PRIVATE bdu2005_core bdu2005_warnings)
-    add_test(NAME core COMMAND bdu2005_tests)
-    add_executable(bdu2005_game_tests tests/test_smart_bomb.cpp)
-    target_link_libraries(bdu2005_game_tests PRIVATE bdu2005_game bdu2005_warnings)
+    add_executable(bdu2k5_tests tests/test_core.cpp)
+    target_link_libraries(bdu2k5_tests PRIVATE bdu2k5_core bdu2k5_warnings)
+    add_test(NAME core COMMAND bdu2k5_tests)
+    add_executable(bdu2k5_game_tests tests/test_smart_bomb.cpp)
+    target_link_libraries(bdu2k5_game_tests PRIVATE bdu2k5_game bdu2k5_warnings)
     if(MINGW)
-        target_link_options(bdu2005_game_tests PRIVATE -static)
+        target_link_options(bdu2k5_game_tests PRIVATE -static)
     endif()
-    add_test(NAME smart_bomb COMMAND bdu2005_game_tests)
+    add_test(NAME smart_bomb COMMAND bdu2k5_game_tests)
     if(NOT EMSCRIPTEN)
-        add_executable(bdu2005_settings_tests tests/test_settings.cpp src/app/overlay.cpp src/app/settings.cpp)
-        target_include_directories(bdu2005_settings_tests PRIVATE src/app)
-        target_link_libraries(bdu2005_settings_tests PRIVATE bdu2005_game SDL3::SDL3 bdu2005_warnings)
+        add_executable(bdu2k5_settings_tests tests/test_settings.cpp src/app/overlay.cpp src/app/settings.cpp)
+        target_include_directories(bdu2k5_settings_tests PRIVATE src/app)
+        target_link_libraries(bdu2k5_settings_tests PRIVATE bdu2k5_game SDL3::SDL3 bdu2k5_warnings)
         if(MINGW)
-            target_link_options(bdu2005_settings_tests PRIVATE -static)
+            target_link_options(bdu2k5_settings_tests PRIVATE -static)
         endif()
-        add_test(NAME settings COMMAND bdu2005_settings_tests)
+        add_test(NAME settings COMMAND bdu2k5_settings_tests)
     endif()
 endif()

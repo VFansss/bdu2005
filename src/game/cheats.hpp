@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 
 /// Memory the cheats need: reserve it before the game starts, so that the game does not get it.
 constexpr std::uint32_t kCheatMemory = 0x08800200;
@@ -17,4 +17,4 @@ bool install_cheats(psprecomp::GuestMemory& memory);
 /// Defuses the module the player is working on, through the game's own function for a solved puzzle.
 void skip_module(psprecomp::GuestMemory& memory);
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

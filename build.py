@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bdu2005: one program to build, run, install, verify (Python 3 stdlib only, no WSL2, no Bash).
+"""bdu2k5: one program to build, run, install, verify (Python 3 stdlib only, no WSL2, no Bash).
 
   build.py                       menu with every command
   build.py <category> <command>  run one command, for example: build.py check legal
@@ -34,8 +34,8 @@ DIST_DIR = ROOT / "dist"  # finished, can be published: one folder per build com
 PRIVATE_DIR = ROOT / "private"  # finished, with game data or code made from it: never published
 WORK_DIR = ROOT / "work"  # extracted from the game: never published, safe to delete
 HELL2K_DIR = ROOT / "src" / "third_party" / "hell2k"  # submodule: Git pins the commit
-RUNTIME_STAMP = ".bdu2005-patches"
-NAME = "bdu2005"
+RUNTIME_STAMP = ".bdu2k5-patches"
+NAME = "bdu2k5"
 SERVE_PORT = 8080
 SYSTEM = {"Windows": "windows", "Darwin": "macos", "Linux": "linux"}.get(platform.system(), "unknown")
 MACHINE = platform.machine().lower()
@@ -205,7 +205,7 @@ def need_runtime() -> None:
         print("[build.py] Preparing hell2k", flush=True)
         if stamp.is_file():  # a stash, so that no hand-made edit is lost
             stamp.unlink()
-            run([git, "-c", "user.name=bdu2005-setup", "-c", "user.email=setup@localhost",
+            run([git, "-c", "user.name=bdu2k5-setup", "-c", "user.email=setup@localhost",
                  "stash", "push", "--include-untracked"], cwd=HELL2K_DIR)
         run([git, "submodule", "update", "--init", "--force", str(HELL2K_DIR)])
         if runtime_patches():
@@ -289,7 +289,7 @@ def new_output(command: Command) -> Path:
 
 
 def package_name(system: str, machine: str, variant: str = "") -> str:
-    """The name players see: bdu2005-1.2.3-windows-x64. A variant is written only when it is not for them."""
+    """The name players see: bdu2k5-1.2.3-windows-x64. A variant is written only when it is not for them."""
     return "-".join(filter(None, (NAME, project_version(), system, machine, variant)))
 
 
@@ -321,12 +321,12 @@ WEB_FROM_HELL2K = {"video.js": "webcodecs_video.js", "coi-serviceworker.js": "co
 
 def cmd_build_web(args: argparse.Namespace) -> int:
     """The site: the program, the page and the licenses. The player's copy of the game stays on their device."""
-    built = build_preset("web", args.jobs, target="bdu2005_web")
+    built = build_preset("web", args.jobs, target="bdu2k5_web")
     folder = new_output(args.entry)
     shutil.copytree(ROOT / "web", folder, dirs_exist_ok=True)
     for name, source in WEB_FROM_HELL2K.items():
         shutil.copy2(HELL2K_DIR / "web" / "scripts" / source, folder / name)
-    for path in (built / "bdu2005.js", built / "bdu2005.wasm", ROOT / "LICENSE", ROOT / "THIRD_PARTY_LICENSES.md"):
+    for path in (built / "bdu2k5.js", built / "bdu2k5.wasm", ROOT / "LICENSE", ROOT / "THIRD_PARTY_LICENSES.md"):
         shutil.copy2(path, folder)
     shutil.copy2(HELL2K_DIR / "THIRD_PARTY_LICENSES.md", folder / "THIRD_PARTY_LICENSES-hell2k.md")
     if publish_check.main([str(folder)]) != 0:
@@ -355,8 +355,8 @@ def cmd_cpp_tests(args: argparse.Namespace) -> int:
 # ---- run -----------------------------------------------------------------------------------
 
 def cmd_check_web(args: argparse.Namespace) -> int:
-    folder = build_preset("web", args.jobs, target="bdu2005_jit_tests")
-    run([tool("node"), str(folder / "bdu2005_jit_tests.js")])
+    folder = build_preset("web", args.jobs, target="bdu2k5_jit_tests")
+    run([tool("node"), str(folder / "bdu2k5_jit_tests.js")])
     return 0
 
 
@@ -380,15 +380,15 @@ def find_iso() -> Path:
 
 def cmd_run_headless(args: argparse.Namespace, web: bool = False) -> int:
     """Boot the player's own copy without a window. Pictures and saves go to work/."""
-    built = build_preset("web" if web else "native", target="bdu2005_headless")
+    built = build_preset("web" if web else "native", target="bdu2k5_headless")
     folder = WORK_DIR / "disc"
     if not (folder / "PSP_GAME" / "SYSDIR" / "BOOT.BIN").is_file():
         print(f"[build.py] Extracted {disc.extract(find_iso(), folder)} files into {folder}")
     for name in ("ms0", "frames"):
         (WORK_DIR / name).mkdir(parents=True, exist_ok=True)
-    program = [str(built / ("bdu2005_headless.exe" if os.name == "nt" else "bdu2005_headless"))]
+    program = [str(built / ("bdu2k5_headless.exe" if os.name == "nt" else "bdu2k5_headless"))]
     if web:
-        program = [tool("node"), str(built / "bdu2005_headless.js")]
+        program = [tool("node"), str(built / "bdu2k5_headless.js")]
     run([*program, "--disc", str(folder), "--ms", str(WORK_DIR / "ms0"),
          "--dump", str(WORK_DIR / "frames" / "frame"), *args.args])
     return 0

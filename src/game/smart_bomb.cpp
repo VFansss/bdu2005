@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 namespace {
 
 using Runtime = psprecomp::Runtime;
@@ -240,4 +240,4 @@ void call_system(Runtime& rt, std::string_view library, std::uint32_t nid, Ctx& 
     if (nid == kIoPollAsync && ctx.gpr[2] == 0) g_reading.erase(file);  // 1 means still reading
 }
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

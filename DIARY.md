@@ -106,3 +106,6 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - My tests were slow, and three at once made it worse. Keeping one game open and sending it commands was the answer.
 - Six screenshots in the README. The mirrors, which I had not seen since the fix of the metal, look right.
 - In the browser, seed 1234 gives the same mirrors as on Windows. The laser was turquoise there and white here: I feared a drawing mistake, but the same frame drawn in both ways is the same. It blinks.
+
+### Afternoon: a new name
+- The project is now called bdu2k5 instead of bdu2005: the owner likes it more, and before the first release it costs little. Programs, folder of the saves, browser storage and repository all change name. Old test saves are not deleted, but the program no longer looks for them.

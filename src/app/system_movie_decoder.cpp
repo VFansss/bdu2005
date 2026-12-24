@@ -14,7 +14,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 namespace {
 
 constexpr UINT32 kWidth = 480;
@@ -232,14 +232,14 @@ std::shared_ptr<pspweb::MovieDecoder> make_system_movie_decoder() {
     return decoder;
 }
 
-}  // namespace bdu2005
+}  // namespace bdu2k5
 
 #else
 
-namespace bdu2005 {
+namespace bdu2k5 {
 
 std::shared_ptr<pspweb::MovieDecoder> make_system_movie_decoder() { return nullptr; }
 
-}  // namespace bdu2005
+}  // namespace bdu2k5
 
 #endif

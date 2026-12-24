@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 
 /// Looks at the game's program counter thousands of times a second from another thread, to tell which parts
 /// of the game cost most. The unprotected read is deliberate: a wrong sample now and then changes nothing.
@@ -63,4 +63,4 @@ private:
     std::map<std::uint32_t, int> counts_;
 };
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

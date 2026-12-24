@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace bdu2005 {
+namespace bdu2k5 {
 namespace {
 
 constexpr int kWidth = 480;
@@ -22,7 +22,7 @@ constexpr int kHeight = 272;
 
 SDL_Window* create_window(SDL_WindowFlags flags, bool hidden) {
     flags |= SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | (hidden ? SDL_WINDOW_HIDDEN : 0);
-    SDL_Window* window = SDL_CreateWindow("bdu2005", kWidth * 2, kHeight * 2, flags);
+    SDL_Window* window = SDL_CreateWindow("bdu2k5", kWidth * 2, kHeight * 2, flags);
     if (window == nullptr) throw std::runtime_error(std::string("no window: ") + SDL_GetError());
     SDL_SetWindowMinimumSize(window, kWidth, kHeight);
     return window;
@@ -310,4 +310,4 @@ std::unique_ptr<Screen> Screen::create(Session& session, const Options& options)
     return std::make_unique<SoftwareScreen>(session, options);
 }
 
-}  // namespace bdu2005
+}  // namespace bdu2k5

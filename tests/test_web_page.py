@@ -24,7 +24,7 @@ class WebPageTests(unittest.TestCase):
         self.assertLessEqual(set(re.findall(r'\$\("([^"]+)"\)', self.script)), ids)
 
     def test_every_file_of_the_page_reaches_the_site(self) -> None:
-        available = {p.name for p in WEB.iterdir()} | set(build.WEB_FROM_HELL2K) | {"bdu2005.js"}
+        available = {p.name for p in WEB.iterdir()} | set(build.WEB_FROM_HELL2K) | {"bdu2k5.js"}
         used = re.findall(r'(?:src|href)="([^"#]+)"', self.html) + re.findall(r'"([\w-]+\.js)"', self.script)
         self.assertLessEqual(set(used), available)
         self.assertFalse([u for u in used if "/" in u], "the site also works in a subfolder")

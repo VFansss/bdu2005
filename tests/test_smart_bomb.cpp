@@ -51,7 +51,7 @@ std::uint32_t call(psprecomp::Runtime& rt, const char* library, std::uint32_t ni
 int main() {
     psprecomp::Runtime rt;
     auto& memory = rt.memory();
-    bdu2005::install_smart_bomb(rt);
+    bdu2k5::install_smart_bomb(rt);
 
     const auto devctl = [&](std::uint32_t command) {
         memory.store32(kOut, 0xDEAD);
@@ -108,7 +108,7 @@ int main() {
         auto& ctx = rt.cpu();
         ctx.set_gpr(31, kReturn);
         ctx.set_gpr(4, 7);
-        bdu2005::call_system(rt, io, nid, ctx);
+        bdu2k5::call_system(rt, io, nid, ctx);
         return ctx.gpr[2];
     };
     check(file_call(0x3251EA56) == 0x8002032A, "no read was started");
@@ -135,22 +135,22 @@ int main() {
     ctx.set_gpr(4, 7);
     ctx.set_gpr(6, 16384);
     ctx.set_gpr(31, kReturn);
-    bdu2005::call_system(rt, io, 0x6A638D83, ctx);
+    bdu2k5::call_system(rt, io, 0x6A638D83, ctx);
     check(slept > 2000 && read_from == 0 && ctx.pc == kStub, "a read takes time before anything is read");
-    bdu2005::call_system(rt, io, 0x6A638D83, ctx);
+    bdu2k5::call_system(rt, io, 0x6A638D83, ctx);
     check(read_from == 7 && ctx.gpr[2] == 16384 && ctx.pc == kReturn, "then it reads and returns");
 
     // The cheats touch nothing unless they recognise the code.
-    check(!bdu2005::install_cheats(memory) && memory.load32(0x0881FABC) == 0, "unknown code is left alone");
+    check(!bdu2k5::install_cheats(memory) && memory.load32(0x0881FABC) == 0, "unknown code is left alone");
     memory.store32(0x0881FABC, 0x27BDFF90);
     memory.store32(0x0881FAC0, 0xAFB00044);
     memory.store32(0x0881B450, 0x27BDFF90);
     memory.store32(0x0881B454, 0xAFB00054);
-    check(bdu2005::install_cheats(memory), "known code is accepted");
+    check(bdu2k5::install_cheats(memory), "known code is accepted");
     check(memory.load32(0x0881FABC) == 0x0A200080, "the update goes through the cheat");  // j 0x08800200
 
     // The seed of a bomb: puzzles get their own numbers, the rest of the game keeps its generator.
-    check(!bdu2005::install_bomb_seed(rt, 1234) && !rt.has_function(0x0886ECB8), "unknown code keeps its random numbers");
+    check(!bdu2k5::install_bomb_seed(rt, 1234) && !rt.has_function(0x0886ECB8), "unknown code keeps its random numbers");
     for (const auto& [address, instruction] : {std::pair{0x0886ECB8u, 0x27BDFFF0u}, {0x0886ECBCu, 0x3C040898u}, {0x0886C444u, 0x27BDFFF0u},
                                                {0x0886C448u, 0xAFBF0000u}, {0x08816710u, 0x8C8420A0u}, {0x08816714u, 0x34020001u},
                                                {0x08816290u, 0x8C8420A0u}, {0x08816294u, 0x34020001u}})
@@ -172,20 +172,20 @@ int main() {
         jump(command);
         check(ctx.gpr[4] == kOut && ctx.pc == command + 4, "the script goes on");
     };
-    check(bdu2005::install_bomb_seed(rt, 1234), "known code gets a seed");
-    check(!ask(kPuzzle) && ctx.pc == 0x0886ECC0 && !bdu2005::bomb_seed(), "nothing changes before a bomb");
+    check(bdu2k5::install_bomb_seed(rt, 1234), "known code gets a seed");
+    check(!ask(kPuzzle) && ctx.pc == 0x0886ECC0 && !bdu2k5::bomb_seed(), "nothing changes before a bomb");
     start_bomb(0x08816710);
     const auto first = ask(kPuzzle), second = ask(kPuzzle);
     check(first && second && *first != *second && *first < 0x80000000u, "a bomb gets its own numbers");
     check(!ask(kSparks), "sparks do not use them");
     start_bomb(0x08816290);
-    check(ask(kPuzzle) == first && ask(kPuzzle) == second && bdu2005::bombs_started() == 2, "the next bomb is the same");
-    bdu2005::install_bomb_seed(rt, {});
+    check(ask(kPuzzle) == first && ask(kPuzzle) == second && bdu2k5::bombs_started() == 2, "the next bomb is the same");
+    bdu2k5::install_bomb_seed(rt, {});
     start_bomb(0x08816710);
-    check(bdu2005::bomb_seed().value_or(0) >= 1 && *bdu2005::bomb_seed() <= 999'999, "without a fixed seed it gets a short one");
+    check(bdu2k5::bomb_seed().value_or(0) >= 1 && *bdu2k5::bomb_seed() <= 999'999, "without a fixed seed it gets a short one");
 
     // Debug mode: the code counts only in the menus, which their music gives away.
-    const auto enter = [](bdu2005::KonamiCode& code, std::initializer_list<std::uint32_t> buttons, bool in_menu) {
+    const auto enter = [](bdu2k5::KonamiCode& code, std::initializer_list<std::uint32_t> buttons, bool in_menu) {
         bool done = false;
         for (const std::uint32_t button : buttons) {
             done = code.feed(button, in_menu);
@@ -193,12 +193,12 @@ int main() {
         }
         return done;
     };
-    bdu2005::KonamiCode code;
+    bdu2k5::KonamiCode code;
     check(enter(code, {0x10, 0x10, 0x40, 0x40, 0x80, 0x20, 0x80, 0x20, 0x2000, 0x4000}, true), "the code works");
     check(enter(code, {0x10, 0x10, 0x10, 0x40, 0x40, 0x80, 0x20, 0x80, 0x20, 0x2000, 0x4000}, true), "also after one more up");
     check(!enter(code, {0x10, 0x10, 0x40, 0x40, 0x20, 0x80, 0x80, 0x20, 0x2000, 0x4000}, true), "a wrong order does not");
     check(!enter(code, {0x10, 0x10, 0x40, 0x40, 0x80, 0x20, 0x80, 0x20, 0x2000, 0x4000}, false), "nor outside the menus");
-    bdu2005::MenuDetector detector;
+    bdu2k5::MenuDetector detector;
     check(!detector.in_menu(memory), "no music, no menu");
     constexpr std::uint32_t kMusic = 0x08D82860;
     memory.store32(kMusic, 0x4CE09CCE);
@@ -220,7 +220,7 @@ int main() {
     }
     memory.store32(kMenuData + 0x7D20, 2);
     memory.store32(kMenuData + 0x7D24, 2);
-    bdu2005::OptionsMenu options;
+    bdu2k5::OptionsMenu options;
     const auto frame = [&](std::uint32_t buttons, const char* text = "ONE OFF") {
         const auto change = options.update(memory, buttons, {{text}, {"SECOND LINE", false}, {"TWO"}});
         return std::pair{change, buttons};
@@ -265,8 +265,8 @@ int main() {
     check(real.now_us() > before_sleep, "the next kernel has a real clock again");
 
     // The frame rate: 60 only while the computer keeps up.
-    using bdu2005::RateMode;
-    bdu2005::RateGovernor governor;
+    using bdu2k5::RateMode;
+    bdu2k5::RateGovernor governor;
     double pictures = 0;
     const auto play = [&](int vblanks, double busy_ms, double share = 1.0) {
         for (int i = 0; i < vblanks; ++i) {
@@ -285,10 +285,10 @@ int main() {
     check(play(600, 3.0, 0.75) == 30, "45 pictures a second are worse than 30");
     check(governor.update(RateMode::k30, 1.0, 0) == 30, "the player's choice wins");
     memory.store32(0x0897E000, 30);
-    bdu2005::set_game_rate(memory, 60);
+    bdu2k5::set_game_rate(memory, 60);
     check(memory.load32(0x0897E000) == 30, "unknown code keeps its rate");
     memory.store32(0x088817A8, 0x34040BB8);
-    bdu2005::set_game_rate(memory, 60);
+    bdu2k5::set_game_rate(memory, 60);
     check(memory.load32(0x0897E000) == 60, "known code changes rate");
     return failures == 0 ? 0 : 1;
 }
