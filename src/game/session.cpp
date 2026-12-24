@@ -5,6 +5,7 @@
 #include "smart_bomb.hpp"
 
 #include "jit_engine.hpp"
+#include "region_jit.hpp"
 
 #include "psprecomp/common.hpp"
 #include "psprecomp/elf32.hpp"
@@ -57,9 +58,10 @@ Session::Session(const Config& config) : runtime_(std::make_unique<psprecomp::Ru
         g_imports[import.stub_address] = {import.library, import.nid};
         rt.register_function(import.stub_address, &dispatch_import, import.library + ":" + psprecomp::hex32(import.nid));
     }
+    translating_ = config.jit && regionjit::available();
     pspvjit::reset_jit();
-    pspvjit::set_jit_enabled(config.jit);
-    psprecomp::set_runtime_missing_code_handler(&pspvjit::execute_jit_or_interpret);
+    pspvjit::set_jit_enabled(config.jit && !translating_);
+    psprecomp::set_runtime_missing_code_handler(translating_ ? &regionjit::run : &pspvjit::execute_jit_or_interpret);
 
     std::filesystem::create_directories(config.memstick);
     kernel_ = std::make_unique<pspweb::Kernel>(rt);
@@ -74,7 +76,15 @@ Session::Session(const Config& config) : runtime_(std::make_unique<psprecomp::Ru
     kernel_->add_main_module(*module, start, end - start);
     kernel_->install(imports);
     install_smart_bomb(rt);
+    // After every host function is registered: translated code has to stop at them.
+    if (translating_) regionjit::start(rt, {.code_start = start, .code_end = end, .background = config.jit_in_background});
     kernel_->boot(elf.runtime_entry(base), module->gp, kGuestPath);
+}
+
+bool Session::frame(double budget_ms) {
+    const bool alive = kernel_->frame(budget_ms);
+    if (translating_) regionjit::compile_pending();
+    return alive;
 }
 
 Session::~Session() = default;

@@ -354,6 +354,12 @@ def cmd_cpp_tests(args: argparse.Namespace) -> int:
 
 # ---- run -----------------------------------------------------------------------------------
 
+def cmd_check_web(args: argparse.Namespace) -> int:
+    folder = build_preset("web", args.jobs, target="bdu2005_jit_tests")
+    run([tool("node"), str(folder / "bdu2005_jit_tests.js")])
+    return 0
+
+
 def cmd_run_native(args: argparse.Namespace) -> int:
     program = DIST_DIR / SYSTEM / NAME / (f"{NAME}.exe" if os.name == "nt" else NAME)
     if not program.is_file():
@@ -604,6 +610,7 @@ COMMANDS: dict[str, list[Command]] = {
         Command("legal", "Legal", cmd_legal, paths_argument),
         Command("python", "Python tests", cmd_python_tests),
         Command("cpp", "C++ tests", cmd_cpp_tests, jobs_option),
+        Command("web", "WebAssembly translator (Node)", cmd_check_web, jobs_option),
     ],
     "project": [
         Command("info", "Info", cmd_info),

@@ -46,9 +46,21 @@ Measured on 2026-12-24 on one Windows PC, WebAssembly in Node 26, one run each, 
 | Title and 3D menus | 8 to 13 | 8 to 14 |
 
 - The two builds are close, and repeated runs differ by several milliseconds: read these as orders of magnitude.
-- PSP-V-JIT made it **slower** here: 20 to 72 ms in total against 10 to 24 without it on the same scenes, with 3,294 blocks rejected and 23.6 million returns to the interpreter. Why was not studied. The runner keeps it off unless `--jit 1`.
+- PSP-V-JIT made it **slower** here: 20 to 72 ms in total against 10 to 24 without it on the same scenes, with 3,294 blocks rejected and 23.6 million returns to the interpreter. Replaced in WebAssembly by `src/jit/`, below.
 - Not measured yet: a real level, a browser, a phone.
 - The first WebAssembly numbers showed no graphics time at all: `Ge::stats().nanoseconds` is not filled there. `GeWorker::busy_ms()` works everywhere.
+
+### Translating the game to WebAssembly while it runs [Important]
+In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran at 78% speed; 90% of that was the interpreter. `src/jit/` brings it to 8-13 ms and full speed on the same machine. No generated code is published: the page makes it from the player's own disc.
+
+- **Reusable. Translate whole functions, not basic blocks.** PSP-V-JIT makes one WebAssembly module per block, so every jump leaves WebAssembly, goes through a dispatcher and comes back: slower than the interpreter. Here everything reachable from a hot address without calls becomes one function: a `loop` with a `br_table`, forward jumps as direct branches.
+- **Reusable.** Put the new functions in the program's own `wasmTable` (`-sALLOW_TABLE_GROWTH=1`): C++ then calls them as ordinary function pointers, without passing through JavaScript.
+- **Reusable.** Compile with the asynchronous `WebAssembly.instantiate` and keep interpreting until it is ready: no pauses. Many regions in one module, handed over once per frame.
+- **Reusable.** Instructions that are rare or hard call the interpreter for that one instruction (`patches/0003`). The translator can stay small and still refuse nothing. Counting those calls says what to translate next.
+- **Reusable.** VFPU prefixes are known while translating, so they cost nothing at run time. The hard cases are the ones around delay slots: a prefix that waits across a branch, and an instruction in the slot that does not consume it.
+- **Reusable.** Test with random programs against the interpreter, and let the test remove instructions from a failing program until only the needed ones are left: it turned 30 lines of noise into 4 that named the bug. Beware of the reference too: the interpreter caches decoded blocks and checks only their first and last word, so a test that reuses addresses must make it forget them.
+- **Reusable.** A large `thread_local` array with a non-zero initial value is stored whole in a threaded WebAssembly file and copied for each thread: 19 of the 20 MB of the first build. Allocate it at first use (`patches/0004`): 2.2 MB, 0.4 compressed.
+- What may differ: the sign and payload of a not-a-number. One random program in about 300,000 shows it, by reading one as an integer.
 
 - **Reusable.** Remote desktops and virtual machines on Windows offer only OpenGL 1.1, and context creation may succeed anyway: check for a modern function (`glGenVertexArrays`) before trusting it. Fallback order here: OpenGL 3.3, OpenGL ES 3 through ANGLE, software drawing.
 - **Reusable.** ANGLE from Chromium does not export the standard `egl*` functions, so SDL cannot use it; Firefox's does. It runs on Direct3D's software device, which lets a machine without a GPU test the GPU renderer.

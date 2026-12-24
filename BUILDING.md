@@ -35,9 +35,9 @@ Each command leaves its finished result in a folder with its own name, emptied e
 | Command | Purpose |
 | --- | --- |
 | `py build.py run windows` | Start the build that is there; it compiles nothing |
-| `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--fps 60`, `--cheats 1`, `--jit 1` (WebAssembly and ARM64 only) |
+| `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--fps 60`, `--cheats 1`, `--jit 0` or `1` (translate the game while it runs: on in WebAssembly, an experiment on ARM64, not available elsewhere), `--count-helpers 1` (what the translator leaves to the interpreter) |
 | `py build.py run headless-web [-- <options>]` | The same in WebAssembly, in Node: it measures the web build without a browser. Needs Emscripten and Node |
-| `py build.py run web [--dir <folder>]` | Serve the web build on `http://localhost` (`--port`, `--lan` for other devices). Options in the address: `?threads=0`, `?video=software`, `?rate=60`, `?scale=1`, `?cheats`, `?jit=1`, `?test` (measures in the console) |
+| `py build.py run web [--dir <folder>]` | Serve the web build on `http://localhost` (`--port`, `--lan` for other devices). Options in the address: `?threads=0`, `?video=software`, `?rate=60`, `?scale=1`, `?cheats`, `?jit=0` (interpreter only), `?test` (measures in the console) |
 
 ### Install
 
@@ -52,6 +52,7 @@ Each command leaves its finished result in a folder with its own name, emptied e
 | `py build.py check legal [paths]` | Look for game data in the repository, or in the given folders and archives |
 | `py build.py check python` | Python tests |
 | `py build.py check cpp` | Compile and run the C++ tests |
+| `py build.py check web` | Compare the translator to WebAssembly with the interpreter on thousands of random programs. Needs Emscripten and Node |
 
 ### Project
 

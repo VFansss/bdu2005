@@ -4,8 +4,8 @@ Broad next steps and problems found along the way. One line each, with enough co
 
 ## Next steps
 
-- Find out why PSP-V-JIT is slower than the interpreter here: phones will probably need it.
-- Speed up WebAssembly: in the first bomb the processor needs about 20 ms for each 1/60 s on the development PC, against 10 natively.
+- Native translator (x86-64, ARM64) from the same design as `src/jit/`: Android will probably need it, and it would bring 60 FPS to slower PCs.
+- `src/jit/` is MIT and knows nothing of this game: propose it to hell2k in place of PSP-V-JIT, with `patches/0003`.
 - Try the page on a phone (touch controls, speed) and in Safari.
 - Publish the page with GitHub Pages when the owner wants it.
 - Decide whether to ship ANGLE with the Windows package, for computers without OpenGL 3.3 (software drawing covers them for now).

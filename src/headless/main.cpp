@@ -6,6 +6,7 @@
 #include "version.hpp"
 
 #include "jit_engine.hpp"
+#include "region_jit.hpp"
 
 #include "psprecomp/common.hpp"
 #include "psprecomp/runtime.hpp"
@@ -38,7 +39,8 @@ struct Options {
     int seconds = 60;  // wall-clock limit, so that a stuck game never blocks a script
     bool cheats = false;
     int fps = 30;
-    bool jit = false;
+    bool jit = regionjit::available();
+    bool count = false;  // instructions that the translator leaves to the interpreter
     bdu2005::InputScript script;
     std::filesystem::path remote;  // file with commands, see remote.hpp
 };
@@ -59,6 +61,7 @@ bool parse(int argc, char** argv, Options& o) {
         else if (flag == "--seconds") o.seconds = std::stoi(value);
         else if (flag == "--cheats") o.cheats = value != "0";
         else if (flag == "--fps") o.fps = std::stoi(value);
+        else if (flag == "--count-helpers") o.count = value != "0";
         else if (flag == "--jit") o.jit = value != "0";
         else if (flag == "--remote") o.remote = value;
         else if (flag == "--press") {
@@ -77,7 +80,8 @@ void write_ppm(const std::filesystem::path& path, const std::vector<std::uint8_t
 }
 
 int run(const Options& o) {
-    bdu2005::Session session({.disc = o.disc, .memstick = o.memstick, .cheats = o.cheats, .jit = o.jit});
+    bdu2005::Session session({.disc = o.disc, .memstick = o.memstick, .cheats = o.cheats, .jit = o.jit, .jit_in_background = false});
+    regionjit::count_helpers(o.count);
     auto& rt = session.runtime();
     auto& kernel = session.kernel();
 
@@ -108,7 +112,7 @@ int run(const Options& o) {
         if (!o.remote.empty() && !remote.next(pad)) break;
         kernel.set_pad(pad.buttons, pad.x, pad.y);
         const auto frame_began = Clock::now();
-        alive = kernel.frame(50.0);
+        alive = session.frame(50.0);
         bdu2005::set_game_rate(rt.memory(), o.fps);
         worst = std::max(worst, ms_since(frame_began));
         ++frame;
@@ -136,6 +140,15 @@ int run(const Options& o) {
     std::cout << "[jit] " << (pspvjit::jit_enabled() ? jit.backend_name : "off") << " blocks=" << jit.compiled_blocks
               << " rejected=" << jit.rejected_blocks << " hits=" << jit.jit_hits << " fallbacks=" << jit.interp_fallbacks
               << " compile_ms=" << jit.compile_ms << std::endl;
+    const auto regions = regionjit::stats();
+    std::cout << "[regions] " << regions.regions << " with " << regions.blocks << " blocks in " << regions.modules << " modules, "
+              << regions.bytes / 1024 << " KB, " << regions.failed << " refused; calls=" << regions.calls
+              << " interpreted=" << regions.interpreted << std::endl;
+    std::vector<std::pair<std::uint64_t, int>> helpers;
+    for (const auto& [kind, runs] : regions.helpers) helpers.emplace_back(runs, kind);
+    std::sort(helpers.rbegin(), helpers.rend());
+    for (std::size_t i = 0; i < std::min<std::size_t>(helpers.size(), 25); ++i)
+        std::cout << "    kind " << helpers[i].second << ": " << helpers[i].first << '\n';
     kernel.dump_threads();
     return alive ? 0 : 1;
 }
@@ -148,7 +161,7 @@ int main(int argc, char** argv) {
     try {
         if (!parse(argc, argv, options)) {
             std::cerr << "usage: --disc <folder> --ms <folder> [--frames n] [--seconds n] [--dump prefix]"
-                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--fps 30|60] [--cheats 0|1] [--jit 0|1]\n";
+                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--fps 30|60] [--cheats 0|1] [--jit 0|1] [--count-helpers 0|1]\n";
             return 2;
         }
         return run(options);

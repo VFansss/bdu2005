@@ -133,7 +133,7 @@ $("play").addEventListener("click", async () => {
   const webgl = query.get("video") !== "software" && (offscreen || !!document.createElement("canvas").getContext("webgl2"));
   Module._bdu_rate(Number($("rate").value));
   applyScale();
-  if (Module._bdu_start(webgl, threads && offscreen, query.has("cheats"), query.get("jit") === "1")) $("canvas").focus({ preventScroll: true });
+  if (Module._bdu_start(webgl, threads && offscreen, query.has("cheats"), query.get("jit") !== "0")) $("canvas").focus({ preventScroll: true });
 });
 
 // ---- what the program tells the page ------------------------------------------------------------

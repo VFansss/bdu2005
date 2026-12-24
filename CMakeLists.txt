@@ -43,10 +43,15 @@ target_include_directories(bdu2005_core PUBLIC src/core)
 target_compile_definitions(bdu2005_core PRIVATE BDU2005_VERSION="${BDU2005_VERSION}")
 target_link_libraries(bdu2005_core PRIVATE bdu2005_warnings)
 
+# Translates the game's code to WebAssembly while it runs. Elsewhere it only says that it is not available.
+add_library(bdu2005_jit STATIC src/jit/region_jit.cpp src/jit/region_translator.cpp)
+target_include_directories(bdu2005_jit PUBLIC src/jit)
+target_link_libraries(bdu2005_jit PUBLIC psprecomp_core PRIVATE bdu2005_warnings)
+
 # The game's own side of the runtime, shared by every program below.
 add_library(bdu2005_game STATIC src/game/cheats.cpp src/game/frame_rate.cpp src/game/session.cpp src/game/smart_bomb.cpp)
 target_include_directories(bdu2005_game PUBLIC src/game)
-target_link_libraries(bdu2005_game PUBLIC hell2k_host PRIVATE bdu2005_warnings)
+target_link_libraries(bdu2005_game PUBLIC hell2k_host bdu2005_jit PRIVATE bdu2005_warnings)
 
 if(NOT EMSCRIPTEN)
     add_executable(bdu2005 WIN32 src/app/main.cpp src/app/audio.cpp src/app/player_files.cpp src/app/screen.cpp)
@@ -79,6 +84,12 @@ if(EMSCRIPTEN)
 endif()
 
 if(EMSCRIPTEN)
+    add_executable(bdu2005_jit_tests tests/test_region_jit.cpp)
+    target_link_libraries(bdu2005_jit_tests PRIVATE bdu2005_jit bdu2005_warnings)
+    target_link_options(bdu2005_jit_tests PRIVATE
+        -O2 -pthread -fwasm-exceptions -sENVIRONMENT=node,worker -sEXIT_RUNTIME=1 -sINITIAL_MEMORY=268435456
+        -sSTACK_SIZE=8388608 -sALLOW_TABLE_GROWTH=1 -sEXPORTED_RUNTIME_METHODS=wasmMemory,wasmTable)
+
     # The program of the web page. build.py puts it beside web/ to make the site.
     add_executable(bdu2005_web src/web/main.cpp)
     set_target_properties(bdu2005_web PROPERTIES OUTPUT_NAME bdu2005)

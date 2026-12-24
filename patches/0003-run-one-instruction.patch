@@ -1,0 +1,44 @@
+diff --git a/patches/0014-interpreter-run-one-instruction-for-code-generators.patch b/patches/0014-interpreter-run-one-instruction-for-code-generators.patch
+new file mode 100644
+index 0000000..dfdba17
+--- /dev/null
++++ b/patches/0014-interpreter-run-one-instruction-for-code-generators.patch
+@@ -0,0 +1,38 @@
++diff --git a/include/psprecomp/interpreter.hpp b/include/psprecomp/interpreter.hpp
++index e095dac..c4960dc 100644
++--- a/include/psprecomp/interpreter.hpp
+++++ b/include/psprecomp/interpreter.hpp
++@@ -1,6 +1,7 @@
++ #pragma once
++ 
++ #include "psprecomp/allegrex_context.hpp"
+++#include "psprecomp/decoder.hpp"
++ #include "psprecomp/runtime.hpp"
++ 
++ #include <cstddef>
++@@ -15,6 +16,10 @@ void interpret(Runtime &runtime, AllegrexContext &ctx);
++ // Returns true if execution should continue in the caller (e.g. dynamic JIT dispatcher),
++ // or false if a registered function/import was reached or the runtime stopped.
++ [[nodiscard]] bool interpret_one_block(Runtime &runtime, AllegrexContext &ctx);
+++// Runs one decoded instruction that is not control flow; ctx.pc does not change. For code generators that leave rare
+++// instructions to the interpreter. False when it cannot run: the runtime has stopped.
+++[[nodiscard]] bool interpret_instruction(Runtime &runtime, AllegrexContext &ctx, const DecodedInstruction &instruction,
+++                                         std::uint32_t pc);
++ [[nodiscard]] std::uint64_t dynamic_code_hash(const std::uint32_t *words, std::size_t count) noexcept;
++ void register_dynamic_function(std::uint32_t address, std::uint64_t hash, Runtime::RecompiledFunction function);
++ void set_dynamic_code_capture(DynamicCodeCapture capture) noexcept;
++diff --git a/src/interpreter.cpp b/src/interpreter.cpp
++index acb8b42..bdce020 100644
++--- a/src/interpreter.cpp
+++++ b/src/interpreter.cpp
++@@ -585,6 +585,10 @@ std::size_t block_extent(const GuestMemory &m, std::uint32_t address) {
++ 
++ } // namespace
++ 
+++bool interpret_instruction(Runtime &rt, AllegrexContext &ctx, const DecodedInstruction &d, std::uint32_t pc) {
+++    return execute(rt, ctx, d, pc);
+++}
+++
++ std::uint64_t dynamic_code_hash(const std::uint32_t *words, std::size_t count) noexcept {
++     std::uint64_t hash = 0xCBF29CE484222325ull;
++     for (std::size_t i = 0; i < count; ++i) {

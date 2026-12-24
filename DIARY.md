@@ -54,3 +54,9 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - It worked almost at the first try: movies (black for now), 3D menus, new profile, introduction, first bomb, save. The picture is sharper than on the PSP, because it is drawn at the size of the window.
 - Stumble: automatic mode chose 60 FPS while the picture was crawling. In a browser the graphics card works after the call returns, so the measured time was near zero. Now it also looks at how late the browser calls back.
 - The real problem is the processor: about 20 ms where 16.7 are available, so the first bomb runs at 78% speed on this machine. Next: find out why the JIT makes things worse instead of better.
+
+### 03:45: full speed in the browser
+- The JIT that came with hell2k translates tiny pieces and spends its time going from one to the next. I wrote a new one that translates whole functions of the game into WebAssembly while it runs, in the background.
+- Before showing it the game, I made it compete with the interpreter on random programs. It found a dozen mistakes, the last two very well hidden, in the way vector instructions pass settings to each other across a jump. My first explanation for those was wrong (I blamed the test), and shrinking the failing programs automatically settled it.
+- Then the real game worked at the first try. First bomb: from 78% to 100% speed, 30 FPS, the processor needs about 10 ms instead of 20.
+- Next: the glue between translated functions now costs a quarter of the time. Less of it could mean 60 FPS in the browser too.
