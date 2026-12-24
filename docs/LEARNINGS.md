@@ -47,7 +47,7 @@ Measured on 2026-12-24 on one Windows PC, WebAssembly in Node 26, one run each, 
 
 - The two builds are close, and repeated runs differ by several milliseconds: read these as orders of magnitude.
 - PSP-V-JIT made it **slower** here: 20 to 72 ms in total against 10 to 24 without it on the same scenes, with 3,294 blocks rejected and 23.6 million returns to the interpreter. Replaced in WebAssembly by `src/jit/`, below.
-- Not measured yet: a real level, a browser, a phone.
+- Later measures, with a real level and in a browser, are in the next section and under "Speed and frame rate". A phone is still not measured.
 - The first WebAssembly numbers showed no graphics time at all: `Ge::stats().nanoseconds` is not filled there. `GeWorker::busy_ms()` works everywhere.
 
 ### Translating the game to WebAssembly while it runs [Important]
@@ -64,18 +64,40 @@ In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran 
 - Measured in Node, where nothing else uses the processor: the first bomb needs about 4 ms for each 1/60 s at 30 pictures a second and 4.7 at 60. The interpreter compiled for Windows needs about 10 at 30.
 - What may differ: the sign and payload of a not-a-number. One random program in about 300,000 shows it, by reading one as an integer.
 
+### Graphics and drivers
 - **Reusable.** Remote desktops and virtual machines on Windows offer only OpenGL 1.1, and context creation may succeed anyway: check for a modern function (`glGenVertexArrays`) before trusting it. Fallback order here: OpenGL 3.3, OpenGL ES 3 through ANGLE, software drawing.
 - **Reusable.** ANGLE from Chromium does not export the standard `egl*` functions, so SDL cannot use it; Firefox's does. It runs on Direct3D's software device, which lets a machine without a GPU test the GPU renderer.
+- **Reusable.** OpenGL ES refuses `glReadPixels` with `GL_RGB` and leaves the buffer untouched: black screenshots, correct picture. Read `GL_RGBA`.
+- **Reusable.** A software rasterizer needs the top-left rule, with whole-number edges. Without it, the pixels on the diagonal of a translucent rectangle are blended twice and a line appears (`patches/0007`).
+- **Reusable.** Software drawing can use every processor without changing one pixel: queue the triangles, then let each thread draw a horizontal band, going through the whole queue in order. Draw the queue before anything reads or rewrites its memory: copies, textures that are drawings, a new target, the end of the list. On 6 processors: 10.2 to 4 ms. Two runs of a game may differ by themselves, so check it inside one run: draw every queue both ways and compare the video memory (6,000 queues, no difference). `patches/0008`.
+- **Reusable.** Metal that looks like fine grain or static is a reflection texture repeated too often. In texture mapping mode 2 the PSP takes each coordinate from the angle between the surface and one of two lights (command `0xC1` says which), `(1 + cos) / 2`. The world matrix may scale the normal, so normalize it: here models are 655 times larger. `patches/0009`.
+
+### Speed and frame rate
 - **Reusable.** In a browser WebGL calls return at once and are drawn later in another process, so timing them says nothing. A slow graphics card shows only as a longer pause between two `requestAnimationFrame` calls.
 - **Reusable.** Without a graphics card a browser emulates it on the processor: Chrome took 3.6 of the 6 cores of the development machine, and the same work of the page went from 4 to 8-19 ms, changing from one hour to the next. Compare variants alternately in the same session, several times, and measure the processor alone in Node.
 - **Reusable.** A thread that draws on an OffscreenCanvas must return to the browser after each picture. Coming back with `setTimeout(0)` costs 4 ms, the browsers' minimum for repeated timers; a `MessageChannel` costs nothing (`patches/0005`). The gain here was small but showed in three comparisons out of three.
 - **Reusable.** An automatic frame rate must look at the pictures really shown, not only at the time the work took: 45 uneven pictures a second passed every check on time and looked worse than 30.
 - **Reusable.** With a 60 Hz monitor and a 59.94 Hz game, a plain "has 16.68 ms passed?" gives zero and two steps by turns because of jitter. Allow the first step half a frame early and the second only half a frame late.
-- **Reusable.** OpenGL ES refuses `glReadPixels` with `GL_RGB` and leaves the buffer untouched: black screenshots, correct picture. Read `GL_RGBA`.
-- **Reusable.** On Windows, `git diff` with `core.autocrlf=false` on a CRLF checkout marks every file as changed. When generating patches keep the user's setting.
-- **Reusable.** Instant file reads break games that free memory while a thread of theirs is still finishing: the disc's slowness was the protection. Symptom: a crash on overwritten objects right after a scene change, always in a sound thread. Let each synchronous read put its thread to sleep for a time proportional to its size; 8 MB/s is enough here and still much faster than a UMD.
 - **Reusable.** Before optimising for 60 FPS, look for the game's own frame rate variable: follow the callers of its clock function up to the main loop. An engine with a fixed step often computes it from one global.
+
+### Sound and disc timing
 - **Reusable.** `SDL_GetAudioStreamQueued` hardly ever returns 0, even when the sound is interrupted all the time. Count a gap below about 2 ms. Use `SDL_AUDIO_DRIVER=dummy` to test timing on a machine without a sound card.
+- **Reusable.** Before trusting "no sound gaps", check that a sound device was open. A computer without one also reports zero.
+- **Reusable.** Instant file reads break games that free memory while a thread of theirs is still finishing: the disc's slowness was the protection. Symptom: a crash on overwritten objects right after a scene change, always in a sound thread. Let each synchronous read put its thread to sleep for a time proportional to its size; 8 MB/s is enough here and still much faster than a UMD.
+
+### Changing the game's menus
+- **Reusable.** To add an entry to a game's menu, look for its list in memory before drawing anything: copying an entry gets its font, colours, movement and sounds for free. Copy the state of the fade as a whole group, or the copies stay invisible.
+
+### Repeatable runs and tests
+- **Reusable.** To find who uses a function of the game, register a host function at its address: the interpreter and the translated code both stop there. It reads the return addresses on the stack, repeats the one or two instructions it covers and jumps past them. This led from the random generator to the scripts of the bombs. Log only the calls that matter: with all of them the game became too slow to test.
+- **Reusable.** Fixing the seed at start is not enough for a repeatable game when effects use the same generator: the result depends on how long the menus stayed open. Give the game's logic its own generator, chosen by the address of the caller, and restart it when a level begins.
+- **Reusable.** An emulated game becomes repeatable to the last byte when four things stop depending on the computer: the clock (count the interpreter's work instead), the length of a time slice, the graphics thread (wait for it after each list) and the date. It took about 70 lines, and comparing the whole memory of two runs is a complete test. `patches/0010`.
+- **Reusable.** With a repeatable game, keep one instance open and send it commands from a file: minutes of navigation are paid once, not at every attempt.
+- **Reusable.** Repeatable runs also compare two renderers on the very same frame, software against OpenGL. A lamp that was white in one picture and turquoise in the other turned out to blink: the same in both.
+- **Reusable.** Test scripts should read from the game's memory which menu is open. Fixed waits went to the wrong menu as soon as a movie took longer.
+
+### Tools
+- **Reusable.** On Windows, `git diff` with `core.autocrlf=false` on a CRLF checkout marks every file as changed. When generating patches keep the user's setting.
 
 ### Movies (PMF)
 hell2k handed each packet of the file to the decoder and emptied the ring buffer at once; no movie could play. `patches/0006` fixes both, for the browser (WebCodecs) and for any host that offers a `MovieDecoder`; on Windows it is the system's own, through Media Foundation.
@@ -86,13 +108,13 @@ hell2k handed each packet of the file to the decoder and emptied the ring buffer
 - **Reusable.** These movies declare the full range of colours (0 to 255) in their H.264 header. With the usual 16 to 235 conversion the whites burn. Compare one pixel with a browser.
 - **Reusable.** The Chromium that Playwright downloads has no H.264. Test movies with `channel: "msedge"`.
 - **Reusable.** The "N" editions of Windows lack Media Foundation: load `mfplat.dll` by hand, or the program does not start there.
-- **Reusable.** A software rasterizer needs the top-left rule, with whole-number edges. Without it, the pixels on the diagonal of a translucent rectangle are blended twice and a line appears (`patches/0007`).
 
 ## Decisions
 
 Date, decision, reason. Include deliberate differences from the usual method.
 
 - 2026-12-24: static recompilation family, but interpreter first; no AOT unless measurements ask for it.
+- 2026-12-24: the measurements asked for more only in the browser, so the web build translates the game while it runs (`src/jit/`, our own, MIT) and Windows keeps the interpreter. AOT is still not used: code generated from the game could not be published.
 - 2026-12-24: hell2k is a submodule used as a library, instead of a copy of its host. Copies drift apart; a separate shared repository would have meant changing hell2k before seeing anything run.
 - 2026-12-24: Windows first, then Web. No online feature for now. The public title is `bdu2k5`; until later that day it was `bdu2005`.
 
@@ -111,14 +133,5 @@ Edition, hashes, entry point, memory map. Move them to their own document when t
 - Texts are found by hash in five tables (`0x08982E74`), and the game fills only one. A table of ours in the last place gives new texts without touching the game's.
 - The names of the menus mislead: `gameopt_menu` is the one with SINGLE PLAYER and OPTIONS.
 - The program knows that the player is in the menus because their music plays (`src/game/debug_mode.cpp`).
-- **Reusable.** To add an entry to a game's menu, look for its list in memory before drawing anything: copying an entry gets its font, colours, movement and sounds for free. Copy the state of the fade as a whole group, or the copies stay invisible.
-- **Reusable.** Test scripts should read from the game's memory which menu is open. Fixed waits went to the wrong menu as soon as a movie took longer.
-- **Reusable.** Metal that looks like fine grain or static is a reflection texture repeated too often. In texture mapping mode 2 the PSP takes each coordinate from the angle between the surface and one of two lights (command `0xC1` says which), `(1 + cos) / 2`. The world matrix may scale the normal, so normalize it: here models are 655 times larger. `patches/0009`.
 - Frame rate: `0x0897E000` holds 30, and `0x088817A0` returns the step, 3000 / rate, in ticks of 1/3000 s. The scheduler is `0x08880CA4`, with its four timers at `0x089B3540`. At 60 the countdown of a bomb runs about 3% slow (whole milliseconds are lost at every step; at 30 about 1%).
-- **Reusable.** Software drawing can use every processor without changing one pixel: queue the triangles, then let each thread draw a horizontal band, going through the whole queue in order. Draw the queue before anything reads or rewrites its memory: copies, textures that are drawings, a new target, the end of the list. On 6 processors: 10.2 to 4 ms. Two runs of a game may differ by themselves, so check it inside one run: draw every queue both ways and compare the video memory (6,000 queues, no difference). `patches/0008`.
-- **Reusable.** Before trusting "no sound gaps", check that a sound device was open. A computer without one also reports zero.
-- Random numbers: one Mersenne Twister (`0x0886ECB8`, seeded from the date at `0x0886EC94`) through three helpers at `0x0886C460` to `0x0886C524`. Menus draw from it at every frame. Bombs are scripts whose commands are at `0x08819000` to `0x08819A00` (`bomb_set_story_mode`, `bomb_select_random_component`, `bomb_create_component`...); in Bomb 1 all the choices are made while the bomb loads.
-- **Reusable.** Fixing the seed at start is not enough for a repeatable game when effects use the same generator: the result depends on how long the menus stayed open. Give the game's logic its own generator, chosen by the address of the caller, and restart it when a level begins.
-- **Reusable.** An emulated game becomes repeatable to the last byte when four things stop depending on the computer: the clock (count the interpreter's work instead), the length of a time slice, the graphics thread (wait for it after each list) and the date. It took about 70 lines, and comparing the whole memory of two runs is a complete test. `patches/0010`.
-- **Reusable.** With a repeatable game, keep one instance open and send it commands from a file: minutes of navigation are paid once, not at every attempt.
-- **Reusable.** Repeatable runs also compare two renderers on the very same frame, software against OpenGL. A lamp that was white in one picture and turquoise in the other turned out to blink: the same in both.
+- Random numbers: puzzles and menu effects use one Mersenne Twister (`0x0886ECB8`, seeded from the date at `0x0886EC94`) through three helpers at `0x0886C460` to `0x0886C524`. Menus draw from it at every frame. Bombs are scripts whose commands are at `0x08819000` to `0x08819A00` (`bomb_set_story_mode`, `bomb_select_random_component`, `bomb_create_component`...); in Bomb 1 all the choices are made while the bomb loads. A second, simple generator at `0x0893C7B4` serves a middleware.

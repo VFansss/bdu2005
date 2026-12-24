@@ -2,6 +2,20 @@
 
 What the owner asked for: under each feature, what it must do and how it is made. Status: **done**, **in progress** or **planned**.
 
+## Platforms
+**Status: in progress.** Windows and web work; Android is planned.
+
+Criteria:
+- Windows first, then the web version in WebAssembly, then Android.
+- It should feel native: solid graphics, no crackling sound, a steady 30 FPS or 60.
+- Players bring their own copy of the game. No online play for now.
+
+How it is made and what is missing:
+- One program on the PSP runtime of hell2k. Windows runs the interpreter; the web page translates the game while it runs (`src/jit/`).
+- Without a graphics card Windows draws with the processor, on every core.
+- Played so far: Bomb 1 from start to end, much of Bomb 2 by an automatic player, the first arcade puzzles. The rest of the game is untested.
+- Still open: a few short sound gaps at scene changes, and tests by us on a computer with a graphics card and on phones. See `docs/BACKLOG.md`.
+
 ## Options menu
 **Status: done.** Not tried on a computer with a graphics card: there the resolution can change, here only x1 is possible.
 
@@ -50,7 +64,7 @@ Criteria:
 - Without the option every bomb is new, as in the original.
 
 How it is made:
-- The game takes all its random numbers from one generator, shared with the sparks of the menus. The same bomb would then need the same time spent in the menus, so puzzles get a generator of their own (`src/game/bomb_seed.cpp`), which restarts from the seed when the script of a bomb begins, in the story and in arcade mode. Everything else keeps the game's.
+- The puzzles take their random numbers from a generator that the sparks of the menus use too. The same bomb would then need the same time spent in the menus, so puzzles get a generator of their own (`src/game/bomb_seed.cpp`), which restarts from the seed when the script of a bomb begins, in the story and in arcade mode (there we saw the seed start, but did not compare two games). Everything else keeps the game's.
 - Without the option each bomb gets a new seed of at most six digits, easy to type again.
 - Windows shows it for six seconds when the bomb starts and in the F1 menu; the page shows it under the options.
 - Checked: two runs with seed 1234, one of which waited longer in the menu, gave identical pictures of the first two modules; seed 77 gave another mirror puzzle. The first module, the gears, was the same with both seeds. The browser gave the same mirrors as Windows with seed 1234.
@@ -63,7 +77,7 @@ Criteria:
 - Normal play keeps the real clock.
 
 How it is made:
-- `--simulated-clock`. In the runtime (`patches/0010-simulated-clock.patch`), time comes from the instructions the game has run instead of the computer's clock, the graphics finish each list before the game goes on, and the date is always 1 January 2020.
+- `--simulated-clock`. In the runtime (`patches/0010-simulated-clock.patch`), time comes from the instructions the game has run instead of the computer's clock, the graphics finish each list before the game goes on, and the date always starts from 1 January 2020.
 - `draw 0` among the commands of `--remote` skips the drawing, to reach a scene sooner.
 - Checked: two runs at the same time from the opening movies into the first bomb: the 32 MB of memory at four points and the pictures at three were identical.
 
