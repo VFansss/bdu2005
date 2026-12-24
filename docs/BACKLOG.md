@@ -11,6 +11,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 
 ## Known problems
 
+- hell2k answers `sceIoPollAsync` with 0 even when no operation is in progress; `call_system` in `src/game/` corrects it here. It belongs in hell2k, after testing its own game.
 - hell2k should treat Sony's plain-ELF libraries as emulated by itself; today `src/game/smart_bomb.cpp` overrides the module calls.
 - hell2k writes "WTF: Work Time Fun" as the save title in `savedata.cpp`: it must become a setting before saves are used here.
 

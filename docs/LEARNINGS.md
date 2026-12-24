@@ -21,6 +21,13 @@ Hard-won lessons, for this project and for whoever comes next. Read it before st
 - Root cause: `sceIoDevctl` returned success without writing the answer. The game asks `mscmhc0:` for `0x02025801` and wants 4.
 - Verified by: the save dialog opens; `tests/test_smart_bomb.cpp`.
 
+### An asynchronous read must be reported as finished only once [Important] [Reusable]
+- Symptom: the game stopped about 30 seconds into a new game, with a bad pointer (`0x01EF0151`) in the thread that plays music.
+- What misled us: the place of the crash is a callback at the end of a track, far from the cause.
+- Root cause: `sceIoPollAsync` returned 0 with no read in progress. For the game 0 means "new data has arrived", so it handed the same block to the decoder before every frame of music, and the track ended much too early, when its owner was already gone.
+- Fix: `call_system` in `src/game/` remembers which reads were started, and otherwise answers `0x8002032A` (no asynchronous operation).
+- Verified by: 2,900 frames through the menus and the introduction of a new game, twice; `tests/test_smart_bomb.cpp`. The link between the early end and the bad pointer is read from the code, not traced.
+
 <!--
 ### Short title [Important] [Reusable]
 - Symptom:

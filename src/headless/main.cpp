@@ -55,7 +55,7 @@ std::unordered_map<std::uint32_t, std::pair<std::string, std::uint32_t>> g_impor
 void dispatch_import(psprecomp::Runtime& rt, psprecomp::AllegrexContext& ctx) {
     const auto it = g_imports.find(ctx.pc);
     if (it != g_imports.end())
-        rt.invoke_import(it->second.first, it->second.second, ctx);
+        bdu2005::call_system(rt, it->second.first, it->second.second, ctx);
     else
         rt.stop("unknown import stub at " + psprecomp::hex32(ctx.pc));
 }

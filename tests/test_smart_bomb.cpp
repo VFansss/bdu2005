@@ -61,5 +61,24 @@ int main() {
     const std::uint32_t id = call(rt, "ModuleMgrForUser", 0x977DE386, {kIn, 0, 0});
     check(static_cast<std::int32_t>(id) > 0, "a library loads");
     check(call(rt, "ModuleMgrForUser", 0x50F0C1EC, {id, 0, 0, 0, 0}) == id, "and starts");
+
+    // The host's own answers: a read starts, and every question says that it is finished.
+    const char* io = "IoFileMgrForUser";
+    for (const std::uint32_t nid : {0xA0B5A7C2u, 0x3251EA56u})
+        rt.register_hle(io, nid, [](psprecomp::Runtime&, psprecomp::AllegrexContext& ctx) {
+            ctx.set_gpr(2, 0);
+            ctx.pc = ctx.gpr[31];
+        });
+    const auto file_call = [&](std::uint32_t nid) {
+        auto& ctx = rt.cpu();
+        ctx.set_gpr(31, kReturn);
+        ctx.set_gpr(4, 7);
+        bdu2005::call_system(rt, io, nid, ctx);
+        return ctx.gpr[2];
+    };
+    check(file_call(0x3251EA56) == 0x8002032A, "no read was started");
+    file_call(0xA0B5A7C2);
+    check(file_call(0x3251EA56) == 0, "a finished read is reported");
+    check(file_call(0x3251EA56) == 0x8002032A, "but only once");
     return failures == 0 ? 0 : 1;
 }

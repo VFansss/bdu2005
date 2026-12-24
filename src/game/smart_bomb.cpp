@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <iostream>
 #include <memory>
+#include <set>
 #include <string>
 
 namespace bdu2005 {
@@ -15,6 +16,14 @@ using Ctx = psprecomp::AllegrexContext;
 
 constexpr std::uint32_t kWlanOff = 0;
 constexpr std::uint32_t kDisplayModeLcd = 0;
+constexpr std::uint32_t kErrorNoAsync = 0x8002032A;
+
+constexpr std::uint32_t kIoClose = 0x810C4BC3;
+constexpr std::uint32_t kIoReadAsync = 0xA0B5A7C2;
+constexpr std::uint32_t kIoWaitAsync = 0xE23EEC33;
+constexpr std::uint32_t kIoPollAsync = 0x3251EA56;
+
+std::set<std::uint32_t> g_reading;  // files with an asynchronous read whose result was not collected yet
 
 void finish(Ctx& ctx, std::uint32_t result) {
     ctx.set_gpr(2, result);
@@ -100,6 +109,7 @@ void install_clock(Runtime& rt) {
 }  // namespace
 
 void install_smart_bomb(Runtime& rt) {
+    g_reading.clear();
     install_modules(rt);
     install_memory_stick(rt);
     install_clock(rt);
@@ -121,6 +131,23 @@ void install_smart_bomb(Runtime& rt) {
     });
     // sceWlanGetSwitchState: the wireless switch is off, so the game offers no ad hoc play
     rt.register_hle("sceWlanDrv", 0xD7763699, [](Runtime&, Ctx& ctx) { finish(ctx, kWlanOff); });
+}
+
+void call_system(Runtime& rt, std::string_view library, std::uint32_t nid, Ctx& ctx) {
+    if (library != "IoFileMgrForUser") {
+        rt.invoke_import(library, nid, ctx);
+        return;
+    }
+    const std::uint32_t file = ctx.gpr[4];
+    const bool collects = nid == kIoPollAsync || nid == kIoWaitAsync;
+    if (collects && !g_reading.contains(file)) {
+        finish(ctx, kErrorNoAsync);
+        return;
+    }
+    if (nid == kIoReadAsync) g_reading.insert(file);
+    if (nid == kIoWaitAsync || nid == kIoClose) g_reading.erase(file);
+    rt.invoke_import(library, nid, ctx);
+    if (nid == kIoPollAsync && ctx.gpr[2] == 0) g_reading.erase(file);  // 1 means still reading
 }
 
 }  // namespace bdu2005
