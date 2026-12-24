@@ -1,0 +1,3 @@
+[submodule "src/third_party/hell2k"]
+	path = src/third_party/hell2k
+	url = https://github.com/VFansss/hell2k.git

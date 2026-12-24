@@ -1,0 +1,83 @@
+{
+  "$comment": "game_* rules apply to the repository and to built artifacts. build_extensions apply to the repository only. Magics catch renamed game files.",
+  "game_extensions": [
+    ".iso",
+    ".cso",
+    ".chd",
+    ".cue",
+    ".gdi",
+    ".pbp",
+    ".prx",
+    ".xex",
+    ".xbe",
+    ".nes",
+    ".sfc",
+    ".smc",
+    ".gb",
+    ".gbc",
+    ".gba",
+    ".nds",
+    ".n64",
+    ".z64",
+    ".v64",
+    ".gcm",
+    ".rvz",
+    ".wbfs",
+    ".sav"
+  ],
+  "build_extensions": [
+    ".exe",
+    ".dll",
+    ".so",
+    ".dylib",
+    ".wasm",
+    ".apk",
+    ".aab",
+    ".elf"
+  ],
+  "game_filenames": [
+    "BOOT.BIN",
+    "EBOOT.BIN",
+    "PARAM.SFO",
+    "UMD_DATA.BIN",
+    "GLOBAL.PSP",
+    "USA.PSP",
+    "EIDOS.PMF",
+    "CORE1.PMF",
+    "CORE2.PMF",
+    "ICON0.PNG",
+    "ICON1.PMF",
+    "PIC0.PNG",
+    "PIC1.PNG",
+    "SND0.AT3"
+  ],
+  "game_name_patterns": [
+    "^Smart Bomb.*\\.(iso|cso|chd|zip|7z)$",
+    "\\.(pmf|at3)$"
+  ],
+  "game_magics": [
+    {
+      "hex": "7e505350",
+      "what": "encrypted PSP module"
+    },
+    {
+      "hex": "7f454c46010101000000000000000000a0ff0800",
+      "what": "PSP module"
+    },
+    {
+      "hex": "50534d46",
+      "what": "PSMF movie"
+    },
+    {
+      "hex": "0050534601010000",
+      "what": "PSP PARAM.SFO"
+    },
+    {
+      "hex": "01000010434c5500",
+      "what": "Smart Bomb CLU archive"
+    }
+  ],
+  "generated_code_markers": [
+    "\\bvoid\\s+sub_[0-9A-Fa-f]{6,}\\s*\\("
+  ]
+}

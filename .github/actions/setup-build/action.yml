@@ -1,0 +1,32 @@
+name: Set up native build
+description: Python, Ninja and a C++20 compiler on every runner OS.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.13"
+    - name: Linux toolchain
+      if: runner.os == 'Linux'
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build
+    - name: macOS toolchain
+      if: runner.os == 'macOS'
+      shell: bash
+      run: brew install ninja
+    - name: Windows toolchain (MinGW-w64)
+      if: runner.os == 'Windows'
+      id: msys2
+      uses: msys2/setup-msys2@v2
+      with:
+        msystem: UCRT64
+        update: false
+        install: >-
+          mingw-w64-ucrt-x86_64-gcc
+          mingw-w64-ucrt-x86_64-cmake
+          mingw-w64-ucrt-x86_64-ninja
+    - name: Put MinGW-w64 on PATH
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: Add-Content $env:GITHUB_PATH "${{ steps.msys2.outputs.msys2-location }}\ucrt64\bin"

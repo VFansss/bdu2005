@@ -1,0 +1,91 @@
+# Building bdu2005
+
+Everything goes through `build.py`: run it without arguments for a menu, or as `build.py <category> <command>`. A category alone lists its commands, and `--help` after a command shows its options. Commands below use `py` (Windows); on macOS and Linux use `python3`.
+
+## Requirements
+
+- Python 3.11+, Git, CMake 3.24+, Ninja
+- A C++20 compiler: GCC, Clang or MSVC
+
+`py build.py install tools` says what is missing and how to install it.
+
+## Commands
+
+`windows` below stands for your system: use `linux` or `macos` there. A build for one system is made on that system.
+
+### Build
+
+Each command leaves its finished result in a folder with its own name, emptied every time:
+
+| Folder | What is in it |
+| --- | --- |
+| `build/` | Unfinished pieces of the compiler. Deleting it only means compiling everything again |
+| `dist/<command>/` | Finished, can be published |
+| `private/<command>/` | Finished, **(! Do not redistribute)** |
+
+| Command | Purpose |
+| --- | --- |
+| `py build.py build windows` | Program in `dist/windows/bdu2005/`, ready to start, and beside it `bdu2005-<version>-windows-x64.zip` for players, checked for game data (`.tar.gz` on Linux) |
+| `py build.py build windows-debug` | Program for debugging, in `dist/windows-debug/`, without a package |
+
+### Run
+
+| Command | Purpose |
+| --- | --- |
+| `py build.py run windows` | Start the build that is there; it compiles nothing |
+| `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length` |
+| `py build.py run web [--dir <folder>]` | Serve a web build (`--port`, `--lan` for other devices) |
+
+### Install
+
+| Command | Purpose |
+| --- | --- |
+| `py build.py install tools` | Missing tools and the command that installs each one |
+
+### Check
+
+| Command | Purpose |
+| --- | --- |
+| `py build.py check legal [paths]` | Look for game data in the repository, or in the given folders and archives |
+| `py build.py check python` | Python tests |
+| `py build.py check cpp` | Compile and run the C++ tests |
+
+### Project
+
+| Command | Purpose |
+| --- | --- |
+| `py build.py project info` | Versions and detected tools |
+| `py build.py project bump-patch` | Next `VERSION` for a fix |
+| `py build.py project bump-minor` | Next `VERSION` for a feature |
+
+### Chain
+
+These run the commands above in order and stop at the first failure.
+
+| Command | Steps |
+| --- | --- |
+| `py build.py chain build-run-windows` | `build windows`, `run windows` |
+| `py build.py chain check-all` | Every `check` command |
+| `py build.py chain for-testing` | The builds under `testing` in `config/build-for.json` |
+| `py build.py chain for-release` | `chain check-all`, then the builds under `release` |
+
+`config/build-for.json` lists which builds go together. To test something else on your computer only, write your own `testing` list in `config/build-for.local.json`, which git ignores.
+
+### Internal
+
+Commands of the categories above that people do not need. The menu lists them last, without a number.
+
+| Command | Who uses it |
+| --- | --- |
+| `py build.py project check-version <tag>` | Release workflow: the tag must match `VERSION` |
+| `py build.py project release-notes <tag>` | Release workflow: changes that reached `master` without a pull request |
+
+No game data is needed to build or test. Only `run headless` needs your own copy of the game.
+
+## The PSP runtime
+
+`src/third_party/hell2k` is a submodule, and has PSPRecomp as a submodule of its own. `build.py` checks both out and applies hell2k's patches to PSPRecomp before compiling, so a plain `git clone` is enough.
+
+## Looking at a headless run
+
+`py tools/contact_sheet.py work/frames work/sheet.png` joins the pictures into one PNG. `PSPWEB_TRACE_HLE=1` in the environment prints every system call.

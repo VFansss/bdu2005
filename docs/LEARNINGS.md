@@ -1,0 +1,38 @@
+# Learnings
+
+Hard-won lessons, for this project and for whoever comes next. Read it before starting work, and add to it in the commit that solves the problem. Mark titles **Important** (read before touching the area) or **Reusable** (useful beyond this game).
+
+## Lessons
+
+### Sony libraries on the disc can be plain ELF files [Reusable]
+- Symptom: `module LIBATRAC3PLUS.PRX has no recompiled code`, and the guest stops in its first frame.
+- What misled us: hell2k takes every unencrypted PRX for the game's own code. Here eight of the fifteen in `USRDIR/MODS` are Sony libraries in the clear.
+- Fix: `src/game/smart_bomb.cpp` answers the module calls itself, because all fifteen are Sony's and already emulated.
+- Verified by: the game loads all of them and reaches its first menu.
+
+<!--
+### Short title [Important] [Reusable]
+- Symptom:
+- What misled us:
+- Root cause:
+- Fix:
+- Verified by:
+-->
+
+## Decisions
+
+Date, decision, reason. Include deliberate differences from the usual method.
+
+- 2026-12-24: static recompilation family, but interpreter first; no AOT unless measurements ask for it.
+- 2026-12-24: hell2k is a submodule used as a library, instead of a copy of its host. Copies drift apart; a separate shared repository would have meant changing hell2k before seeing anything run.
+- 2026-12-24: Windows first, then Web. No online feature for now. The public title is `bdu2005`.
+
+## Confirmed facts
+
+Edition, hashes, entry point, memory map. Move them to their own document when they grow. Mark anything unverified as a hypothesis.
+
+- Disc: *Smart Bomb* (USA), `ULUS-10016`, 119,406,592 bytes, SHA-1 `7e48741e1ba9f058af09448f08b265130e2f5878`, SHA-256 `0e4a38bb53244bd45a3e2e34a4dcee2d13e2404b027dc2949d6b56ece924bc8a`.
+- `BOOT.BIN` is a plain, relocatable PRX (`e_type` `0xFFA0`), module `Bomb`, 56,246 relocations, no symbols. Loaded at `0x08804000`-`0x089DF568`, entry `0x0885F59C`.
+- 184 imports. 162 have their NID in hell2k's host at `497445a`; that says they are present, not that they are right.
+- Game data: `GLOBAL.PSP` and `USA.PSP`, both starting with `01 00 00 10 "CLU" 00`. Format not studied. No sign of code overlays so far.
+- The game draws at 30 FPS and waits by calling `sceKernelGetSystemTime` in a loop.

@@ -1,0 +1,49 @@
+name: CI
+
+# Push only: adding pull_request would run everything twice for branches of this repository.
+# If the project accepts pull requests from forks, add the pull_request trigger.
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["**.md"]  # text-only changes need no build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-ci:
+    name: Check - CI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Legal check (no game data in the repository)
+        run: python build.py check legal
+      - name: Python tests
+        run: python build.py check python
+
+  build-desktop:
+    name: Build - ${{ matrix.label }}
+    needs: check-ci
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: Windows x64, os: windows-latest }
+          - { label: Linux x64, os: ubuntu-latest }
+          - { label: macOS ARM64, os: macos-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build
+      - name: Build and test
+        run: python build.py check cpp
+      - name: Python tests
+        run: python build.py check python

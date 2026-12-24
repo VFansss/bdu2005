@@ -1,0 +1,62 @@
+cmake_minimum_required(VERSION 3.24)
+
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" BDU2005_VERSION)
+string(STRIP "${BDU2005_VERSION}" BDU2005_VERSION)
+if(NOT BDU2005_VERSION MATCHES "^([0-9]+\\.[0-9]+\\.[0-9]+)(-.+)?$")
+    message(FATAL_ERROR "Invalid VERSION: '${BDU2005_VERSION}'")
+endif()
+project(bdu2005 VERSION "${CMAKE_MATCH_1}" LANGUAGES C CXX)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(BDU2005_BUILD_TESTS "Build the C++ tests" ON)
+
+# The PSP runtime (system calls, graphics, interpreter) is hell2k's, as a library. EXCLUDE_FROM_ALL:
+# only what our targets link is compiled, not hell2k's own programs.
+set(HELL2K_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/hell2k")
+if(NOT EXISTS "${HELL2K_DIR}/src/third_party/PSPRecomp/.hell2k-patches")
+    message(FATAL_ERROR "The PSP runtime is not ready. Build with build.py, which prepares it.")
+endif()
+set(HELL2K_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory("${HELL2K_DIR}" "${CMAKE_BINARY_DIR}/hell2k" EXCLUDE_FROM_ALL)
+
+# Our own targets build warning-free; vendored code is not held to this.
+add_library(bdu2005_warnings INTERFACE)
+target_compile_options(bdu2005_warnings INTERFACE
+    $<$<CXX_COMPILER_ID:MSVC>:/W4 /utf-8>
+    $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>)
+
+# Portable core: standard C++20 only, no SDL or OS headers.
+add_library(bdu2005_core STATIC src/core/version.cpp)
+target_include_directories(bdu2005_core PUBLIC src/core)
+target_compile_definitions(bdu2005_core PRIVATE BDU2005_VERSION="${BDU2005_VERSION}")
+target_link_libraries(bdu2005_core PRIVATE bdu2005_warnings)
+
+add_executable(bdu2005 src/app/main.cpp)
+target_link_libraries(bdu2005 PRIVATE bdu2005_core bdu2005_warnings)
+if(MINGW)
+    target_link_options(bdu2005 PRIVATE -static)  # no libstdc++/libgcc DLLs to ship
+endif()
+
+# Development tool, not installed: the game without a window, reading files extracted into work/.
+add_executable(bdu2005_headless src/headless/main.cpp src/game/smart_bomb.cpp)
+target_include_directories(bdu2005_headless PRIVATE src/game)
+target_link_libraries(bdu2005_headless PRIVATE bdu2005_core hell2k_host)
+target_compile_options(bdu2005_headless PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra>)
+if(MINGW)
+    target_link_options(bdu2005_headless PRIVATE -static)
+endif()
+
+install(TARGETS bdu2005 RUNTIME DESTINATION .)
+install(FILES THIRD_PARTY_LICENSES.md README.md DESTINATION .)
+install(FILES LICENSE DESTINATION . OPTIONAL)  # build.py makes no package without it
+
+if(BDU2005_BUILD_TESTS)
+    enable_testing()
+    add_executable(bdu2005_tests tests/test_core.cpp)
+    target_link_libraries(bdu2005_tests PRIVATE bdu2005_core bdu2005_warnings)
+    add_test(NAME core COMMAND bdu2005_tests)
+endif()
