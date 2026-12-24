@@ -261,7 +261,8 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         const auto began = Clock::now();
         const bool alive = session.frame(o.fast ? 1000.0 : 40.0);
         bdu2005::set_game_rate(session.runtime().memory(),
-                               governor.update(o.rate, std::chrono::duration<double, std::milli>(Clock::now() - began).count()));
+                               governor.update(o.rate, std::chrono::duration<double, std::milli>(Clock::now() - began).count(),
+                                               session.kernel().display().flips));
         screen->present();
         ++frame;
         const double took = std::chrono::duration<double, std::milli>(Clock::now() - began).count();

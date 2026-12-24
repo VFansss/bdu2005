@@ -60,3 +60,10 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - Before showing it the game, I made it compete with the interpreter on random programs. It found a dozen mistakes, the last two very well hidden, in the way vector instructions pass settings to each other across a jump. My first explanation for those was wrong (I blamed the test), and shrinking the failing programs automatically settled it.
 - Then the real game worked at the first try. First bomb: from 78% to 100% speed, 30 FPS, the processor needs about 10 ms instead of 20.
 - Next: the glue between translated functions now costs a quarter of the time. Less of it could mean 60 FPS in the browser too.
+
+### 04:45: a whole bomb in the browser, and an honest look at speed
+- Bomb 1 defused start to end in the browser with the cheat, then the cut scene and the beginning of Bomb 2. Explosion, game over and "try again" work too.
+- The file of the page went from 20 to 2.2 MB: a cache of the interpreter was stored in it, full of zeros and ones.
+- The glue between translated functions was a false trail. I removed almost all of it and the time stayed the same, so I threw the change away.
+- The good surprise: with the processor free, Bomb 1 at 60 different pictures a second needs less than 5 ms out of 16.7. In the browser on this machine it does not show, because without a graphics card Chrome uses more than half of the processor to imitate one. The owner had warned about it. A normal PC should hold 60.
+- The automatic mode now also counts the pictures: if 60 comes out uneven, it goes back to a steady 30.

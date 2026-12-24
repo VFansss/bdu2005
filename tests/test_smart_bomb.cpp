@@ -119,8 +119,12 @@ int main() {
     // The frame rate: 60 only while the computer keeps up.
     using bdu2005::RateMode;
     bdu2005::RateGovernor governor;
-    const auto play = [&](int vblanks, double busy_ms) {
-        for (int i = 0; i < vblanks; ++i) governor.update(RateMode::kAutomatic, busy_ms);
+    double pictures = 0;
+    const auto play = [&](int vblanks, double busy_ms, double share = 1.0) {
+        for (int i = 0; i < vblanks; ++i) {
+            pictures += governor.rate() == 60 ? share : 0.5;
+            governor.update(RateMode::kAutomatic, busy_ms, static_cast<std::uint64_t>(pictures));
+        }
         return governor.rate();
     };
     check(play(600, 10.0) == 30, "a slow computer stays at 30");
@@ -129,7 +133,9 @@ int main() {
     check(play(60, 20.0) == 30, "it goes back to 30 when late");
     check(play(600, 3.0) == 30, "without trying again at once");
     check(play(60 * 60, 3.0) == 60, "but it does try again later");
-    check(governor.update(RateMode::k30, 1.0) == 30, "the player's choice wins");
+    check(play(600, 3.0, 0.2) == 60, "a scene that stands still is not a slow one");
+    check(play(600, 3.0, 0.75) == 30, "45 pictures a second are worse than 30");
+    check(governor.update(RateMode::k30, 1.0, 0) == 30, "the player's choice wins");
     memory.store32(0x0897E000, 30);
     bdu2005::set_game_rate(memory, 60);
     check(memory.load32(0x0897E000) == 30, "unknown code keeps its rate");

@@ -18,7 +18,7 @@ namespace {
 
 using Function = std::uint32_t (*)(std::uint32_t block);
 
-constexpr std::uint32_t kDispatches = 4096;  // regions run before the host looks at the clock
+constexpr std::uint32_t kDispatches = 512;  // regions run before the host looks at the clock
 constexpr std::size_t kModuleRegions = 64;   // more would delay the first of them
 constexpr std::uint16_t kNever = 0xFFFF;
 

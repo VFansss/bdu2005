@@ -10,6 +10,7 @@ constexpr int kWindow = 120;             // two seconds of vblanks
 constexpr double kVblankMs = 16.68;
 constexpr double kSpareFor60Ms = 6.5;    // average work at 30 that leaves room for twice as much
 constexpr int kTooManyLate = 12;         // in a window at 60
+constexpr int kTooManyUneven = 2;        // windows in a row: one may be a loading screen
 constexpr int kFirstRetry = 60 * 20;
 
 // Addresses of ULUS-10016.
@@ -23,9 +24,11 @@ void RateGovernor::change(int rate) {
     rate_ = rate;
     frames_ = late_ = 0;
     busy_ = 0;
+    first_ = pictures_;
 }
 
-int RateGovernor::update(RateMode mode, double busy_ms) {
+int RateGovernor::update(RateMode mode, double busy_ms, std::uint64_t pictures) {
+    pictures_ = pictures;
     if (mode != RateMode::kAutomatic) {
         const int wanted = mode == RateMode::k60 ? 60 : 30;
         if (wanted != rate_) change(wanted);
@@ -35,7 +38,14 @@ int RateGovernor::update(RateMode mode, double busy_ms) {
     ++frames_;
     busy_ += busy_ms;
     if (busy_ms > kVblankMs) ++late_;
-    if (rate_ == 60 && late_ > kTooManyLate) {
+    if (rate_ == 60 && frames_ >= kWindow) {
+        // Between 30 and 60 pictures a second the movement is not smooth, whatever the reason: a browser may hold
+        // the graphics back without any measured work taking long. Fewer than 30 are a scene that stands still.
+        const std::uint64_t shown = pictures_ - first_;
+        uneven_ = shown > kWindow * 0.55 && shown < kWindow * 0.93 ? uneven_ + 1 : 0;
+    }
+    if (rate_ == 60 && (late_ > kTooManyLate || uneven_ >= kTooManyUneven)) {
+        uneven_ = 0;
         failures_ = std::min(failures_ + 1, 5);
         wait_ = kFirstRetry << failures_;
         change(30);

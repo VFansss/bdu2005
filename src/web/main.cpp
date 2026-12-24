@@ -105,7 +105,7 @@ bool run_vblank(double pause_ms) {
     EM_ASM({ Module.onVblank($0, $1, $2, $3); }, processor, graphics - g.graphics_ms, static_cast<int>(kernel.display().flips), g.governor.rate());
     g.waited_ms = waited;
     g.graphics_ms = graphics;
-    bdu2005::set_game_rate(g.session->runtime().memory(), g.governor.update(g.rate, std::max(busy, pause_ms)));
+    bdu2005::set_game_rate(g.session->runtime().memory(), g.governor.update(g.rate, std::max(busy, pause_ms), kernel.display().flips));
     return alive;
 }
 

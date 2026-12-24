@@ -1,0 +1,24 @@
+diff --git a/src/host/ge_worker.cpp b/src/host/ge_worker.cpp
+index 82b1bf6..711e722 100644
+--- a/src/host/ge_worker.cpp
++++ b/src/host/ge_worker.cpp
+@@ -195,8 +195,18 @@ void *GeWorker::thread_main(void *self_pointer) {
+     self->started_.store(true);
+     // A worker only shows WebGL frames after returning to its event loop, so
+     // the thread runs as a main loop of short ticks instead of blocking forever.
++    // Not with setTimeout(0): browsers make it last 4 ms when repeated, and the
++    // guest would wait that long for its next list after every picture.
++    // Emscripten's own setImmediate does not work in a thread where
++    // scheduler.postTask is missing (Safari).
++    EM_ASM({
++        const channel = new MessageChannel();
++        const waiting = [];
++        channel.port1.onmessage = () => waiting.shift()();
++        MainLoop.setImmediate = (work) => channel.port2.postMessage(waiting.push(work));
++    });
+     emscripten_set_main_loop_arg(&GeWorker::tick, self, 0, false);
+-    emscripten_set_main_loop_timing(EM_TIMING_SETTIMEOUT, 0);
++    emscripten_set_main_loop_timing(EM_TIMING_SETIMMEDIATE, 0);
+     emscripten_unwind_to_js_event_loop();
+     return nullptr;
+ }

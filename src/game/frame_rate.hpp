@@ -2,6 +2,8 @@
 
 #include "psprecomp/guest_memory.hpp"
 
+#include <cstdint>
+
 namespace bdu2005 {
 
 enum class RateMode { kAutomatic, k30, k60 };
@@ -10,8 +12,9 @@ enum class RateMode { kAutomatic, k30, k60 };
 /// stumbles, so automatic mode goes back to 30 as soon as the computer cannot keep up.
 class RateGovernor {
 public:
-    /// Call once per vblank with the time its work took. Returns the rate to use from now on.
-    int update(RateMode mode, double busy_ms);
+    /// Call once per vblank with the time its work took and the number of pictures the game has shown since it
+    /// started. Returns the rate to use from now on.
+    int update(RateMode mode, double busy_ms, std::uint64_t pictures);
     [[nodiscard]] int rate() const { return rate_; }
 
 private:
@@ -21,6 +24,9 @@ private:
     int frames_ = 0;       // in the current window
     int late_ = 0;         // of those, longer than a vblank
     double busy_ = 0;
+    std::uint64_t pictures_ = 0;    // the last count received
+    std::uint64_t first_ = 0;       // and the one at the start of the window
+    int uneven_ = 0;                // windows in a row at 60 with pictures missing
     int wait_ = 0;         // vblanks before 60 may be tried again
     int failures_ = 0;
 };

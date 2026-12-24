@@ -6,7 +6,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 
 - Native translator (x86-64, ARM64) from the same design as `src/jit/`: Android will probably need it, and it would bring 60 FPS to slower PCs.
 - `src/jit/` is MIT and knows nothing of this game: propose it to hell2k in place of PSP-V-JIT, with `patches/0003`.
-- Try the page on a phone (touch controls, speed) and in Safari.
+- Try the page on a phone (touch controls, speed), in Safari, and on a PC with a graphics card: 60 FPS should hold there.
 - Publish the page with GitHub Pages when the owner wants it.
 - Decide whether to ship ANGLE with the Windows package, for computers without OpenGL 3.3 (software drawing covers them for now).
 - Ad hoc multiplayer: not now (owner, 2026-12-24). The wireless switch is reported as off.
@@ -17,5 +17,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 - hell2k answers `sceIoPollAsync` with 0 even when no operation is in progress; `call_system` in `src/game/` corrects it here. It belongs in hell2k, after testing its own game.
 - hell2k should treat Sony's plain-ELF libraries as emulated by itself; today `src/game/smart_bomb.cpp` overrides the module calls.
 - hell2k writes "WTF: Work Time Fun" as the save title in `savedata.cpp`: it must become a setting before saves are used here.
+
+- F10 (cheats) pressed outside a module is remembered and defuses the next one entered.
 
 ## Ideas
