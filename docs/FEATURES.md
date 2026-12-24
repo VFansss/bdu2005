@@ -96,11 +96,14 @@ How it is made:
 
 Criteria:
 - Web: a checkbox. Windows: the Konami code in the main menu (up, up, down, down, left, right, left, right, Circle, Cross), confirmed by a sound.
+- Android: a switch on the first screen.
 - Its saves are separate from the normal ones, exactly as in hell2k.
+- Every mode is open from the menu, with any profile: all the bombs, Arcade, Challenge and Special.
 
 How it is made:
 - The code counts only while the menu music plays, which is how the program knows that the player is in the menus (`src/game/debug_mode.cpp`). The game does not receive the last Cross.
 - Saves go to `ms0_debug`, beside `ms0`, from the moment debug mode starts. It stays on until the game is closed or the page is reloaded.
+- `open_everything` in `src/game/cheats.cpp` sets to 1 the values of `SAVEDATA.md` that open bombs and modes, in the profiles in memory and at every frame, so also in a new one. They end up in the debug saves only. CONTINUE in the story then means Bomb 10: use SELECT A BOMB for the others.
 - It unlocks a command that defuses the current module: F10 on Windows, a button on the web.
 
 ## Seed of the bombs

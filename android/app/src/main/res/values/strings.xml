@@ -14,5 +14,5 @@
     <string name="jit">JIT</string>
     <string name="jit_info">Translates the game for this processor while it runs. Faster. Turn it off if something goes wrong.</string>
     <string name="debug">Debug mode</string>
-    <string name="debug_info">With separate saves. L, R and SELECT together defuse the module on screen.</string>
+    <string name="debug_info">Every mode is open, with separate saves. L, R and SELECT together defuse the module on screen.</string>
 </resources>

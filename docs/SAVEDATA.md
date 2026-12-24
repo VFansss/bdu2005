@@ -71,6 +71,10 @@ The same hash is used for menus and texts. All the names below were found by cal
 - The HIGH SCORES page puts the three profiles together and shows the best one with its name. The initial values appear under the name `CORE`.
 - Challenge 10 should open with `_ENDSTORY`, because no `_STORY11` exists. With every value at 1 it is open; `_ENDSTORY` alone was not looked at closely.
 
+## In memory
+
+While the game runs, `0x0897EA8C` points to the object that holds the profiles (class `0x08986330` at `+0x20`). From `+0x2C` it has three pointers, one for each profile, to a table of values like the one above. Changing a value there has effect at once. The copy for the file is another one: do not touch it, or the MD5 will not match.
+
 ## What was checked
 
 | Change | Result |

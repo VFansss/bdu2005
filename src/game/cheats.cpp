@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <string_view>
 
 namespace bdu2k5 {
 namespace {
@@ -40,6 +41,28 @@ constexpr std::array kDetour{
 };
 static_assert(kRequest == 0x088002F0 && kModule == 0x088002F4 && kDetour.size() * 4 < kRequest - kCheatMemory);
 
+// The object that holds the profiles: a pointer to it, its class, and its pointers to the three tables of values.
+constexpr std::uint32_t kProfiles = 0x0897EA8C;
+constexpr std::uint32_t kProfilesClass = 0x08986330;  // at +0x20
+constexpr std::uint32_t kFirstTable = 0x2C;
+
+/// How the game makes a number of a name, here already in lower case. See docs/SAVEDATA.md.
+constexpr std::uint32_t name_hash(std::string_view name) {
+    std::uint32_t value = 0;
+    for (const char c : name) value = value * 0x183 + static_cast<std::uint8_t>(c);
+    return value;
+}
+
+// The first values of a profile, in their order: 1 means open.
+constexpr std::array kLocks{
+    name_hash("_arcade_easy"), name_hash("_arcade_medium"), name_hash("_arcade_hard"), name_hash("_endarcade"),
+    name_hash("_story02"), name_hash("_story03"), name_hash("_story04"), name_hash("_story05"), name_hash("_story06"),
+    name_hash("_story07"), name_hash("_story08"), name_hash("_story09"), name_hash("_story10"), name_hash("_endstory"),
+};
+static_assert(kLocks.front() == 0x91DAE346 && kLocks.back() == 0xE151D695);
+
+bool is_heap(std::uint32_t address) { return address >= 0x08800000 && address < 0x09FFF000 && address % 4 == 0; }
+
 template <std::size_t N>
 bool matches(const psprecomp::GuestMemory& memory, std::uint32_t address, const std::array<std::uint32_t, N>& code) {
     for (std::size_t i = 0; i < N; ++i)
@@ -61,6 +84,19 @@ bool install_cheats(psprecomp::GuestMemory& memory) {
 }
 
 void skip_module(psprecomp::GuestMemory& memory) { memory.store32(kRequest, 1); }
+
+void open_everything(psprecomp::GuestMemory& memory) {
+    const std::uint32_t profiles = memory.load32(kProfiles);
+    if (!is_heap(profiles) || memory.load32(profiles + 0x20) != kProfilesClass) return;  // not made yet
+    for (std::uint32_t profile = 0; profile < 3; ++profile) {
+        const std::uint32_t table = memory.load32(profiles + kFirstTable + profile * 4);
+        if (!is_heap(table)) continue;
+        for (std::size_t i = 0; i < kLocks.size(); ++i) {
+            const std::uint32_t entry = table + static_cast<std::uint32_t>(i) * 8;
+            if (memory.load32(entry) == kLocks[i] && memory.load32(entry + 4) == 0) memory.store32(entry + 4, 1);
+        }
+    }
+}
 
 std::uint32_t take_module(psprecomp::GuestMemory& memory) {
     const std::uint32_t module = memory.load32(kModule);

@@ -516,7 +516,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             konami.feed(pad.buttons, pad.buttons == 0 || menus.in_menu(session.runtime().memory()))) {
             session.enable_debug();
             audio.chime();
-            overlay.say("DEBUG MODE: separate saves, F10 or L+R+SELECT defuses", 360);
+            overlay.say("DEBUG MODE: all open, separate saves, F10 or L+R+SELECT defuses", 360);
             set_title();
             std::cerr << "[app] debug mode, saves in " << to_utf8(data / "ms0_debug") << std::endl;
             ignored |= pad.buttons;  // the last Cross would choose something in the menu

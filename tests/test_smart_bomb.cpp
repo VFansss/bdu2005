@@ -315,6 +315,20 @@ int main() {
     std::this_thread::sleep_for(std::chrono::milliseconds(3));
     check(real.now_us() > before_sleep, "the next kernel has a real clock again");
 
+    // Debug mode opens every mode, only in what is really a profile.
+    constexpr std::uint32_t kHolder = 0x08C00000;
+    constexpr std::uint32_t kTable = 0x08C01000;
+    bdu2k5::open_everything(memory);  // nothing there yet
+    memory.store32(0x0897EA8C, kHolder);
+    memory.store32(kHolder + 0x2C, kTable);
+    memory.store32(kTable + 8, 0x130E7FF9);  // _ARCADE_MEDIUM
+    memory.store32(kTable + 16, 0x12345678);  // not _ARCADE_HARD
+    bdu2k5::open_everything(memory);
+    check(memory.load32(kTable + 12) == 0, "another object is left alone");
+    memory.store32(kHolder + 0x20, 0x08986330);
+    bdu2k5::open_everything(memory);
+    check(memory.load32(kTable + 12) == 1 && memory.load32(kTable + 20) == 0 && memory.load32(kTable + 4) == 0, "a profile is opened, by name");
+
     // The frame rate: 60 only while the computer keeps up.
     using bdu2k5::RateMode;
     bdu2k5::RateGovernor governor;

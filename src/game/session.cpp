@@ -109,6 +109,7 @@ void Session::set_pad(Pad pad) {
 }
 
 bool Session::frame(double budget_ms) {
+    if (debug_ && cheats_ready_) open_everything(runtime_->memory());
     const bool alive = kernel_->frame(budget_ms);
     if (translating_) regionjit::compile_pending();
     return alive;

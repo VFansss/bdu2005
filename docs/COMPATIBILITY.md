@@ -110,6 +110,6 @@ Emulator with Android 10 on x86-64, 2026-12-24. The ARM64 app compiles, and nobo
 
 ## How to check the rest
 
-- A save with everything open: see the values in [SAVEDATA.md](SAVEDATA.md).
+- Debug mode opens every mode and bomb from the menu, with saves of its own.
 - The debug command defuses the module on screen: F10 on Windows, a button on the page.
 - `--seed` repeats a bomb, `--simulated-clock` a whole run.

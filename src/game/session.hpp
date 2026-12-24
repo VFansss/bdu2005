@@ -43,7 +43,7 @@ public:
     /// Runs one vblank (1/59.94 s) of the game, for at most `budget_ms`. False when the game has stopped.
     bool frame(double budget_ms);
 
-    /// Debug mode: other saves, and the cheats of cheats.hpp. It lasts until the end of the session, because
+    /// Debug mode: other saves, every mode open, and the cheats of cheats.hpp. It lasts until the end of the session, because
     /// progress made with cheats must not reach the real saves.
     void enable_debug();
     [[nodiscard]] bool debug() const { return debug_; }

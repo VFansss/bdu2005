@@ -131,3 +131,4 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - Several tests went to the wrong menu: with a window the opening movies play, so everything comes later than in the runner without one.
 - Two mistakes of mine on Android, found by reading again. I believed that the picture in the emulator came from OpenGL ES 3: it was the processor drawing. And a setting of mine kept fingers from ever reaching the puzzles there.
 - The emulator went on taking time, and the owner put an end to it: phones are for the owner to test. Fingers are now simulated in the Windows program, one minute instead of fifteen. I should have proposed it earlier.
+- Debug mode now opens the whole menu, so the owner can try every puzzle at once. I had said "just go to Special", forgetting that it opens only after the story: my test save had everything open.
