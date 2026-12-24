@@ -105,13 +105,16 @@ abstract class CollectFiles : DefaultTask() {
     }
 }
 
-// From hell2k, unchanged: SDL's Java part (the same release as the native one), the reader of disc images
-// and the buttons on the screen.
+// From hell2k, unchanged: SDL's Java part (the same release as the native one) and the reader of disc images.
 val sharedJava = tasks.register<CollectFiles>("collectSharedJava") {
     base.set(hell2kJava)
     from.from(fileTree(hell2kJava) {
-        include("org/libsdl/app/**", "org/hell2k/app/IsoExtractor.java", "org/hell2k/app/TouchOverlayView.java")
+        include("org/libsdl/app/**", "org/hell2k/app/IsoExtractor.java")
     })
+}
+val controls = tasks.register<CollectFiles>("collectControls") {
+    base.set(repoRoot.resolve("config"))
+    from.from(repoRoot.resolve("config/controls.json"))
 }
 val licenses = tasks.register<CollectFiles>("collectLicenses") {
     base.set(repoRoot)
@@ -122,5 +125,6 @@ androidComponents {
     onVariants { variant ->
         variant.sources.java?.addGeneratedSourceDirectory(sharedJava, CollectFiles::into)
         variant.sources.assets?.addGeneratedSourceDirectory(licenses, CollectFiles::into)
+        variant.sources.assets?.addGeneratedSourceDirectory(controls, CollectFiles::into)
     }
 }

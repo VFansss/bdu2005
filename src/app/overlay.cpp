@@ -9,6 +9,15 @@
 namespace bdu2k5 {
 namespace {
 
+/// On Android the frame rate is above the picture, with the buttons on the screen.
+bool shows_fps([[maybe_unused]] const Overlay::State& s) {
+#ifdef __ANDROID__
+    return false;
+#else
+    return s.settings.show_fps;
+#endif
+}
+
 constexpr int kWidth = 480;
 constexpr int kHeight = 272;
 constexpr float kLetter = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
@@ -44,10 +53,10 @@ void Overlay::say(std::string text, int vblanks) {
 
 bool Overlay::update(const State& s) {
     const bool message = message_left_ > 0 && !open_;
-    const bool visible = open_ || message || s.settings.show_fps;
+    const bool visible = open_ || message || shows_fps(s);
     const std::string now = !visible ? "" : std::to_string(open_ ? row_ : -1) + '|' + std::to_string(static_cast<int>(s.settings.rate)) + '|' +
                             std::to_string(s.settings.scale) + '|' + std::to_string(s.scale) + '|' + std::to_string(s.max_scale) + '|' +
-                            (s.settings.show_fps ? std::to_string(s.fps) + '/' + std::to_string(s.speed) : "") + '|' +
+                            (shows_fps(s) ? std::to_string(s.fps) + '/' + std::to_string(s.speed) : "") + '|' +
                             (s.settings.fullscreen ? 'F' : '-') + (s.debug ? 'D' + std::to_string(s.seed.value_or(0)) : "-") + (message ? message_ : "");
     if (now == drawn_) return false;
     drawn_ = now;
@@ -87,7 +96,7 @@ void Overlay::draw(const State& s) {
         if (s.debug && s.seed) text(56, 200, "Seed of this bomb: " + std::to_string(*s.seed), kInk);
         text(56, 216, "Arrows: choose and change   F1 or Esc: close", kQuiet);
     }
-    if (s.settings.show_fps) {
+    if (shows_fps(s)) {
         const std::string count = std::to_string(s.fps) + " FPS " + std::to_string(s.speed) + "%";
         const float w = static_cast<float>(count.size()) * kLetter;
         plate((kWidth - w) / 2 - 4, 2, w + 8, kLetter + 4, 170);

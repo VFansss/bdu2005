@@ -38,25 +38,26 @@
     </section>
 
     <div id="touch" hidden>
-      <button data-button="100" class="shoulder left">L</button>
-      <button data-button="200" class="shoulder right">R</button>
-      <div class="cross">
+      <button id="hand" aria-label="Show the buttons">&#9995;</button>
+      <button data-name="l" data-button="100" class="shoulder left">L</button>
+      <button data-name="r" data-button="200" class="shoulder right">R</button>
+      <div data-name="dpad" class="cross">
         <button data-button="10" class="up" aria-label="Up">&#9650;</button>
         <button data-button="80" class="left" aria-label="Left">&#9664;</button>
         <button data-button="20" class="right" aria-label="Right">&#9654;</button>
         <button data-button="40" class="down" aria-label="Down">&#9660;</button>
       </div>
       <div class="cross faces">
-        <button data-button="1000" class="up" aria-label="Triangle">&#9651;</button>
-        <button data-button="8000" class="left" aria-label="Square">&#9633;</button>
-        <button data-button="2000" class="right" aria-label="Circle">&#9675;</button>
-        <button data-button="4000" class="down" aria-label="Cross">&#10005;</button>
+        <button data-name="triangle" data-button="1000" class="up" aria-label="Triangle">&#9651;</button>
+        <button data-name="square" data-button="8000" class="left" aria-label="Square">&#9633;</button>
+        <button data-name="circle" data-button="2000" class="right" aria-label="Circle">&#9675;</button>
+        <button data-name="cross" data-button="4000" class="down" aria-label="Cross">&#10005;</button>
       </div>
       <div class="middle">
-        <button data-button="1">Select</button>
-        <button data-button="8">Start</button>
+        <button data-name="select" data-button="1">Select</button>
+        <button data-name="start" data-button="8">Start</button>
       </div>
-      <div id="stick" aria-label="Analog stick"><i></i></div>
+      <div data-name="stick" id="stick" aria-label="Analog stick"><i></i></div>
     </div>
   </div>
 
@@ -93,8 +94,8 @@
       <tr><td>Start, Select</td><td>Enter, Backspace</td></tr>
       <tr><td>Analog stick</td><td>I, J, K, L</td></tr>
     </table>
-    <p>Gamepads work too. On a touch screen the buttons appear over the game.</p>
-    <p>Three puzzles can be played on the picture, with a finger or the mouse: tap a tile of Wires or a cell of Detonator Lasers, drag the mirror of Deflector.</p>
+    <p>Gamepads work too. On a touch screen the buttons that serve appear over the game, and hide while you use real ones.</p>
+    <p>Three puzzles can be played on the picture, with a finger or the mouse: tap a tile of Wires or a cell of Detonator Lasers, touch the rail beside a detector to move it, drag the mirror of Deflector.</p>
   </details>
 
   <details>

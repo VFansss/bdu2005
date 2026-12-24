@@ -132,3 +132,9 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - Two mistakes of mine on Android, found by reading again. I believed that the picture in the emulator came from OpenGL ES 3: it was the processor drawing. And a setting of mine kept fingers from ever reaching the puzzles there.
 - The emulator went on taking time, and the owner put an end to it: phones are for the owner to test. Fingers are now simulated in the Windows program, one minute instead of fifteen. I should have proposed it earlier.
 - Debug mode now opens the whole menu, so the owner can try every puzzle at once. I had said "just go to Special", forgetting that it opens only after the story: my test save had everything open.
+
+### 17:00 to 19:30: the phone answers
+- The owner tried the app: excellent frame rate, and touch makes the puzzles "incredibly more comfortable". It stays.
+- But a puzzle started after 4 or 5 seconds of black. My first idea, that the translator works only between frames, was true and not enough: at the start of a bomb the numbers did not move. Counting which code was still interpreted showed the real cause: the memory for translated code was full, and nobody said so.
+- The detectors of Detonator Lasers follow the finger too. Trying it in the real game showed a mistake that the unit test had not: the first cell touched afterwards was the wrong one.
+- The buttons on the screen now depend on the minigame, hide with real buttons, and fade away when the player keeps touching the picture. The last one is the owner's idea, with a small hand to bring them back.

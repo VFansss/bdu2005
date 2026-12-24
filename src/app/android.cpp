@@ -16,7 +16,10 @@ namespace {
 
 std::atomic<std::uint32_t> g_touch{128u << 16 | 128u << 24};  // buttons, then x and y of the stick
 std::atomic<bool> g_exit{false};
-std::atomic<bool> g_gamepad{false};
+std::atomic<bool> g_physical{false};
+std::atomic<const char*> g_minigame{""};
+std::mutex g_speed_mutex;
+std::string g_speed;
 
 class LogBuffer final : public std::streambuf {
 protected:
@@ -53,7 +56,13 @@ Pad touch() {
     return pad;
 }
 bool exit_requested() { return g_exit; }
-void set_gamepad(bool connected) { g_gamepad = connected; }
+void physical_input() { g_physical = true; }
+void set_minigame(std::string_view name) { g_minigame = name.empty() ? "" : name.data(); }
+
+void set_speed(const std::string& text) {
+    const std::lock_guard lock(g_speed_mutex);
+    g_speed = text;
+}
 
 }  // namespace bdu2k5::android
 
@@ -64,8 +73,15 @@ JNIEXPORT void JNICALL Java_org_bdu2k5_app_GameActivity_nativeSetTouch(JNIEnv*, 
                                (static_cast<std::uint32_t>(y) & 0xFF) << 24;
 }
 JNIEXPORT void JNICALL Java_org_bdu2k5_app_GameActivity_nativeRequestExit(JNIEnv*, jclass) { bdu2k5::android::g_exit = true; }
-JNIEXPORT jboolean JNICALL Java_org_bdu2k5_app_GameActivity_nativeHasGamepad(JNIEnv*, jclass) {
-    return bdu2k5::android::g_gamepad ? JNI_TRUE : JNI_FALSE;
+JNIEXPORT jboolean JNICALL Java_org_bdu2k5_app_GameActivity_nativeTakePhysical(JNIEnv*, jclass) {
+    return bdu2k5::android::g_physical.exchange(false) ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT jstring JNICALL Java_org_bdu2k5_app_GameActivity_nativeMinigame(JNIEnv* env, jclass) {
+    return env->NewStringUTF(bdu2k5::android::g_minigame);
+}
+JNIEXPORT jstring JNICALL Java_org_bdu2k5_app_GameActivity_nativeSpeed(JNIEnv* env, jclass) {
+    const std::lock_guard lock(bdu2k5::android::g_speed_mutex);
+    return env->NewStringUTF(bdu2k5::android::g_speed.c_str());
 }
 
 }  // extern "C"

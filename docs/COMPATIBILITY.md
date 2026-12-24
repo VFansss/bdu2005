@@ -70,11 +70,11 @@ On Windows they need Media Foundation, which the "N" editions lack, and in the b
 
 The names are those of the game's menus and texts. In brackets the name in the program, `BS...GameObject`.
 
-**Tested by hand** is for a person who played it: change ☐ into ✅, or into ❌ with a word in the notes. **Touch** says which can be played with a finger on the picture, an experiment that may go away.
+**Tested by hand** is for a person who played it: change ☐ into ✅, or into ❌ with a word in the notes. **Touch** says which can be played with a finger on the picture.
 
 | Picture | Minigame | Touch | Tested by hand | Windows | Web | Where | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| <img src="../media/minigames/wires.png" width="240" alt="Wires"> | Wires (`Wires`) | **Yes**: tap a tile to turn it | ☐ Windows<br>☐ Web<br>☐ Android<br>☐ Touch | Played | Opens | Story, Arcade, Special |  |
+| <img src="../media/minigames/wires.png" width="240" alt="Wires"> | Wires (`Wires`) | **Yes**: tap a tile to turn it | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | Played | Opens | Story, Arcade, Special |  |
 | <img src="../media/minigames/mirrors.png" width="240" alt="Mirrors"> | Mirrors (`Mirror`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Opens | Story, Arcade, Special |  |
 | <img src="../media/minigames/pulleys.png" width="240" alt="Pulleys, gears and belts"> | Pulleys, gears and belts (`Pulley`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Opens | Story, Arcade, Special |  |
 | <img src="../media/minigames/balls.png" width="240" alt="Balls"> | Balls (`Ball`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Opens | Story, Arcade, Special |  |
@@ -84,20 +84,20 @@ The names are those of the game's menus and texts. In brackets the name in the p
 | <img src="../media/minigames/maze-chase.png" width="240" alt="Maze Chase"> | Maze Chase (`MazeChaseFollow`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Untested | Story, Arcade, Special |  |
 | <img src="../media/minigames/matching-pairs.png" width="240" alt="Matching Pairs"> | Matching Pairs (`MatchingPairs`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Untested | Story, Arcade |  |
 | <img src="../media/minigames/moving-cups.png" width="240" alt="Moving Cups"> | Moving Cups (`MovingCups`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Untested | Story, Arcade |  |
-| <img src="../media/minigames/deflector.png" width="240" alt="Deflector"> | Deflector (`Deflections`) | **Yes**: drag the mirror | ☐ Windows<br>☐ Web<br>☐ Android<br>☐ Touch | Opens | Untested | Story, Arcade, Special |  |
+| <img src="../media/minigames/deflector.png" width="240" alt="Deflector"> | Deflector (`Deflections`) | **Yes**: drag the mirror | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | Opens | Untested | Story, Arcade, Special |  |
 | <img src="../media/minigames/evasion.png" width="240" alt="Evasion"> | Evasion (`Connections`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Untested | Arcade, Special |  |
-| <img src="../media/minigames/detonator-lasers.png" width="240" alt="Detonator Lasers"> | Detonator Lasers (`Hex`) | **Yes**: tap a cell | ☐ Windows<br>☐ Web<br>☐ Android<br>☐ Touch | Opens | Untested | Arcade, Special |  |
+| <img src="../media/minigames/detonator-lasers.png" width="240" alt="Detonator Lasers"> | Detonator Lasers (`Hex`) | **Yes**: tap a cell, touch the rail to move a detector | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | Opens | Untested | Arcade, Special |  |
 | <img src="../media/minigames/follow-sequence.png" width="240" alt="Follow Sequence"> | Follow Sequence (`FollowSequence`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Opens | Story, Arcade, Special | Bonus game in the story |
 | <img src="../media/minigames/audio-pulse.png" width="240" alt="Audio Pulse"> | Audio Pulse (`Pulse`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Untested | Story, Arcade | Bonus game. It depends on the sound, which nobody has listened to |
 | <img src="../media/minigames/nodes.png" width="240" alt="Nodes"> | Nodes (`NodeGraph`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Opens | Untested | Story, Arcade | Bonus game |
 
 Also in the program, but not seen in any mode: `Mole`, `Jigsaw` and `Difference`. "Spot The Difference" has a text. Probably left out of the game.
 
-Wires, Detonator Lasers and Deflector can also be played by touching the picture. Tried with the mouse (Wires) and with touch events (Wires, Deflector) on Windows, with touch events in the browser (Wires), and without a window for all three, in Special, Arcade and in Bomb 10 of the story. No board was solved that way from start to end.
+Wires, Detonator Lasers and Deflector can also be played by touching the picture. Tried with the mouse (Wires) and with touch events (Wires, Deflector) on Windows, with touch events in the browser (Wires), and without a window for all three, in Special, Arcade and in Bomb 10 of the story. The owner played all three by touch on a phone. Moving the detectors was tried without a window only.
 
 ## Android
 
-Emulator with Android 10 on x86-64, 2026-12-24. The ARM64 app compiles, and nobody has started it yet.
+On the owner's phone, 2026-12-24: the game plays at an excellent frame rate with the JIT, menus and the three touch puzzles work. The rows below are from the emulator (Android 10, x86-64), unless they say otherwise.
 
 | Part | Status | Notes |
 | --- | --- | --- |
@@ -106,7 +106,8 @@ Emulator with Android 10 on x86-64, 2026-12-24. The ARM64 app compiles, and nobo
 | Drawing with OpenGL ES 3 | Partly | Right up to the title. Without OpenGL ES 3 the processor draws, also seen |
 | HOLD MENU, then play again | Partly | It goes back to the first screen; the second start was not followed to the end |
 | Movies | Partly | The device decodes them; nobody has seen them on the screen |
-| Menus, puzzles, touch, saves, sound, pause | Untested | |
+| Menus, puzzles, touch | Played | On the phone, from Special in debug mode |
+| Saves, sound, pause | Untested | |
 
 ## How to check the rest
 

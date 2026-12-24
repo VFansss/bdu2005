@@ -13,7 +13,11 @@ namespace bdu2k5 {
 struct Settings {
     RateMode rate = RateMode::kAutomatic;
     int scale = 0;  // internal resolution in PSP screens; 0: as sharp as the window needs
+#ifdef __ANDROID__
+    bool show_fps = true;
+#else
     bool show_fps = false;
+#endif
     bool fullscreen = false;
 
     enum Row : std::size_t { kRate, kFps, kScale, kFull, kRows };

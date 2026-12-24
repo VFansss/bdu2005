@@ -153,7 +153,7 @@ int main() {
     check(memory.load32(0x0881FABC) == 0x0A200080, "the update goes through the cheat");  // j 0x08800200
 
     // A finger on the picture. The game's code would leave the module there at every update.
-    constexpr std::uint32_t kModule = 0x08E00000, kPuzzleObject = kModule + 0x20, kPiece = 0x08E10000;
+    constexpr std::uint32_t kModule = 0x08E00000, kPuzzleObject = kModule + 0x20, kPiece = 0x08E10000, kDetector = 0x08E20000;
     const auto put = [&](std::uint32_t address, std::initializer_list<float> values) {
         for (const float value : values) {
             std::uint32_t bits = 0;
@@ -175,21 +175,45 @@ int main() {
         direct.apply(memory, pad);
         return pad.buttons;
     };
-    const auto tap = [&](float x, float y) {  // the different buttons that follow
+    // The different buttons that follow. A direction takes the cursor, at `cursor`, to `next`, as the game would.
+    const auto tap = [&](float x, float y, std::uint32_t cursor = 0, std::uint32_t next = 0) {
         std::vector<std::uint32_t> buttons;
-        for (int i = 0; i < 20; ++i)
-            if (const auto now = touch(i < 4, x, y); now != 0 && (buttons.empty() || buttons.back() != now)) buttons.push_back(now);
+        for (int i = 0; i < 60; ++i) {
+            const auto now = touch(i < 4, x, y);
+            if (cursor != 0 && (now & 0xF0) != 0) memory.store32(cursor, next);
+            if (now != 0 && (buttons.empty() || buttons.back() != now)) buttons.push_back(now);
+        }
         return buttons;
     };
     using Buttons = std::vector<std::uint32_t>;
     memory.store32(kPuzzleObject, 0x08987190);
     check(tap(338, 181) == Buttons{0x4000}, "the tile under the cursor turns at once");
-    check(tap(285, 142) == Buttons{0x10, 0x4000} && memory.load32(kPuzzleObject + 0x1230) == 1, "another one: to the one below it, a step up, then Cross");
+    check(tap(285, 142, kPuzzleObject + 0x1230, 4) == Buttons{0x10, 0x4000}, "another one: to the one below it, a step up, then Cross");
+    memory.store32(kPuzzleObject + 0x1230, 0);
+    check(tap(285, 142) == Buttons{0x10} && memory.load32(kPuzzleObject + 0x1230) == 1, "no Cross where the cursor did not arrive");
     check(tap(20, 20).empty(), "nothing outside the board");
     memory.store32(kPuzzleObject, 0x08988460);
     put(kPuzzleObject + 0x580, {0, 8, 3, 1, 0, 0.8192F, -0.5736F, 0});
     memory.store32(kPuzzleObject + 0x135C, 9);
-    check(tap(269, 117) == Buttons{0x40, 0x4000} && memory.load32(kPuzzleObject + 0x135C) == 12, "a cell of the lasers");
+    memory.store32(kPuzzleObject + 0x1360, 0xFFFFFFFF);
+    check(tap(269, 117, kPuzzleObject + 0x135C, 13) == Buttons{0x40, 0x4000}, "a cell of the lasers");
+    check(direct.minigame() == "Hex", "the name of the puzzle");
+    for (std::uint32_t i = 0; i < 3; ++i) memory.store32(kPuzzleObject + 0x13B0 + i * 4, kDetector + i * 0x1000);
+    put(kDetector + 0x30, {0, 0, -2.598F});
+    put(kDetector + 0x1030, {-2.25F, 0, 1.299F});
+    put(kDetector + 0x2030, {2.25F, 0, 1.299F});
+    check(touch(true, 285, 38) == 0x100, "beside a detector: L selects it");
+    memory.store32(kPuzzleObject + 0x1360, 0);
+    check(touch(true, 285, 38) == 0x20 && touch(true, 195, 38) == 0x80 && touch(true, 240, 38) == 0, "it goes to the finger");
+    check(touch(false, 240, 38) == 0 && touch(false, 240, 38) == 0, "and stops there");
+    memory.store32(kPuzzleObject + 0x1360, 1);
+    check(touch(true, 143, 140) == 0x10 && touch(false, 0, 0) == 0x10, "the left one goes up, also after a quick touch");
+    put(kDetector + 0x126C, {1});
+    check(touch(false, 0, 0) == 0, "one step");
+    check(touch(true, 269, 117) == 0x20, "a cell while a detector is selected: first back to the cells");
+    memory.store32(kPuzzleObject + 0x1360, 0xFFFFFFFF);
+    memory.store32(kPuzzleObject + 0x135C, 13);
+    check(tap(269, 117) == Buttons{0x4000}, "then Cross");
     memory.store32(kPuzzleObject, 0x08987C50);
     memory.store32(kPuzzleObject + 0x14BC, kPiece);
     put(kPuzzleObject + 0x580, {0, 12, 12, 1, 0, 0.9239F, -0.3827F, 0});
@@ -199,6 +223,7 @@ int main() {
     check(touch(true, 260, 200) == 0x80, "and brakes before it arrives");
     memory.store32(kPuzzleObject, 0x12345678);
     check(touch(false, 0, 0) == 0 && touch(true, 240, 136) == 0, "other puzzles ignore it");
+    check(direct.minigame().empty(), "and have no name if unknown");
 
     // The seed of a bomb: puzzles get their own numbers, the rest of the game keeps its generator.
     check(!bdu2k5::install_bomb_seed(rt, 1234) && !rt.has_function(0x0886ECB8), "unknown code keeps its random numbers");

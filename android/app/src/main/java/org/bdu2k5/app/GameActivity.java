@@ -3,13 +3,20 @@ package org.bdu2k5.app;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.RelativeLayout;
 
-import org.hell2k.app.TouchOverlayView;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 import org.libsdl.app.SDLActivity;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,18 +26,51 @@ public final class GameActivity extends SDLActivity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TouchOverlayView buttons;
+    private JSONObject controls;
+    private String minigame = "";
 
     private static native void nativeSetTouch(int buttons, int x, int y);
     private static native void nativeRequestExit();
-    private static native boolean nativeHasGamepad();
+    private static native boolean nativeTakePhysical();
+    private static native String nativeMinigame();
+    private static native String nativeSpeed();
 
-    private final Runnable watchGamepad = new Runnable() {
+    private final Runnable watchGame = new Runnable() {
         @Override
         public void run() {
-            buttons.setGamepadConnected(nativeHasGamepad());
-            handler.postDelayed(this, 500);
+            if (nativeTakePhysical()) buttons.setPhysical(true);
+            buttons.setSpeed(nativeSpeed());
+            String now = nativeMinigame();
+            if (!now.equals(minigame)) {
+                minigame = now;
+                buttons.setShown(shownIn(now));
+            }
+            handler.postDelayed(this, 100);
         }
     };
+
+    /** config/controls.json, which build.gradle.kts puts in the assets. */
+    private JSONObject readControls() {
+        try (InputStream in = getAssets().open("controls.json")) {
+            ByteArrayOutputStream text = new ByteArrayOutputStream();
+            byte[] part = new byte[4096];
+            for (int n; (n = in.read(part)) > 0; ) text.write(part, 0, n);
+            return new JSONObject(new String(text.toByteArray(), StandardCharsets.UTF_8));
+        } catch (IOException | JSONException e) {
+            Log.e("bdu2k5", "controls.json", e);
+            return new JSONObject();
+        }
+    }
+
+    private List<String> shownIn(String name) {
+        JSONObject minigames = controls.optJSONObject("minigames");
+        JSONArray own = minigames == null ? null : minigames.optJSONArray(name);
+        List<String> names = new ArrayList<>();
+        for (JSONArray list : new JSONArray[] {controls.optJSONArray("always"), own != null ? own : controls.optJSONArray("menus")})
+            for (int i = 0; list != null && i < list.length(); i++) names.add(list.optString(i));
+        if (own != null && getIntent().getBooleanExtra("debug", false)) names.add("defuse");
+        return names;
+    }
 
     @Override
     protected void onCreate(Bundle state) {
@@ -49,12 +89,11 @@ public final class GameActivity extends SDLActivity {
                 nativeRequestExit();
             }
         });
-        TouchOverlayView.ControlProfile all = new TouchOverlayView.ControlProfile();
-        all.analog = true;
-        buttons.setControlProfile(all);
+        controls = readControls();
+        buttons.setShown(shownIn(minigame));
         mLayout.addView(buttons, new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        handler.postDelayed(watchGamepad, 500);
+        handler.postDelayed(watchGame, 100);
     }
 
     @Override

@@ -327,7 +327,7 @@ def cmd_build_web(args: argparse.Namespace) -> int:
     shutil.copytree(ROOT / "web", folder, dirs_exist_ok=True)
     for name, source in WEB_FROM_HELL2K.items():
         shutil.copy2(HELL2K_DIR / "web" / "scripts" / source, folder / name)
-    for path in (built / "bdu2k5.js", built / "bdu2k5.wasm", ROOT / "LICENSE", ROOT / "THIRD_PARTY_LICENSES.md"):
+    for path in (built / "bdu2k5.js", built / "bdu2k5.wasm", ROOT / "config" / "controls.json", ROOT / "LICENSE", ROOT / "THIRD_PARTY_LICENSES.md"):
         shutil.copy2(path, folder)
     shutil.copy2(HELL2K_DIR / "THIRD_PARTY_LICENSES.md", folder / "THIRD_PARTY_LICENSES-hell2k.md")
     if publish_check.main([str(folder)]) != 0:

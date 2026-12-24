@@ -44,7 +44,7 @@ How it is made:
 - Windows has no JIT option because it has no JIT: it runs the interpreter.
 
 ## JIT
-**Status: done** on the web; on Android it waits for a real phone.
+**Status: done.** The owner finds the speed on a phone excellent (2026-12-24).
 
 Criteria:
 - Web and Android translate the game while it runs, to reach 60 FPS where the device can. The owner judges the frame rate.
@@ -56,21 +56,37 @@ How it is made:
 - Checked on ARM64 without an ARM computer, in the Unicorn emulator: thousands of random programs, and the real game up to the first bomb with the same pictures as the interpreter. Speed not measured.
 
 ## Android app
-**Status: in progress.** It imports the disc and reaches the title in the emulator. The owner tries the rest on a phone.
+**Status: in progress.** The owner plays it on a phone; `COMPATIBILITY.md` says what was tried.
 
 Criteria:
 - Players choose their own ISO; another file or another disc is refused with a clear message.
-- The PSP's buttons are on the screen, and hide when a gamepad is connected.
+- The PSP's buttons are on the screen: see "Buttons on the screen".
+- Choosing a puzzle does not leave the screen black for seconds.
 - Saves stay on the device and are in Android's backup; the disc is not.
 
 How it is made:
-- `android/`, with SDL, the reader of disc images and the buttons taken from hell2k while building. `LauncherActivity` imports the disc and has the switches for JIT and debug mode; `GameActivity` is the game, in a process of its own that ends with it.
-- HOLD MENU goes back to the first screen. L, R and SELECT together defuse a module in debug mode, on every system.
+- `android/`, with SDL, and the reader of disc images taken from hell2k while building. `LauncherActivity` imports the disc and has the switches for JIT and debug mode; `GameActivity` is the game, in a process of its own that ends with it.
+- HOLD MENU goes back to the first screen. L, R and SELECT together defuse a module in debug mode, on every system; on a phone there is a button.
 - Movies are decoded by the device, with MediaCodec (`src/app/android_movie_decoder.cpp`).
 - Android 10 or later.
 
+## Buttons on the screen
+**Status: done**, to be tried on a phone. The owner says, game by game, what else to show.
+
+Criteria:
+- Only the buttons that serve are shown, so that the picture stays free. START, Cross, Triangle and the D-pad are always there. Menus show everything except L, R and the stick. Each minigame adds its own. There is no LITE/FULL choice.
+- A file says what each minigame shows.
+- Using real buttons (gamepad or keyboard) hides them all. On Android HOLD MENU and the frame rate stay. A touch anywhere else brings them back.
+- Four taps on the picture, without using a button in between, make them fade away: START stays, with HOLD MENU and the frame rate. A small hand at the top left brings the others back.
+- Android: the frame rate and the amount of translated code are at the top, as in hell2k. FPS COUNTER in the OPTIONS menu hides them.
+
+How it is made:
+- `config/controls.json`: `always`, `menus` (also scenes and pauses) and `minigames`, by the names of `src/game/minigames.hpp`. The first list comes from the texts of the game's own tutorials. It is in the APK and beside the page.
+- The program knows the minigame from the object that the game updates (`DirectTouch::minigame`).
+- Android: `TouchOverlayView.java`, adapted from hell2k. In debug mode a DEFUSE button replaces L, R and SELECT together, which a minigame may hide. Web: `chooseButtons`, `showButtons` and `putAway` in `web/app.js`.
+
 ## Touching the puzzles
-**Status: experimental.** It works on Windows and on the web, with a finger or the mouse; on Android it waits for a real phone. The owner may drop it.
+**Status: done** on Windows, web and Android, with a finger or the mouse. The owner tried the three puzzles on a phone and keeps them: "incredibly more comfortable". Moving the detectors is new and waits for the phone.
 
 Criteria:
 - Puzzles that suit it are played with a finger on the picture: tap a square to turn it by 90 degrees, drag the mirror sideways.
@@ -80,16 +96,16 @@ Criteria:
 | Puzzle | Finger |
 | --- | --- |
 | Wires | A tap turns the tile |
-| Detonator Lasers | A tap is Cross on that cell |
+| Detonator Lasers | A tap is Cross on that cell. On the rail, beside a detector, the nearest detector goes there, and follows the finger |
 | Deflector | The mirror follows the finger, at the game's own speed |
 
 How it is made:
 - `src/game/direct_touch.cpp`. Nothing is measured on the picture: at every touch it reads from the game's memory where the camera and each piece are, and works out which piece is under the finger. Tried with 15, 45 and 65 tiles.
 - It then presses the PSP's buttons, so the game does the rest: light, sound and rules. For a tap it puts the cursor beside the piece, takes one step with a direction and presses Cross, about a fifth of a second in all. A second tap waits for the first.
 - The mirror is heavy in the game, and keeps its weight: it is steered with left and right, braking in time to stop under the finger.
+- A detector is selected with L and moved with the D-pad, five places on each rail.
 - A tap outside the board does nothing.
 - To test it without a touch screen, the text commands `touch` and `drag` of `--remote` send SDL's touch events to the Windows program.
-- To switch it off, take the call of `touch_.apply` out of `Session::set_pad`. To remove it: `src/game/direct_touch.*` and its tests, `take_module` in `cheats.*`, the `finger` fields of `Pad`, `Finger` and `TestFinger` in `src/app/main.cpp`, `touch` and `drag` in `remote.hpp`, `finger` in `web/app.js` and `bdu_pad`, and the lines for players in `README.md` and `web/index.html`. Nothing else depends on it.
 
 ## Debug mode
 **Status: done** on Windows and web.

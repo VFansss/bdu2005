@@ -25,6 +25,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <iostream>
 #include <optional>
 #include <string>
@@ -489,7 +490,11 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         bdu2k5::Pad pad = testing ? o.script.at(frame) : read_input(gamepad);
         finger.add_to(pad);
 #ifdef __ANDROID__
-        bdu2k5::android::set_gamepad(gamepad != nullptr);
+        if (pad.buttons != 0 || std::abs(pad.x - 128) > 40 || std::abs(pad.y - 128) > 40) bdu2k5::android::physical_input();
+        bdu2k5::android::set_minigame(session.minigame());
+        if (!settings.show_fps) bdu2k5::android::set_speed("");
+        else if (frame % 30 == 0)
+            bdu2k5::android::set_speed(std::to_string(fps) + " FPS \u2022 " + (o.jit ? "JIT " + std::to_string(regionjit::stats().blocks) + "b" : "INT"));
         if (bdu2k5::android::exit_requested()) break;
         const bdu2k5::Pad touch = bdu2k5::android::touch();
         pad.buttons |= touch.buttons;

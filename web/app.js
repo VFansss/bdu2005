@@ -144,7 +144,8 @@ $("play").addEventListener("click", async () => {
   if (!fromCopy && $("remember").checked)
     keepCopy(chosen).catch((e) => console.warn("no copy of the disc kept:", e));
   document.body.dataset.state = "running";
-  $("touch").hidden = !matchMedia("(pointer: coarse)").matches;
+  touchScreen = matchMedia("(pointer: coarse)").matches;
+  showButtons(false);
   // Firefox slows down pictures drawn by a thread, so there the drawing stays on the page's own.
   const threads = query.has("threads") ? query.get("threads") !== "0" : !navigator.userAgent.includes("Firefox/");
   const offscreen = typeof OffscreenCanvas !== "undefined" && !!new OffscreenCanvas(1, 1).getContext("webgl2");
@@ -321,7 +322,46 @@ const GAMEPAD = [0x4000, 0x2000, 0x8000, 0x1000, 0x100, 0x200, 0, 0, 0x1, 0x8, 0
 const held = new Set();
 const touches = new Map();  // pointer -> button
 let touchStick = [0, 0];
+let touchScreen = false;
+let taps = 0;  // on the picture, without using a button in between
+const TAPS_TO_HIDE = 4;
+let controls = null;  // config/controls.json
+let minigame = null;  // the one whose buttons are shown
+fetch("controls.json").then((r) => r.json()).then((c) => { controls = c; }, (e) => console.warn("controls.json:", e));
 let finger = null;  // on the picture: { id, x, y } in pixels of 480x272, for the puzzles that can be touched
+
+/** After some taps on the picture the buttons go away, except Start; the hand brings them back. */
+function putAway(away) {
+  taps = 0;
+  $("touch").classList.toggle("away", away);
+}
+$("hand").addEventListener("click", () => putAway(false));
+
+/** Real buttons hide those on the screen, until the next touch. */
+function showButtons(physical) {
+  $("touch").hidden = !touchScreen || physical;
+  if (!$("touch").hidden) return;
+  touches.clear();
+  centreStick();
+  for (const button of document.querySelectorAll("#touch .held")) button.classList.remove("held");
+}
+addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch") return;
+  if (e.target !== $("canvas")) taps = 0;
+  else if ($("touch").hidden) putAway(false);
+  else if (++taps >= TAPS_TO_HIDE) putAway(true);
+  showButtons(false);
+}, true);
+
+/** Only the buttons that the minigame on the screen needs, so that the picture stays free. */
+function chooseButtons() {
+  if (!controls || $("touch").hidden) return;
+  const now = Module.UTF8ToString(Module._bdu_minigame());
+  if (now === minigame) return;
+  minigame = now;
+  const shown = [...controls.always, ...(controls.minigames[now] ?? controls.menus)];
+  for (const element of document.querySelectorAll("#touch [data-name]")) element.classList.toggle("unused", !shown.includes(element.dataset.name));
+}
 
 function onKey(event, down) {
   if (document.body.dataset.state !== "running" || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -330,6 +370,7 @@ function onKey(event, down) {
   if (down && !event.repeat && event.code === "F10" && debugging) { event.preventDefault(); Module._bdu_skip_module(); return; }
   if (!(event.code in KEYS) && !(event.code in STICK)) return;
   event.preventDefault();
+  showButtons(true);
   if (down) held.add(event.code);
   else held.delete(event.code);
   sendInput();
@@ -348,14 +389,16 @@ function sendInput() {
   for (const button of touches.values()) buttons |= button;
   for (const pad of navigator.getGamepads?.() ?? []) {
     if (!pad || pad.mapping !== "standard") continue;
+    const moved = Math.hypot(pad.axes[0], pad.axes[1]) > 0.15;
+    if (!$("touch").hidden && (moved || pad.buttons.some((b) => b.pressed))) showButtons(true);
     pad.buttons.forEach((b, i) => { if (b.pressed) buttons |= GAMEPAD[i] || 0; });
-    if (Math.hypot(pad.axes[0], pad.axes[1]) > 0.15) { x += pad.axes[0]; y += pad.axes[1]; }
+    if (moved) { x += pad.axes[0]; y += pad.axes[1]; }
   }
   const axis = (v) => Math.round(Math.max(-1, Math.min(1, v)) * 127) + 128;
   Module._bdu_pad?.(buttons, axis(x), axis(y), finger ? 1 : 0, finger?.x ?? 0, finger?.y ?? 0);
 }
 (function poll() {  // gamepads have no events
-  if (document.body.dataset.state === "running") sendInput();
+  if (document.body.dataset.state === "running") { sendInput(); chooseButtons(); }
   requestAnimationFrame(poll);
 })();
 
@@ -375,6 +418,10 @@ for (const button of document.querySelectorAll("#touch button")) {
     button.addEventListener(type, (e) => { touches.delete(e.pointerId); button.classList.remove("held"); });
   button.addEventListener("contextmenu", (e) => e.preventDefault());
 }
+function centreStick() {
+  touchStick = [0, 0];
+  $("stick").firstElementChild.style.translate = "";
+}
 function moveStick(event) {
   const box = $("stick").getBoundingClientRect();
   let x = (event.clientX - box.x) / box.width * 2 - 1;
@@ -386,7 +433,7 @@ function moveStick(event) {
 $("stick").addEventListener("pointerdown", (e) => { $("stick").setPointerCapture(e.pointerId); moveStick(e); });
 $("stick").addEventListener("pointermove", (e) => { if ($("stick").hasPointerCapture(e.pointerId)) moveStick(e); });
 for (const type of ["pointerup", "pointercancel"])
-  $("stick").addEventListener(type, () => { touchStick = [0, 0]; $("stick").firstElementChild.style.translate = ""; });
+  $("stick").addEventListener(type, centreStick);
 
 $("skip").addEventListener("click", () => { Module._bdu_skip_module?.(); $("canvas").focus({ preventScroll: true }); });
 

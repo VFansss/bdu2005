@@ -4,12 +4,11 @@ Broad next steps and problems found along the way. One line each, with enough co
 
 ## Next steps
 
-- Android: try the APK on real phones (speed, 60 FPS, sound, movies). Only the emulator has seen it so far, and there the JIT for ARM64 does not run.
+- Android: confirm on the phone that the black screen before a puzzle is gone, and listen to sound and movies.
+- Buttons on the screen: the owner will say, game by game, what `config/controls.json` must show.
 - Android: draw on a thread of its own, as Windows does, if phones need it.
 - Android: let players reach their saves from outside the app (a `DocumentsProvider`), for example to copy one from a PSP.
 - Android in CI and in the releases, when the owner has a signing key. Decide on the application id `org.bdu2k5.app` before the first public APK: it cannot change later.
-- Touching the puzzles is an experiment: keep it or drop it after trying it on a phone (see `FEATURES.md`). No more puzzles until then.
-- Web and Android: the buttons on the screen cover the edges of the picture, a corner of the large Wires boards too. Let players hide or move them, now that some puzzles can be touched.
 - `src/jit/` is MIT and knows nothing of this game: propose it to hell2k in place of PSP-V-JIT, with `patches/0003`.
 - Try the page on a phone (touch controls, speed), in Safari, and on a PC with a graphics card: 60 FPS should hold there.
 - Publish the page with GitHub Pages when the owner wants it.
@@ -21,6 +20,8 @@ Broad next steps and problems found along the way. One line each, with enough co
 
 ## Known problems
 
+- Web: while one long frame loads a level, new code waits in the interpreter, because the browser hands over compiled modules only between frames. ARM64 translates during the frame too.
+- The web build shows a warning of hell2k's own `kernel.cpp` (`is_steady` unused) when that file is compiled again.
 - Movies are skipped on Linux and macOS, and in browsers without H.264: `src/app/system_movie_decoder.cpp` knows only Windows. Android has MediaCodec, macOS VideoToolbox.
 - Smaller versions of a texture (mipmaps) are ignored: only the first is used, so distant surfaces may shimmer. The game gives two or three levels to some of them.
 - hell2k answers `sceIoPollAsync` with 0 even when no operation is in progress; `call_system` in `src/game/` corrects it here. It belongs in hell2k, after testing its own game.

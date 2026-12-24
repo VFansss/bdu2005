@@ -1,0 +1,23 @@
+{
+  "help": "Buttons on the touch screen. 'always' are there everywhere, 'menus' also in menus, scenes and pauses, and each minigame adds its own. Names: dpad, stick, l, r, cross, circle, square, triangle, start, select.",
+  "always": ["start", "cross", "triangle", "dpad"],
+  "menus": ["circle", "square", "select"],
+  "minigames": {
+    "Wires": ["circle"],
+    "Mirror": ["circle"],
+    "Pulley": ["stick"],
+    "Ball": [],
+    "DetonatorRods": ["stick"],
+    "Robot": ["square"],
+    "Train": [],
+    "MazeChaseFollow": [],
+    "MatchingPairs": [],
+    "MovingCups": [],
+    "Deflections": [],
+    "Connections": [],
+    "Hex": ["circle", "l", "r"],
+    "FollowSequence": ["circle", "square", "l", "r"],
+    "Pulse": ["circle", "square"],
+    "NodeGraph": []
+  }
+}

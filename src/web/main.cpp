@@ -182,6 +182,12 @@ EMSCRIPTEN_KEEPALIVE void bdu_skip_module() {
     if (g.session) g.session->skip_module();
 }
 
+/// The name of the minigame being played, empty for none: config/controls.json has its buttons.
+EMSCRIPTEN_KEEPALIVE const char* bdu_minigame() {
+    const auto name = g.session ? g.session->minigame() : std::string_view{};
+    return name.empty() ? "" : name.data();  // constants
+}
+
 /// From now until the page is reloaded.
 EMSCRIPTEN_KEEPALIVE void bdu_debug() {
     if (g.session) g.session->enable_debug();

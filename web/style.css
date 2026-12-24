@@ -57,6 +57,12 @@ footer { color: var(--quiet); font-size: .85rem; border-top: 1px solid var(--lin
 
 #touch { position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
 #touch button { pointer-events: auto; touch-action: none; display: grid; place-items: center; min-height: 0; padding: 0; background: #0006; border-color: #fff6; color: #fffc; }
+#touch .unused { visibility: hidden; pointer-events: none; }
+#touch [data-name] { transition: opacity .35s; }
+#touch.away [data-name]:not([data-name="start"]) { opacity: 0; }
+#touch.away [data-name]:not([data-name="start"]), #touch.away [data-name="dpad"] button { pointer-events: none; }
+#touch #hand { position: absolute; left: 2%; top: 2%; width: 11cqh; aspect-ratio: 1; border-radius: 50%; font-size: 5cqh; }
+#touch:not(.away) #hand { display: none; }
 #touch button.held { background: #fff5; }
 .cross { position: absolute; left: 2%; top: 22%; width: min(34cqh, 24cqw); aspect-ratio: 1; }
 .cross.faces { left: auto; right: 2%; top: auto; bottom: 8%; width: min(50cqh, 28cqw); }

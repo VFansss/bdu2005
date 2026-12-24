@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace bdu2k5 {
 
@@ -42,6 +43,9 @@ public:
     void set_pad(Pad pad);
     /// Runs one vblank (1/59.94 s) of the game, for at most `budget_ms`. False when the game has stopped.
     bool frame(double budget_ms);
+
+    /// The minigame being played, for the buttons on the screen. See DirectTouch.
+    [[nodiscard]] std::string_view minigame() const { return touch_.minigame(); }
 
     /// Debug mode: other saves, every mode open, and the cheats of cheats.hpp. It lasts until the end of the session, because
     /// progress made with cheats must not reach the real saves.
