@@ -27,7 +27,18 @@ const SECTOR = 2048;
 let chosen = null;      // File
 let fromCopy = false;
 
-const slice = async (file, start, length) => new Uint8Array(await file.slice(start, start + length).arrayBuffer());
+/** WebKit sometimes refuses to read a part of a file (NotFoundError) and accepts the same request a moment later. */
+async function read(file, start, end) {
+  for (let left = 8; ; --left) {
+    try {
+      return await file.slice(start, end).arrayBuffer();
+    } catch (e) {
+      if (left === 0) throw e;
+      await new Promise((done) => setTimeout(done, 10));
+    }
+  }
+}
+const slice = async (file, start, length) => new Uint8Array(await read(file, start, start + length));
 
 /** Reads the folders of an ISO 9660 image: path in lower case -> {path, start, size, folder}. */
 async function readDisc(file) {
@@ -68,7 +79,7 @@ async function mountDisc(file) {
   FS.writeFile("/disc.manifest", [...files.values()].map((e) => (e.folder ? `D ${e.path}` : `F ${e.size} ${e.path}`)).join("\n") + "\n");
   Module.pspIsoReadRange = async (url, first, last) => {  // called by the runtime for each piece it needs
     const entry = files.get(url.replace(/^disc\//, "").toLowerCase());
-    return file.slice(entry.start + first, entry.start + Math.min(last + 1, entry.size)).arrayBuffer();
+    return read(file, entry.start + first, entry.start + Math.min(last + 1, entry.size));
   };
 }
 
