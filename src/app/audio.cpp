@@ -14,16 +14,23 @@ constexpr int kBytesPerFrame = 4;
 constexpr double kTargetMs = 60;
 constexpr double kMaximumMs = 200;  // after a pause of the whole program: catch up at once
 constexpr double kMaximumBend = 0.005;
+constexpr double kEmptyMs = 2;      // SDL keeps a few samples for itself, so the queue never reads zero
+constexpr double kScarceMs = 25;    // below this the computer is too slow: a lower tone is better than crackles
+constexpr double kSlowest = 0.85;
 
 }  // namespace
 
-Audio::Audio() {
+Audio::Audio() { connect(); }
+
+void Audio::connect() {
+    if (stream_ != nullptr) return;
     const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, kRate};
     stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
     if (stream_ == nullptr) {
         std::cerr << "[audio] no sound: " << SDL_GetError() << '\n';
         return;
     }
+    primed_ = false;
     SDL_ResumeAudioStreamDevice(stream_);
 }
 
@@ -40,7 +47,7 @@ void Audio::refill() {
 void Audio::play(const std::int16_t* samples, std::uint32_t frames) {
     if (stream_ == nullptr || frames == 0) return;
     const double queued_ms = SDL_GetAudioStreamQueued(stream_) * 1000.0 / (kRate * kBytesPerFrame);
-    if (!primed_ || queued_ms <= 0) {
+    if (!primed_ || queued_ms <= kEmptyMs) {
         if (primed_) ++gaps_;
         primed_ = true;
         refill();
@@ -50,8 +57,9 @@ void Audio::play(const std::int16_t* samples, std::uint32_t frames) {
     } else {
         level_ms_ += (queued_ms - level_ms_) * 0.05;  // the card takes sound in blocks: look at the average
     }
-    const double bend = std::clamp((level_ms_ - kTargetMs) / kTargetMs * 0.01, -kMaximumBend, kMaximumBend);
-    SDL_SetAudioStreamFrequencyRatio(stream_, static_cast<float>(1.0 + bend));
+    double speed = 1.0 + std::clamp((level_ms_ - kTargetMs) / kTargetMs * 0.01, -kMaximumBend, kMaximumBend);
+    if (level_ms_ < kScarceMs) speed = std::max(kSlowest, speed - (kScarceMs - level_ms_) / kScarceMs * 0.25);
+    SDL_SetAudioStreamFrequencyRatio(stream_, static_cast<float>(speed));
     SDL_PutAudioStreamData(stream_, samples, static_cast<int>(frames * kBytesPerFrame));
 }
 

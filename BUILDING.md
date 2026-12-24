@@ -34,7 +34,7 @@ Each command leaves its finished result in a folder with its own name, emptied e
 | Command | Purpose |
 | --- | --- |
 | `py build.py run windows` | Start the build that is there; it compiles nothing |
-| `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--cheats 1`, `--jit 1` (WebAssembly and ARM64 only) |
+| `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--fps 60`, `--cheats 1`, `--jit 1` (WebAssembly and ARM64 only) |
 | `py build.py run headless-web [-- <options>]` | The same in WebAssembly, in Node: it measures the web build without a browser. Needs Emscripten and Node |
 | `py build.py run web [--dir <folder>]` | Serve a web build (`--port`, `--lan` for other devices) |
 
@@ -91,6 +91,6 @@ No game data is needed to build or test. Only `run headless` needs your own copy
 
 ## Looking at a headless run
 
-`--remote <file>` drives a running game: it obeys commands appended to that text file (press, wait, take a picture, read and write memory), listed in `src/headless/remote.hpp`. With `--cheats 1` it can also defuse the module on screen (`skip-module`), like F10 in the window started with `--cheats`. If the game crashes, its memory is saved beside the file.
+`--remote <file>` drives a running game, here or in the window: it obeys commands appended to that text file (press, wait, take a picture, read and write memory), listed in `src/game/remote.hpp`. With `--cheats 1` it can also defuse the module on screen (`skip-module`), like F10 in the window started with `--cheats`. If the game crashes, its memory is saved beside the file.
 
 `py tools/contact_sheet.py work/frames work/sheet.png` joins the pictures into one PNG. `PSPWEB_TRACE_HLE=1` in the environment prints every system call.

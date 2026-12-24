@@ -1,4 +1,5 @@
 // Runs the game without a window: interpreter only, software rendering, frames dumped to PPM.
+#include "frame_rate.hpp"
 #include "input_script.hpp"
 #include "remote.hpp"
 #include "session.hpp"
@@ -36,6 +37,7 @@ struct Options {
     int dump_every = 60;
     int seconds = 60;  // wall-clock limit, so that a stuck game never blocks a script
     bool cheats = false;
+    int fps = 30;
     bool jit = false;
     bdu2005::InputScript script;
     std::filesystem::path remote;  // file with commands, see remote.hpp
@@ -56,6 +58,7 @@ bool parse(int argc, char** argv, Options& o) {
         else if (flag == "--dump-every") o.dump_every = std::stoi(value);
         else if (flag == "--seconds") o.seconds = std::stoi(value);
         else if (flag == "--cheats") o.cheats = value != "0";
+        else if (flag == "--fps") o.fps = std::stoi(value);
         else if (flag == "--jit") o.jit = value != "0";
         else if (flag == "--remote") o.remote = value;
         else if (flag == "--press") {
@@ -93,7 +96,7 @@ int run(const Options& o) {
         kernel.ge_worker().call([&] { kernel.read_framebuffer(rgba.data()); });
         write_ppm(file, rgba);
     };
-    bdu2005::Remote remote(o.remote, rt.memory(), take_picture);
+    bdu2005::Remote remote(o.remote, rt, take_picture);
     const auto began = Clock::now();
     auto window = began;
     double worst = 0;
@@ -106,6 +109,7 @@ int run(const Options& o) {
         kernel.set_pad(pad.buttons, pad.x, pad.y);
         const auto frame_began = Clock::now();
         alive = kernel.frame(50.0);
+        bdu2005::set_game_rate(rt.memory(), o.fps);
         worst = std::max(worst, ms_since(frame_began));
         ++frame;
         if (frame % 60 == 0) {
@@ -144,7 +148,7 @@ int main(int argc, char** argv) {
     try {
         if (!parse(argc, argv, options)) {
             std::cerr << "usage: --disc <folder> --ms <folder> [--frames n] [--seconds n] [--dump prefix]"
-                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--cheats 0|1] [--jit 0|1]\n";
+                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--fps 30|60] [--cheats 0|1] [--jit 0|1]\n";
             return 2;
         }
         return run(options);

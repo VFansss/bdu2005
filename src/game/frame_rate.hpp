@@ -1,0 +1,33 @@
+#pragma once
+
+#include "psprecomp/guest_memory.hpp"
+
+namespace bdu2005 {
+
+enum class RateMode { kAutomatic, k30, k60 };
+
+/// Chooses between 60 pictures a second and the 30 of the PSP. A steady 30 looks better than a 60 that
+/// stumbles, so automatic mode goes back to 30 as soon as the computer cannot keep up.
+class RateGovernor {
+public:
+    /// Call once per vblank with the time its work took. Returns the rate to use from now on.
+    int update(RateMode mode, double busy_ms);
+    [[nodiscard]] int rate() const { return rate_; }
+
+private:
+    void change(int rate);
+
+    int rate_ = 30;
+    int frames_ = 0;       // in the current window
+    int late_ = 0;         // of those, longer than a vblank
+    double busy_ = 0;
+    int wait_ = 0;         // vblanks before 60 may be tried again
+    int failures_ = 0;
+};
+
+/// Smart Bomb's engine advances in steps of 3000 / rate ticks, and its logic follows the clock: writing 60
+/// over its 30 doubles the pictures without speeding up the game. Does nothing until the engine has
+/// started, or if the code in memory is not the one expected.
+void set_game_rate(psprecomp::GuestMemory& memory, int rate);
+
+}  // namespace bdu2005

@@ -1,5 +1,6 @@
 // The answers Smart Bomb gets from src/game/, on an empty machine: no game data.
 #include "cheats.hpp"
+#include "frame_rate.hpp"
 #include "smart_bomb.hpp"
 
 #include "psprecomp/runtime.hpp"
@@ -114,5 +115,26 @@ int main() {
     memory.store32(0x0881B454, 0xAFB00054);
     check(bdu2005::install_cheats(memory), "known code is accepted");
     check(memory.load32(0x0881FABC) == 0x0A200080, "the update goes through the cheat");  // j 0x08800200
+
+    // The frame rate: 60 only while the computer keeps up.
+    using bdu2005::RateMode;
+    bdu2005::RateGovernor governor;
+    const auto play = [&](int vblanks, double busy_ms) {
+        for (int i = 0; i < vblanks; ++i) governor.update(RateMode::kAutomatic, busy_ms);
+        return governor.rate();
+    };
+    check(play(600, 10.0) == 30, "a slow computer stays at 30");
+    check(play(300, 3.0) == 60, "a fast one goes to 60");
+    check(play(600, 9.0) == 60, "and stays there while there is time");
+    check(play(60, 20.0) == 30, "it goes back to 30 when late");
+    check(play(600, 3.0) == 30, "without trying again at once");
+    check(play(60 * 60, 3.0) == 60, "but it does try again later");
+    check(governor.update(RateMode::k30, 1.0) == 30, "the player's choice wins");
+    memory.store32(0x0897E000, 30);
+    bdu2005::set_game_rate(memory, 60);
+    check(memory.load32(0x0897E000) == 30, "unknown code keeps its rate");
+    memory.store32(0x088817A8, 0x34040BB8);
+    bdu2005::set_game_rate(memory, 60);
+    check(memory.load32(0x0897E000) == 60, "known code changes rate");
     return failures == 0 ? 0 : 1;
 }

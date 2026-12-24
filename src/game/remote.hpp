@@ -2,8 +2,9 @@
 
 #include "cheats.hpp"
 #include "input_script.hpp"
+#include "profiler.hpp"
 
-#include "psprecomp/guest_memory.hpp"
+#include "psprecomp/runtime.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -12,6 +13,7 @@
 #include <functional>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -22,13 +24,13 @@ namespace bdu2005 {
 /// Drives a running game with commands appended to a text file, one per line. Runs are not repeatable frame by
 /// frame, so a tester looks at a picture, decides, and sends the next command:
 ///   run FRAMES | press HEX FRAMES [FRAMES AFTER] | stick X Y FRAMES | hold HEX (0 lets go)
-///   shot FILE | peek HEX WORDS | poke HEX HEX | poke8 HEX HEX | save-ram FILE | say TEXT | quit
+///   shot FILE | peek HEX WORDS | poke HEX HEX | poke8 HEX HEX | freeze HEX HEX (at every frame) | save-ram FILE | say TEXT | quit | profile start | profile stop
 ///   skip-module (with --cheats 1)
 class Remote {
 public:
-    Remote(std::filesystem::path file, psprecomp::GuestMemory& memory,
+    Remote(std::filesystem::path file, psprecomp::Runtime& runtime,
            std::function<void(const std::filesystem::path&)> take_picture)
-        : file_(std::move(file)), memory_(memory), take_picture_(std::move(take_picture)) {}
+        : file_(std::move(file)), memory_(runtime.memory()), profiler_(runtime), take_picture_(std::move(take_picture)) {}
 
     /// The input for the next frame. Waits for commands when there is nothing left to do. False: time to leave.
     bool next(Pad& pad) {
@@ -42,6 +44,7 @@ public:
             }
         }
         --left_;
+        for (const auto& [address, value] : frozen_) memory_.aot_store32(address, value);
         pad = pad_;
         pad.buttons |= held_;
         return true;
@@ -105,11 +108,12 @@ private:
                 std::cout << ' ' << std::setw(8) << std::setfill('0')
                           << memory_.aot_load32(address + static_cast<std::uint32_t>(i) * 4);
             std::cout << std::dec << std::endl;
-        } else if (name == "poke" || name == "poke8") {
+        } else if (name == "poke" || name == "poke8" || name == "freeze") {
             std::uint32_t address = 0;
             std::uint32_t value = 0;
             words >> std::hex >> address >> value;
-            if (name == "poke") memory_.aot_store32(address, value);
+            if (name == "freeze") frozen_[address] = value;
+            else if (name == "poke") memory_.aot_store32(address, value);
             else memory_.aot_store8(address, static_cast<std::uint8_t>(value));
         } else if (name == "save-ram") {
             std::string file;
@@ -117,6 +121,15 @@ private:
             save_ram(file);
         } else if (name == "skip-module") {
             skip_module(memory_);
+        } else if (name == "profile") {
+            std::string what;
+            words >> what;
+            if (what == "start") {
+                profiler_.start();
+            } else {
+                profiler_.stop();
+                profiler_.report(60);
+            }
         } else if (name == "say") {
             std::cout << line << std::endl;
         } else if (!name.empty()) {
@@ -127,10 +140,12 @@ private:
 
     std::filesystem::path file_;
     psprecomp::GuestMemory& memory_;
+    Profiler profiler_;
     std::function<void(const std::filesystem::path&)> take_picture_;
     std::streampos position_ = 0;
     Pad pad_;
     std::uint32_t held_ = 0;
+    std::map<std::uint32_t, std::uint32_t> frozen_;
     int left_ = 0;
     int after_ = 0;
 };

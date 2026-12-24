@@ -55,6 +55,8 @@ Measured on 2026-12-24 on one Windows PC, WebAssembly in Node 26, one run each, 
 - **Reusable.** OpenGL ES refuses `glReadPixels` with `GL_RGB` and leaves the buffer untouched: black screenshots, correct picture. Read `GL_RGBA`.
 - **Reusable.** On Windows, `git diff` with `core.autocrlf=false` on a CRLF checkout marks every file as changed. When generating patches keep the user's setting.
 - **Reusable.** Instant file reads break games that free memory while a thread of theirs is still finishing: the disc's slowness was the protection. Symptom: a crash on overwritten objects right after a scene change, always in a sound thread. Let each synchronous read put its thread to sleep for a time proportional to its size; 8 MB/s is enough here and still much faster than a UMD.
+- **Reusable.** Before optimising for 60 FPS, look for the game's own frame rate variable: follow the callers of its clock function up to the main loop. An engine with a fixed step often computes it from one global.
+- **Reusable.** `SDL_GetAudioStreamQueued` hardly ever returns 0, even when the sound is interrupted all the time. Count a gap below about 2 ms. Use `SDL_AUDIO_DRIVER=dummy` to test timing on a machine without a sound card.
 
 ## Decisions
 
@@ -75,3 +77,4 @@ Edition, hashes, entry point, memory map. Move them to their own document when t
 - The game draws at 30 FPS and waits by calling `sceKernelGetSystemTime` in a loop.
 - Modules of the bomb are "BSComponentObject"s. `0x0881FABC` updates the one on screen, `0x0881B450` completes it (seven callers, one for each kind of puzzle); both get the object in `a0`, its state is at `+16592`. `src/game/cheats.cpp` uses them.
 - The levels of the story are 10 (`_STORY02` to `_STORY10`, `unlocked_story_*` in the executable), plus an arcade mode.
+- Frame rate: `0x0897E000` holds 30, and `0x088817A0` returns the step, 3000 / rate, in ticks of 1/3000 s. The scheduler is `0x08880CA4`, with its four timers at `0x089B3540`. At 60 the countdown of a bomb runs about 3% slow (whole milliseconds are lost at every step; at 30 about 1%).

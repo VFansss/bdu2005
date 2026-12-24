@@ -1,8 +1,10 @@
 // The game in a window: SDL3 for the window, input and sound, OpenGL for the picture.
 #include "audio.hpp"
 #include "cheats.hpp"
+#include "frame_rate.hpp"
 #include "input_script.hpp"
 #include "player_files.hpp"
+#include "remote.hpp"
 #include "screen.hpp"
 #include "session.hpp"
 #include "version.hpp"
@@ -40,9 +42,11 @@ struct Options {
     int dump_every = 0;
     int frames = 0;      // 0: until the player leaves
     bdu2005::Screen::Options screen;
+    bdu2005::RateMode rate = bdu2005::RateMode::kAutomatic;
     bool cheats = false; // F10 defuses the module on screen
     bool fast = false;   // tests: do not wait for the clock
     bdu2005::InputScript script;
+    fs::path remote;     // file with commands, see remote.hpp
 };
 
 bool parse(int argc, char** argv, Options& o) {
@@ -60,8 +64,15 @@ bool parse(int argc, char** argv, Options& o) {
         else if (flag == "--dump") o.dump = from_utf8(value);
         else if (flag == "--dump-every") o.dump_every = std::atoi(value);
         else if (flag == "--frames") o.frames = std::atoi(value);
+        else if (flag == "--fps") {
+            const std::string rate = value;
+            if (rate == "30") o.rate = bdu2005::RateMode::k30;
+            else if (rate == "60") o.rate = bdu2005::RateMode::k60;
+            else if (rate != "auto") return false;
+        }
         else if (flag == "--scale") o.screen.scale = std::atoi(value);
         else if (flag == "--threads") o.screen.threads = std::atoi(value) != 0;
+        else if (flag == "--remote") o.remote = from_utf8(value);
         else if (flag == "--press") { if (!o.script.add(value)) return false; }
         else return false;
     }
@@ -207,9 +218,12 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
     if (!o.fast)
         session.kernel().set_audio_sink([](const std::int16_t* samples, std::uint32_t frames) { g_audio->play(samples, frames); });
 
+    bdu2005::Remote remote(o.remote, session.runtime(), [&](const fs::path& file) { screen->capture(file); });
+    const bool testing = o.frames > 0 || !o.remote.empty();
     SDL_Gamepad* gamepad = nullptr;
     bool running = true;
     bool fullscreen = false;
+    bdu2005::RateGovernor governor;
     int frame = 0;
     int late = 0;  // frames that took longer than one vblank
     int shown_flips = 0;
@@ -229,17 +243,25 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
                     else running = false;
                 }
             }
+            if (event.type == SDL_EVENT_AUDIO_DEVICE_ADDED) audio.connect();
             if (event.type == SDL_EVENT_GAMEPAD_ADDED && gamepad == nullptr) gamepad = SDL_OpenGamepad(event.gdevice.which);
             if (event.type == SDL_EVENT_GAMEPAD_REMOVED && gamepad != nullptr && SDL_GetGamepadID(gamepad) == event.gdevice.which) {
                 SDL_CloseGamepad(gamepad);
                 gamepad = nullptr;
             }
         }
-        const auto pad = o.frames > 0 ? o.script.at(frame) : read_input(gamepad);
+        bdu2005::Pad pad = testing ? o.script.at(frame) : read_input(gamepad);
+        if (!o.remote.empty()) {
+            const auto asked = Clock::now();
+            if (!remote.next(pad)) break;
+            next += Clock::now() - asked;  // the wait for a command is not the game's fault
+        }
         session.kernel().set_pad(pad.buttons, pad.x, pad.y);
 
         const auto began = Clock::now();
         const bool alive = session.frame(o.fast ? 1000.0 : 40.0);
+        bdu2005::set_game_rate(session.runtime().memory(),
+                               governor.update(o.rate, std::chrono::duration<double, std::milli>(Clock::now() - began).count()));
         screen->present();
         ++frame;
         const double took = std::chrono::duration<double, std::milli>(Clock::now() - began).count();
@@ -259,7 +281,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             const int fps = static_cast<int>((flips - shown_flips) / seconds + 0.5);
             shown_flips = flips;
             window_start = now;
-            if (o.frames > 0)
+            if (testing)
                 std::cout << "[frame " << frame << "] speed=" << static_cast<int>(6000 / 59.94 / seconds + 0.5) << "% game_fps=" << fps
                           << " worst_ms=" << busiest << " late=" << late << " skipped=" << screen->skipped()
                           << " audio_gaps=" << audio.gaps() << " audio_ms=" << audio.reserve_ms() << std::endl;
@@ -301,8 +323,8 @@ int main(int argc, char** argv) {
     std::cout << "bdu2005 " << bdu2005::version() << std::endl;
     Options options;
     if (!parse(argc, argv, options)) {
-        std::cerr << "usage: bdu2005 [game.iso] [--data folder] [--scale n] [--software] [--cheats]\n"
-                     "tests: --frames n [--hidden] [--fast] [--disc folder] [--dump prefix] [--dump-every n] [--press frame:hex:length] [--threads 0]\n";
+        std::cerr << "usage: bdu2005 [game.iso] [--data folder] [--scale n] [--software] [--fps auto|30|60] [--cheats]\n"
+                     "tests: --frames n [--hidden] [--fast] [--disc folder] [--dump prefix] [--dump-every n] [--press frame:hex:length] [--remote file] [--threads 0]\n";
         return 2;
     }
     g_silent = options.screen.hidden;

@@ -7,7 +7,8 @@ struct SDL_AudioStream;
 namespace bdu2005 {
 
 /// Plays the game's sound (44.1 kHz stereo) with a small reserve. The game's clock and the sound card's
-/// never agree exactly: the playback speed follows the reserve by at most 0.5%, which nobody can hear.
+/// never agree exactly: the playback speed follows the reserve by at most 0.5%, which nobody can hear. Only when the computer
+/// cannot keep up does it slow down more, instead of crackling.
 class Audio {
 public:
     Audio();  // without a sound card the game runs silent
@@ -15,6 +16,8 @@ public:
     Audio(const Audio&) = delete;
     Audio& operator=(const Audio&) = delete;
 
+    /// Tries again when there was no sound card. SDL itself follows changes of an existing one.
+    void connect();
     void play(const std::int16_t* samples, std::uint32_t frames);
     void set_paused(bool paused);
 

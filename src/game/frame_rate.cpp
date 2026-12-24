@@ -1,0 +1,55 @@
+#include "frame_rate.hpp"
+
+#include <algorithm>
+#include <cstdint>
+
+namespace bdu2005 {
+namespace {
+
+constexpr int kWindow = 120;             // two seconds of vblanks
+constexpr double kVblankMs = 16.68;
+constexpr double kSpareFor60Ms = 6.5;    // average work at 30 that leaves room for twice as much
+constexpr int kTooManyLate = 12;         // in a window at 60
+constexpr int kFirstRetry = 60 * 20;
+
+// Addresses of ULUS-10016.
+constexpr std::uint32_t kRate = 0x0897E000;       // pictures per second, written once at start
+constexpr std::uint32_t kStepCode = 0x088817A8;   // the function that computes 3000 / rate
+constexpr std::uint32_t kStepWord = 0x34040BB8;   // ori a0, zero, 3000
+
+}  // namespace
+
+void RateGovernor::change(int rate) {
+    rate_ = rate;
+    frames_ = late_ = 0;
+    busy_ = 0;
+}
+
+int RateGovernor::update(RateMode mode, double busy_ms) {
+    if (mode != RateMode::kAutomatic) {
+        const int wanted = mode == RateMode::k60 ? 60 : 30;
+        if (wanted != rate_) change(wanted);
+        return rate_;
+    }
+    if (wait_ > 0) --wait_;
+    ++frames_;
+    busy_ += busy_ms;
+    if (busy_ms > kVblankMs) ++late_;
+    if (rate_ == 60 && late_ > kTooManyLate) {
+        failures_ = std::min(failures_ + 1, 5);
+        wait_ = kFirstRetry << failures_;
+        change(30);
+    } else if (frames_ >= kWindow) {
+        const bool spare = busy_ / frames_ < kSpareFor60Ms;
+        change(rate_ == 30 && spare && wait_ == 0 ? 60 : rate_);
+    }
+    return rate_;
+}
+
+void set_game_rate(psprecomp::GuestMemory& memory, int rate) {
+    const std::uint32_t now = memory.load32(kRate);
+    if ((now != 30 && now != 60) || now == static_cast<std::uint32_t>(rate)) return;
+    if (memory.load32(kStepCode) == kStepWord) memory.store32(kRate, static_cast<std::uint32_t>(rate));
+}
+
+}  // namespace bdu2005
