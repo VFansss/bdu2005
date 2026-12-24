@@ -73,3 +73,8 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - The opening movies now play, with sound, in the browser and on Windows: the Eidos logo in the water, one of two Core Design logos. They were black for two reasons: the decoder received pieces of pictures instead of whole ones, and the game thought that the movie had ended because we read it too quickly.
 - Two details found by comparing the two versions: colours too bright on Windows (the movies use the full range), and a thin diagonal line in the BDU logo when it fades, a very old mistake of software drawing. Both fixed.
 - A burst in the recorded sound looked like a crackle. It is the original effect, when the logo takes its colour: the decoder reports no error in any frame.
+
+### 05:35: a long unattended game, and the player's name
+- An automatic player has been moving at random and skipping modules for more than 25,000 frames (7 minutes of play): Bomb 1 finished, most of Bomb 2 done, no crash and no error. Bomb 2 also has other puzzles and another room, and they look right.
+- "New game" opens the PSP's system keyboard to ask for a name, and nobody answered. Now it closes by itself with the name "Player", which ends up in the save. Typing your own name is for later.
+- A suspect cleared: I thought that saves carried the title of another game. They do not; the right one was there already.

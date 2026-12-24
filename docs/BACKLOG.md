@@ -16,7 +16,9 @@ Broad next steps and problems found along the way. One line each, with enough co
 - Movies are skipped on Linux and macOS, and in browsers without H.264: `src/app/system_movie_decoder.cpp` knows only Windows. Android has MediaCodec, macOS VideoToolbox.
 - hell2k answers `sceIoPollAsync` with 0 even when no operation is in progress; `call_system` in `src/game/` corrects it here. It belongs in hell2k, after testing its own game.
 - hell2k should treat Sony's plain-ELF libraries as emulated by itself; today `src/game/smart_bomb.cpp` overrides the module calls.
-- hell2k writes "WTF: Work Time Fun" as the save title in `savedata.cpp`: it must become a setting before saves are used here.
+- hell2k has "WTF: Work Time Fun" as the default save title in `savedata.cpp`. Saves here are not affected, because the game gives its own title; it should still become a setting.
+- A new profile is always called "Player": `install_player_name` in `src/game/` closes the system keyboard by itself. The windows and the page should let the player type a name.
+- `sceUmdRegisterUMDCallBack` is not answered. No effect seen: the disc is never taken out.
 
 - F10 (cheats) pressed outside a module is remembered and defuses the next one entered.
 

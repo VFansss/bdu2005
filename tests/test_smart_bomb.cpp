@@ -64,6 +64,29 @@ int main() {
     check(static_cast<std::int32_t>(id) > 0, "a library loads");
     check(call(rt, "ModuleMgrForUser", 0x50F0C1EC, {id, 0, 0, 0, 0}) == id, "and starts");
 
+    // The name of a new profile: the system keyboard closes by itself with a name in it.
+    check(call(rt, "sceUtility", 0x34B78343, {1, kOut, 128}) == 0 && memory.read_c_string(kOut, 128) == "Player",
+          "the PSP has an owner");
+    check(call(rt, "sceUtility", 0x34B78343, {1, kOut, 3}) != 0, "a short buffer is refused");
+    constexpr std::uint32_t kField = 0x08900200;
+    constexpr std::uint32_t kGiven = 0x08900300;
+    constexpr std::uint32_t kTyped = 0x08900400;
+    memory.store32(kIn + 0x34, kField);
+    memory.store32(kField + 0x20, kGiven);
+    memory.store32(kField + 0x24, 64);
+    memory.store32(kField + 0x28, kTyped);
+    memory.store32(kField + 0x30, 4);
+    check(call(rt, "sceUtility", 0xF6269B82, {kIn}) == 0, "the keyboard opens");
+    check(memory.load16(kTyped) == 'P' && memory.load16(kTyped + 6) == 'y' && memory.load16(kTyped + 8) == 0,
+          "the name respects the limit");
+    for (const std::uint32_t expected : {1u, 2u, 3u, 3u})
+        check(call(rt, "sceUtility", 0xF3F76017, {}) == expected, "the keyboard goes through its states");
+    call(rt, "sceUtility", 0x3DFAEBA9, {});
+    check(call(rt, "sceUtility", 0xF3F76017, {}) == 4 && call(rt, "sceUtility", 0xF3F76017, {}) == 0, "and closes");
+    memory.store16(kGiven, 'A');
+    call(rt, "sceUtility", 0xF6269B82, {kIn});
+    check(memory.load16(kTyped) == 'A' && memory.load16(kTyped + 2) == 0, "a name already there is kept");
+
     // The host's own answers: a read starts, and every question says that it is finished.
     const char* io = "IoFileMgrForUser";
     for (const std::uint32_t nid : {0xA0B5A7C2u, 0x3251EA56u})
