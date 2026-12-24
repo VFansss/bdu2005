@@ -43,10 +43,66 @@ void install_modules(Runtime& rt) {
     rt.register_hle(library, 0x2E0911AA, [](Runtime&, Ctx& ctx) { finish(ctx, ctx.gpr[4]); });  // sceKernelUnloadModule
 }
 
+// sceIoDevctl(device, command, in, in size, out, out size): the questions about the Memory Stick.
+// Without an answer the game says that none is inserted, and cannot save.
+void install_memory_stick(Runtime& rt) {
+    rt.register_hle("IoFileMgrForUser", 0x54F5FB11, [](Runtime& r, Ctx& ctx) {
+        auto& memory = r.memory();
+        const std::uint32_t in = ctx.gpr[6];
+        const std::uint32_t out = ctx.gpr[8];
+        switch (ctx.gpr[5]) {
+            case 0x02025801: store(r, out, 4); break;  // driver state: 4 = ready
+            case 0x02025806: store(r, out, 1); break;  // inserted
+            case 0x02425823: store(r, out, 1); break;  // file system mounted
+            case 0x02425818:                           // free space: `in` points to the address of the answer
+                if (in != 0) {
+                    const std::uint32_t info = memory.load32(in);
+                    constexpr std::uint32_t kClusters = 0x8000;  // of 64 sectors of 512 bytes: 1 GB
+                    const std::uint32_t values[] = {kClusters, kClusters, kClusters, 512, 64};
+                    for (std::uint32_t i = 0; info != 0 && i < 5; ++i) memory.store32(info + i * 4, values[i]);
+                }
+                break;
+            default: break;
+        }
+        finish(ctx, 0);
+    });
+}
+
+// The game waits for the next frame by asking the time in a loop. Guest time stands still at the end
+// of a host frame, so the loop would burn the whole time budget of that frame, every other frame.
+// After a few questions in a row the thread sleeps instead: idle guest time costs nothing.
+void install_clock(Runtime& rt) {
+    constexpr std::uint64_t kSameLoopUs = 50;
+    constexpr int kQuestions = 8;
+    constexpr std::uint32_t kSleepUs = 100;
+    auto last = std::make_shared<std::uint64_t>(0);
+    auto count = std::make_shared<int>(0);
+    rt.register_hle("ThreadManForUser", 0xDB738F35, [last, count](Runtime& r, Ctx& ctx) {  // sceKernelGetSystemTime
+        const std::uint32_t out = ctx.gpr[4];
+        const std::uint32_t caller = ctx.gpr[31];
+        r.invoke_import("ThreadManForUser", 0x82BC5777, ctx);  // sceKernelGetSystemTimeWide
+        const std::uint64_t now = ctx.gpr[2] | static_cast<std::uint64_t>(ctx.gpr[3]) << 32;
+        store(r, out, static_cast<std::uint32_t>(now));
+        store(r, out != 0 ? out + 4 : 0, static_cast<std::uint32_t>(now >> 32));
+        *count = now - *last <= kSameLoopUs ? *count + 1 : 0;
+        *last = now;
+        ctx.pc = caller;
+        if (*count < kQuestions) {
+            finish(ctx, 0);
+            return;
+        }
+        *count = 0;
+        ctx.set_gpr(4, kSleepUs);
+        r.invoke_import("ThreadManForUser", 0xCEADEB47, ctx);  // sceKernelDelayThread, which also returns 0
+    });
+}
+
 }  // namespace
 
 void install_smart_bomb(Runtime& rt) {
     install_modules(rt);
+    install_memory_stick(rt);
+    install_clock(rt);
 
     // sceDisplayGetMode(mode*, width*, height*)
     rt.register_hle("sceDisplay", 0xDEA197D4, [](Runtime& r, Ctx& ctx) {

@@ -1,0 +1,65 @@
+// The answers Smart Bomb gets from src/game/, on an empty machine: no game data.
+#include "smart_bomb.hpp"
+
+#include "psprecomp/runtime.hpp"
+
+#include <cstdint>
+#include <initializer_list>
+#include <iostream>
+
+namespace {
+
+constexpr std::uint32_t kReturn = 0x08804000;
+constexpr std::uint32_t kIn = 0x08900000;
+constexpr std::uint32_t kOut = 0x08900100;
+
+int failures = 0;
+
+void check(bool ok, const char* what) {
+    if (!ok) {
+        ++failures;
+        std::cerr << "[FAIL] " << what << '\n';
+    }
+}
+
+std::uint32_t call(psprecomp::Runtime& rt, const char* library, std::uint32_t nid,
+                   std::initializer_list<std::uint32_t> args) {
+    auto& ctx = rt.cpu();
+    ctx.set_gpr(31, kReturn);
+    unsigned reg = 4;
+    for (const std::uint32_t value : args) ctx.set_gpr(reg++, value);
+    ctx.pc = 0;
+    rt.invoke_import(library, nid, ctx);
+    check(ctx.pc == kReturn, "the call returns to its caller");
+    return ctx.gpr[2];
+}
+
+}  // namespace
+
+int main() {
+    psprecomp::Runtime rt;
+    auto& memory = rt.memory();
+    bdu2005::install_smart_bomb(rt);
+
+    const auto devctl = [&](std::uint32_t command) {
+        memory.store32(kOut, 0xDEAD);
+        call(rt, "IoFileMgrForUser", 0x54F5FB11, {0, command, kIn, 4, kOut, 4});
+        return memory.load32(kOut);
+    };
+    check(devctl(0x02025801) == 4, "the Memory Stick driver is ready");
+    check(devctl(0x02025806) == 1, "a Memory Stick is inserted");
+    memory.store32(kIn, kOut);
+    check(devctl(0x02425818) == 0x8000 && memory.load32(kOut + 12) == 512, "the Memory Stick has free space");
+
+    memory.store32(kIn, 2'500'000);
+    memory.store32(kIn + 4, 0);
+    call(rt, "ThreadManForUser", 0xBA6B92E2, {kIn, kOut, kOut + 4});
+    check(memory.load32(kOut) == 2 && memory.load32(kOut + 4) == 500'000, "clock to seconds and microseconds");
+    call(rt, "ThreadManForUser", 0xBA6B92E2, {kIn, 0, kOut + 4});
+    check(memory.load32(kOut + 4) == 2'500'000, "clock to microseconds only");
+
+    const std::uint32_t id = call(rt, "ModuleMgrForUser", 0x977DE386, {kIn, 0, 0});
+    check(static_cast<std::int32_t>(id) > 0, "a library loads");
+    check(call(rt, "ModuleMgrForUser", 0x50F0C1EC, {id, 0, 0, 0, 0}) == id, "and starts");
+    return failures == 0 ? 0 : 1;
+}

@@ -10,6 +10,17 @@ Hard-won lessons, for this project and for whoever comes next. Read it before st
 - Fix: `src/game/smart_bomb.cpp` answers the module calls itself, because all fifteen are Sony's and already emulated.
 - Verified by: the game loads all of them and reaches its first menu.
 
+### Waiting by asking the time burns every frame's budget [Reusable]
+- Symptom: every other frame takes exactly the time budget (50 ms headless), whatever is on screen.
+- What misled us: it looks like a slow interpreter. The trace shows 168,000 calls to `sceKernelGetSystemTime` in 420 frames.
+- Root cause: the host stops guest time at the end of each frame, so a loop that waits for a later time cannot end in that frame.
+- Fix: after 8 questions less than 50 us apart, the call also sleeps 100 us. Idle guest time is skipped, not waited for.
+- Verified by: in menus, frames went from about 32 ms to 6-9 ms, software graphics included.
+
+### "There is no Memory Stick inserted" [Reusable]
+- Root cause: `sceIoDevctl` returned success without writing the answer. The game asks `mscmhc0:` for `0x02025801` and wants 4.
+- Verified by: the save dialog opens; `tests/test_smart_bomb.cpp`.
+
 <!--
 ### Short title [Important] [Reusable]
 - Symptom:
