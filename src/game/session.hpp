@@ -19,7 +19,8 @@ public:
     struct Config {
         std::filesystem::path disc;      // folder with the content of the player's disc
         std::filesystem::path memstick;  // folder that acts as the Memory Stick
-        bool cheats = false;             // see cheats.hpp
+        std::filesystem::path debug_memstick = {};  // the one of debug mode, which must not touch the real saves
+        bool debug = false;              // start in debug mode
         bool jit = false;                // translate the game while it runs: WebAssembly, and ARM64 as an experiment
         bool jit_in_background = true;   // false where nothing runs between two frames, as in Node
         std::filesystem::path manifest = {};  // browser only: list of the disc's files, which the page reads on demand
@@ -34,12 +35,25 @@ public:
     /// Runs one vblank (1/59.94 s) of the game, for at most `budget_ms`. False when the game has stopped.
     bool frame(double budget_ms);
 
+    /// Debug mode: other saves, and the cheats of cheats.hpp. It lasts until the end of the session, because
+    /// progress made with cheats must not reach the real saves.
+    void enable_debug();
+    [[nodiscard]] bool debug() const { return debug_; }
+    /// Defuses the module on screen. Only in debug mode.
+    void skip_module();
+
+    /// Turns the translation of `Config::jit` on or off while the game runs, where there is one.
+    void set_jit(bool on);
+
     pspweb::Kernel& kernel() { return *kernel_; }
     psprecomp::Runtime& runtime() { return *runtime_; }
 
 private:
     std::unique_ptr<psprecomp::Runtime> runtime_;
     std::unique_ptr<pspweb::Kernel> kernel_;
+    Config config_;
+    bool cheats_ready_ = false;
+    bool debug_ = false;
     bool translating_ = false;
 };
 

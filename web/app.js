@@ -5,6 +5,7 @@ const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
 const DISC_ID = "ULUS-10016";
 const SAVES = "/bdu2005/ms0";                   // also the name of the browser's database: sites of one owner share storage
+const DEBUG_SAVES = "/bdu2005/ms0_debug";
 const ISO_COPY = "bdu2005-disc.iso";
 const SETTINGS = "bdu2005-settings";
 const testing = query.has("test");
@@ -142,9 +143,10 @@ $("play").addEventListener("click", async () => {
   const threads = query.has("threads") ? query.get("threads") !== "0" : !navigator.userAgent.includes("Firefox/");
   const offscreen = typeof OffscreenCanvas !== "undefined" && !!new OffscreenCanvas(1, 1).getContext("webgl2");
   const webgl = query.get("video") !== "software" && (offscreen || !!document.createElement("canvas").getContext("webgl2"));
+  debugging = $("debug").checked;
   Module._bdu_rate(Number($("rate").value));
   applyScale();
-  if (Module._bdu_start(webgl, threads && offscreen, query.has("cheats"), query.get("jit") !== "0")) $("canvas").focus({ preventScroll: true });
+  if (Module._bdu_start(webgl, threads && offscreen, debugging, $("jit").checked)) $("canvas").focus({ preventScroll: true });
 });
 
 // ---- what the program tells the page ------------------------------------------------------------
@@ -155,8 +157,10 @@ let software = null;
 var Module = {
   canvas: $("canvas"),
   preRun: [() => {
-    FS.mkdirTree(SAVES);
-    FS.mount(IDBFS, {}, SAVES);
+    for (const folder of [SAVES, DEBUG_SAVES]) {
+      FS.mkdirTree(folder);
+      FS.mount(IDBFS, {}, folder);
+    }
     addRunDependency("saves");
     FS.syncfs(true, (error) => {
       if (error) console.warn("saves: the browser's storage does not open", error);
@@ -249,7 +253,9 @@ function applyScale() {
   const fixed = Number($("scale").value);
   const box = $("canvas").getBoundingClientRect();
   const fit = Math.ceil(Math.max(box.width / 480, box.height / 272) * devicePixelRatio - 0.05);
-  Module._bdu_scale?.(fixed || Math.max(1, Math.min(6, fit)));
+  const scale = fixed || Math.max(1, Math.min(4, fit));
+  $("scale").options[0].textContent = `Fit the screen (${480 * Math.max(1, Math.min(4, fit))} x ${272 * Math.max(1, Math.min(4, fit))})`;
+  Module._bdu_scale?.(scale);
 }
 function setting(id, apply) {
   if (settings[id] !== undefined) $(id).value = settings[id];
@@ -260,7 +266,30 @@ function setting(id, apply) {
     $("canvas").focus({ preventScroll: true });
   });
 }
+/** The same for a checkbox. In the address, ?name=0 turns it off and ?name or ?name=1 on. */
+function option(id, otherwise, apply) {
+  $(id).checked = query.has(id) ? query.get(id) !== "0" : settings[id] ?? otherwise;
+  $(id).addEventListener("change", () => {
+    remember(id, $(id).checked);
+    apply();
+    $("canvas").focus({ preventScroll: true });
+  });
+  apply();
+}
+let debugging = false;  // the game is running in debug mode, which lasts until the page is reloaded
+option("counter", false, () => { $("readout").hidden = !$("counter").checked; });
+option("jit", true, () => Module._bdu_jit?.($("jit").checked));
+option("debug", false, () => {
+  const running = document.body.dataset.state === "running";
+  if (running && $("debug").checked && !debugging) {
+    debugging = true;
+    Module._bdu_debug();
+  }
+  $("skip").hidden = !(running ? debugging : $("debug").checked);
+  $("debug-message").textContent = debugging && !$("debug").checked ? "Reload the page to leave debug mode." : "";
+});
 setting("scale", applyScale);
+applyScale();
 setting("rate", () => Module._bdu_rate?.(Number($("rate").value)));
 new ResizeObserver(() => { if (document.body.dataset.state === "running") applyScale(); }).observe($("stage"));
 
@@ -287,7 +316,7 @@ function onKey(event, down) {
   if (document.body.dataset.state !== "running" || event.ctrlKey || event.altKey || event.metaKey) return;
   if (/^(SELECT|INPUT|BUTTON|SUMMARY)$/.test(event.target.tagName)) return;
   if (down && !event.repeat && event.code === "F11") { event.preventDefault(); toggleFullScreen(); return; }
-  if (down && !event.repeat && event.code === "F10" && query.has("cheats")) { event.preventDefault(); Module._bdu_skip_module(); return; }
+  if (down && !event.repeat && event.code === "F10" && debugging) { event.preventDefault(); Module._bdu_skip_module(); return; }
   if (!(event.code in KEYS) && !(event.code in STICK)) return;
   event.preventDefault();
   if (down) held.add(event.code);
@@ -339,10 +368,12 @@ $("stick").addEventListener("pointermove", (e) => { if ($("stick").hasPointerCap
 for (const type of ["pointerup", "pointercancel"])
   $("stick").addEventListener(type, () => { touchStick = [0, 0]; $("stick").firstElementChild.style.translate = ""; });
 
-$("skip").hidden = !query.has("cheats");
 $("skip").addEventListener("click", () => { Module._bdu_skip_module?.(); $("canvas").focus({ preventScroll: true }); });
 
 // ---- saves ---------------------------------------------------------------------------------------
+
+/** Debug mode has its own saves: the panel shows those of the game that runs, or is about to. */
+const savesFolder = () => ((document.body.dataset.state === "ready" ? $("debug").checked : debugging) ? DEBUG_SAVES : SAVES);
 
 function storeSaves() {
   return new Promise((done) => FS.syncfs(false, (error) => {
@@ -358,15 +389,16 @@ function listFiles(folder) {
 }
 $("export").addEventListener("click", () => {
   if (document.body.dataset.state === "loading") return;
-  const files = Object.fromEntries(listFiles(SAVES).map((path) => {
+  const folder = savesFolder();
+  const files = Object.fromEntries(listFiles(folder).map((path) => {
     let text = "";
     for (const byte of FS.readFile(path)) text += String.fromCharCode(byte);
-    return [path.slice(SAVES.length + 1), btoa(text)];
+    return [path.slice(folder.length + 1), btoa(text)];
   }));
   if (Object.keys(files).length === 0) { $("save-message").textContent = "There are no saves yet."; return; }
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([JSON.stringify({ format: "bdu2005-saves-1", files })], { type: "application/json" }));
-  link.download = `bdu2005-saves-${new Date().toISOString().slice(0, 10)}.json`;
+  link.download = `bdu2005-${folder === DEBUG_SAVES ? "debug-" : ""}saves-${new Date().toISOString().slice(0, 10)}.json`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 });
@@ -381,10 +413,11 @@ $("import-file").addEventListener("change", async (event) => {
     const valid = ([path, text]) => /^PSP\/SAVEDATA\/ULUS10016[A-Z0-9]*\/[A-Z0-9_]+\.[A-Z0-9]+$/.test(path) && typeof text === "string";
     if (data.format !== "bdu2005-saves-1" || files.length === 0 || !files.every(valid)) throw new Error("not a bdu2005 save file");
     const decoded = files.map(([path, text]) => [path, Uint8Array.from(atob(text), (c) => c.charCodeAt(0))]);
-    if (listFiles(SAVES).length > 0 && !confirm("Replace the saves in this browser with the imported ones?")) return;
+    const folder = savesFolder();
+    if (listFiles(folder).length > 0 && !confirm("Replace the saves in this browser with the imported ones?")) return;
     for (const [path, bytes] of decoded) {
-      FS.mkdirTree(`${SAVES}/${path.slice(0, path.lastIndexOf("/"))}`);
-      FS.writeFile(`${SAVES}/${path}`, bytes);
+      FS.mkdirTree(`${folder}/${path.slice(0, path.lastIndexOf("/"))}`);
+      FS.writeFile(`${folder}/${path}`, bytes);
     }
     if (await storeSaves()) $("save-message").textContent = "Saves imported.";
   } catch (e) {

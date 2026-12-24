@@ -18,7 +18,7 @@ On Windows start `bdu2005.exe` and drop your ISO on the window. In the browser c
 | Start, Select | Enter, Backspace |
 | Stick | I, J, K, L |
 
-Gamepads work too. On Windows, F11 switches to full screen and Esc leaves.
+Gamepads work too. On Windows, the OPTIONS menu of the game also has the frame rate, an FPS counter, the resolution and full screen; F1 opens them at any moment. F11 switches to full screen and Esc leaves.
 
 ## More
 

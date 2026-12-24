@@ -86,3 +86,11 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - One of my measures was empty: "no sound gaps" on a machine that at that moment had no sound device. The earlier ones used a simulated device and still hold.
 - The automatic player reached 51,000 frames (14 minutes) without a crash: Bomb 1 finished, then Bomb 2 many times, with explosions, bonus games and game over. I have not seen it finish Bomb 2.
 - The README still said that there was nothing to play. Corrected.
+
+### Later the same morning: options inside the game
+- The owner tried the Windows version and liked it. New requests: more options, a debug mode as in hell2k, and then the options in the game's own OPTIONS menu instead of a menu of mine.
+- The game was kind: its menus are lists in memory, so I add entries by copying HIGH SCORES. The game does the drawing, the orange of the selected one and the fade.
+- Three stumbles: the text was "STRING NOT FOUND" until I found that the game has room for more tables of texts; then the entries were invisible, because I had copied them in the middle of a fade; then two were orange at once.
+- My test scripts kept ending in the wrong menu, once even in a new game (on a copy of the save). Now they read from memory where they are. A browser of mine left open from an earlier test was also slowing everything down.
+- The first idea was a separate page for the settings. The owner's was simpler and better: Cross on the entry changes it.
+- `docs/FEATURES.md` now lists what the owner asks for.

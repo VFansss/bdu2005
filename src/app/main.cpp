@@ -1,12 +1,15 @@
 // The game in a window: SDL3 for the window, input and sound, OpenGL for the picture.
 #include "audio.hpp"
-#include "cheats.hpp"
+#include "debug_mode.hpp"
 #include "frame_rate.hpp"
 #include "input_script.hpp"
+#include "options_menu.hpp"
+#include "overlay.hpp"
 #include "player_files.hpp"
 #include "remote.hpp"
 #include "screen.hpp"
 #include "session.hpp"
+#include "settings.hpp"
 #include "system_movie_decoder.hpp"
 #include "version.hpp"
 
@@ -14,10 +17,13 @@
 #include <SDL3/SDL_main.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <iostream>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -29,6 +35,26 @@ constexpr int kHeight = 272;
 constexpr std::chrono::nanoseconds kVblank{16'683'333};  // 59.94 Hz, whatever the monitor does
 
 fs::path from_utf8(const char* text) { return fs::path(reinterpret_cast<const char8_t*>(text)); }
+
+using bdu2005::Settings;
+
+/// The settings in the game's OPTIONS menu, in order. The resolution takes two lines.
+constexpr std::array<std::size_t, 5> kOptionRows{Settings::kRate, Settings::kFps, Settings::kScale, Settings::kScale, Settings::kFull};
+
+/// Short texts, in the capitals of the game's menus.
+std::vector<bdu2005::OptionsMenu::Row> option_rows(const Settings& s, const bdu2005::Screen& screen) {
+    using bdu2005::RateMode;
+    const auto on_off = [](bool on) { return std::string(on ? "ON" : "OFF"); };
+    const bool fixed = screen.max_scale() <= 1;
+    const int scale = fixed ? 1 : s.scale == 0 ? screen.scale() : s.scale;
+    return {
+        {std::string("FRAME RATE ") + (s.rate == RateMode::k30 ? "30" : s.rate == RateMode::k60 ? "60" : "AUTO")},
+        {"FPS COUNTER " + on_off(s.show_fps)},
+        {"RESOLUTION " + (s.scale == 0 && !fixed ? "AUTO" : std::to_string(scale) + "X")},
+        {std::to_string(480 * scale) + " X " + std::to_string(272 * scale), false},
+        {"FULL SCREEN " + on_off(s.fullscreen)},
+    };
+}
 
 std::string to_utf8(const fs::path& path) {
     const auto text = path.u8string();
@@ -43,8 +69,8 @@ struct Options {
     int dump_every = 0;
     int frames = 0;      // 0: until the player leaves
     bdu2005::Screen::Options screen;
-    bdu2005::RateMode rate = bdu2005::RateMode::kAutomatic;
-    bool cheats = false; // F10 defuses the module on screen
+    std::optional<bdu2005::RateMode> rate;  // instead of the one in the settings
+    bool debug = false;  // start in debug mode
     bool fast = false;   // tests: do not wait for the clock
     bdu2005::InputScript script;
     fs::path remote;     // file with commands, see remote.hpp
@@ -55,7 +81,7 @@ bool parse(int argc, char** argv, Options& o) {
         const std::string flag = argv[i];
         if (flag == "--hidden") { o.screen.hidden = true; continue; }
         if (flag == "--software") { o.screen.software = true; continue; }
-        if (flag == "--cheats") { o.cheats = true; continue; }
+        if (flag == "--debug") { o.debug = true; continue; }
         if (flag == "--fast") { o.fast = true; continue; }
         if (flag[0] != '-') { o.iso = from_utf8(argv[i]); continue; }  // a file dropped on the program
         if (++i >= argc) return false;
@@ -69,7 +95,8 @@ bool parse(int argc, char** argv, Options& o) {
             const std::string rate = value;
             if (rate == "30") o.rate = bdu2005::RateMode::k30;
             else if (rate == "60") o.rate = bdu2005::RateMode::k60;
-            else if (rate != "auto") return false;
+            else if (rate == "auto") o.rate = bdu2005::RateMode::kAutomatic;
+            else return false;
         }
         else if (flag == "--scale") o.screen.scale = std::atoi(value);
         else if (flag == "--threads") o.screen.threads = std::atoi(value) != 0;
@@ -130,6 +157,33 @@ bdu2005::Pad read_input(SDL_Gamepad* gamepad) {
     pad.x = static_cast<std::uint8_t>(std::clamp(x + 128, 0, 255));
     pad.y = static_cast<std::uint8_t>(std::clamp(y + 128, 0, 255));
     return pad;
+}
+
+std::optional<bdu2005::Overlay::Key> menu_key(const SDL_Event& event) {
+    using Key = bdu2005::Overlay::Key;
+    if (event.type == SDL_EVENT_KEY_DOWN) {
+        switch (event.key.scancode) {
+            case SDL_SCANCODE_UP: return Key::kUp;
+            case SDL_SCANCODE_DOWN: return Key::kDown;
+            case SDL_SCANCODE_LEFT: return Key::kLeft;
+            case SDL_SCANCODE_RIGHT: return Key::kRight;
+            case SDL_SCANCODE_RETURN: case SDL_SCANCODE_Z: return Key::kConfirm;
+            case SDL_SCANCODE_ESCAPE: case SDL_SCANCODE_F1: case SDL_SCANCODE_X: return Key::kBack;
+            default: return {};
+        }
+    }
+    if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+        switch (event.gbutton.button) {
+            case SDL_GAMEPAD_BUTTON_DPAD_UP: return Key::kUp;
+            case SDL_GAMEPAD_BUTTON_DPAD_DOWN: return Key::kDown;
+            case SDL_GAMEPAD_BUTTON_DPAD_LEFT: return Key::kLeft;
+            case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: return Key::kRight;
+            case SDL_GAMEPAD_BUTTON_SOUTH: return Key::kConfirm;
+            case SDL_GAMEPAD_BUTTON_EAST: case SDL_GAMEPAD_BUTTON_RIGHT_STICK: return Key::kBack;
+            default: return {};
+        }
+    }
+    return {};
 }
 
 // ---- the player's copy of the game --------------------------------------------------------------
@@ -211,9 +265,16 @@ fs::path find_game(SDL_Window* window, const Options& o, const fs::path& data) {
 bdu2005::Audio* g_audio = nullptr;  // the kernel's sink is a plain function
 
 int play(const Options& o, const fs::path& disc, const fs::path& data) {
-    bdu2005::Session session({.disc = disc, .memstick = data / "ms0", .cheats = o.cheats});
+    const bool testing = o.frames > 0 || !o.remote.empty();
+    const fs::path settings_file = data / "settings.txt";
+    bdu2005::Settings settings;
+    if (!testing) settings.load(settings_file);
+    bdu2005::Screen::Options screen_options = o.screen;
+    if (o.screen.scale == 0) screen_options.scale = settings.scale;
+
+    bdu2005::Session session({.disc = disc, .memstick = data / "ms0", .debug_memstick = data / "ms0_debug", .debug = o.debug});
     session.kernel().set_movie_decoder(bdu2005::make_system_movie_decoder());
-    const auto screen = bdu2005::Screen::create(session, o.screen);
+    const auto screen = bdu2005::Screen::create(session, screen_options);
     SDL_Window* window = screen->window();
     bdu2005::Audio audio;
     g_audio = &audio;
@@ -221,12 +282,37 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         session.kernel().set_audio_sink([](const std::int16_t* samples, std::uint32_t frames) { g_audio->play(samples, frames); });
 
     bdu2005::Remote remote(o.remote, session.runtime(), [&](const fs::path& file) { screen->capture(file); });
-    const bool testing = o.frames > 0 || !o.remote.empty();
     SDL_Gamepad* gamepad = nullptr;
     bool running = true;
-    bool fullscreen = false;
     bdu2005::RateGovernor governor;
+    bdu2005::Overlay overlay;
+    bdu2005::OptionsMenu options;
+    bdu2005::KonamiCode konami;
+    bdu2005::MenuDetector menus;
+    std::uint32_t buttons_before = 0;
+    std::uint32_t ignored = 0;  // buttons the game must not see until they are released
+    int fps = 0;
+    int speed = 100;
+    const auto set_title = [&] { SDL_SetWindowTitle(window, session.debug() ? "bdu2005 [DEBUG]" : "bdu2005"); };
+    const auto apply = [&] {
+        screen->set_scale(settings.scale);
+        SDL_SetWindowFullscreen(window, settings.fullscreen);
+        if (!testing) settings.save(settings_file);
+    };
+    const auto show_overlay = [&] {
+        if (overlay.update({settings, screen->scale(), screen->max_scale(), fps, speed, session.debug()}))
+            screen->set_overlay(overlay.picture());
+    };
+    const auto show_menu = [&](bool open) {
+        if (open) overlay.open();
+        else overlay.close();
+        audio.set_paused(open);
+    };
+    if (settings.fullscreen) SDL_SetWindowFullscreen(window, true);
+    set_title();
+    if (!testing) overlay.say("F1: settings", 300);
     int frame = 0;
+    int window_frame = 0;  // the first of those measured together
     int late = 0;  // frames that took longer than one vblank
     int shown_flips = 0;
     double busiest = 0;
@@ -237,12 +323,35 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) running = false;
             if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+                if (event.key.scancode == SDL_SCANCODE_F1 && !overlay.is_open()) {
+                    show_menu(true);
+                    continue;
+                }
                 const bool alt_enter = event.key.scancode == SDL_SCANCODE_RETURN && (event.key.mod & SDL_KMOD_ALT) != 0;
-                if (event.key.scancode == SDL_SCANCODE_F11 || alt_enter) SDL_SetWindowFullscreen(window, fullscreen = !fullscreen);
-                if (event.key.scancode == SDL_SCANCODE_F10 && o.cheats) bdu2005::skip_module(session.runtime().memory());
-                if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
-                    if (fullscreen) SDL_SetWindowFullscreen(window, fullscreen = false);
-                    else running = false;
+                if (event.key.scancode == SDL_SCANCODE_F11 || alt_enter) {
+                    settings.fullscreen = !settings.fullscreen;
+                    apply();
+                    continue;
+                }
+                if (event.key.scancode == SDL_SCANCODE_F10) session.skip_module();
+                if (event.key.scancode == SDL_SCANCODE_ESCAPE && !overlay.is_open()) {
+                    if (settings.fullscreen) {
+                        settings.fullscreen = false;
+                        apply();
+                    } else {
+                        running = false;
+                    }
+                }
+            }
+            if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK && !overlay.is_open()) {
+                show_menu(true);
+                continue;
+            }
+            if (overlay.is_open()) {
+                if (const auto key = menu_key(event); key && overlay.press(*key, settings, screen->max_scale())) apply();
+                if (!overlay.is_open()) {
+                    show_menu(false);
+                    ignored = ~0u;  // the button that closed the menu is not for the game
                 }
             }
             if (event.type == SDL_EVENT_AUDIO_DEVICE_ADDED) audio.connect();
@@ -258,13 +367,39 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             if (!remote.next(pad)) break;
             next += Clock::now() - asked;  // the wait for a command is not the game's fault
         }
+        if (overlay.is_open()) {
+            show_overlay();
+            screen->present();
+            SDL_Delay(16);
+            next = window_start = Clock::now();
+            window_frame = frame;
+            shown_flips = static_cast<int>(session.kernel().display().flips);
+            continue;
+        }
+        if (!session.debug() && pad.buttons != buttons_before &&
+            konami.feed(pad.buttons, pad.buttons == 0 || menus.in_menu(session.runtime().memory()))) {
+            session.enable_debug();
+            audio.chime();
+            overlay.say("DEBUG MODE: separate saves, F10 defuses a module", 360);
+            set_title();
+            std::cerr << "[app] debug mode, saves in " << to_utf8(data / "ms0_debug") << std::endl;
+            ignored |= pad.buttons;  // the last Cross would choose something in the menu
+        }
+        buttons_before = pad.buttons;
+        ignored &= pad.buttons;
+        pad.buttons &= ~ignored;
+        if (const auto change = options.update(session.runtime().memory(), pad.buttons, option_rows(settings, *screen));
+            change && settings.change(kOptionRows.at(change->row), change->by, screen->max_scale()))
+            apply();
         session.kernel().set_pad(pad.buttons, pad.x, pad.y);
 
         const auto began = Clock::now();
         const bool alive = session.frame(o.fast ? 1000.0 : 40.0);
         bdu2005::set_game_rate(session.runtime().memory(),
-                               governor.update(o.rate, std::chrono::duration<double, std::milli>(Clock::now() - began).count(),
+                               governor.update(o.rate.value_or(settings.rate), std::chrono::duration<double, std::milli>(Clock::now() - began).count(),
                                                session.kernel().display().flips));
+        overlay.tick();
+        show_overlay();
         screen->present();
         ++frame;
         const double took = std::chrono::duration<double, std::milli>(Clock::now() - began).count();
@@ -277,15 +412,17 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             show_error(window, "The game stopped: " + session.kernel().halt_reason());
             return 1;
         }
-        if (frame % 60 == 0) {
+        if (frame - window_frame >= 60) {
+            window_frame = frame;
             const auto now = Clock::now();
             const double seconds = std::chrono::duration<double>(now - window_start).count();
             const int flips = static_cast<int>(session.kernel().display().flips);
-            const int fps = static_cast<int>((flips - shown_flips) / seconds + 0.5);
+            fps = static_cast<int>((flips - shown_flips) / seconds + 0.5);
             shown_flips = flips;
+            speed = static_cast<int>(6000 / 59.94 / seconds + 0.5);
             window_start = now;
             if (testing)
-                std::cout << "[frame " << frame << "] speed=" << static_cast<int>(6000 / 59.94 / seconds + 0.5) << "% game_fps=" << fps
+                std::cout << "[frame " << frame << "] speed=" << speed << "% game_fps=" << fps
                           << " worst_ms=" << busiest << " late=" << late << " skipped=" << screen->skipped()
                           << " audio_gaps=" << audio.gaps() << " audio_ms=" << audio.reserve_ms() << std::endl;
             busiest = 0;
@@ -326,7 +463,7 @@ int main(int argc, char** argv) {
     std::cout << "bdu2005 " << bdu2005::version() << std::endl;
     Options options;
     if (!parse(argc, argv, options)) {
-        std::cerr << "usage: bdu2005 [game.iso] [--data folder] [--scale n] [--software] [--fps auto|30|60] [--cheats]\n"
+        std::cerr << "usage: bdu2005 [game.iso] [--data folder] [--scale n] [--software] [--fps auto|30|60] [--debug]\n"
                      "tests: --frames n [--hidden] [--fast] [--disc folder] [--dump prefix] [--dump-every n] [--press frame:hex:length] [--remote file] [--threads 0]\n";
         return 2;
     }

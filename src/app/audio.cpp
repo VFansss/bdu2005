@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <vector>
 
@@ -60,7 +61,30 @@ void Audio::play(const std::int16_t* samples, std::uint32_t frames) {
     double speed = 1.0 + std::clamp((level_ms_ - kTargetMs) / kTargetMs * 0.01, -kMaximumBend, kMaximumBend);
     if (level_ms_ < kScarceMs) speed = std::max(kSlowest, speed - (kScarceMs - level_ms_) / kScarceMs * 0.25);
     SDL_SetAudioStreamFrequencyRatio(stream_, static_cast<float>(speed));
-    SDL_PutAudioStreamData(stream_, samples, static_cast<int>(frames * kBytesPerFrame));
+    if (chime_.empty()) {
+        SDL_PutAudioStreamData(stream_, samples, static_cast<int>(frames * kBytesPerFrame));
+        return;
+    }
+    std::vector<std::int16_t> mixed(samples, samples + static_cast<std::size_t>(frames) * 2);
+    const std::size_t count = std::min<std::size_t>(chime_.size(), frames);
+    for (std::size_t i = 0; i < count * 2; ++i)
+        mixed[i] = static_cast<std::int16_t>(std::clamp(mixed[i] / 2 + chime_[i / 2], -32768, 32767));
+    chime_.erase(chime_.begin(), chime_.begin() + static_cast<std::ptrdiff_t>(count));
+    SDL_PutAudioStreamData(stream_, mixed.data(), static_cast<int>(frames * kBytesPerFrame));
+}
+
+// The same notes as hell2k (C5, E5, G5, C6). Mixed with the game's sound: queued after it, they would
+// overfill the reserve.
+void Audio::chime() {
+    constexpr int kNote = kRate * 85 / 1000;
+    chime_.clear();
+    for (const double pitch : {523.25, 659.25, 783.99, 1046.50}) {
+        for (int i = 0; i < kNote; ++i) {
+            const double t = 2 * 3.141592653589793 * pitch * i / kRate;
+            const double volume = i < 160 ? i / 160.0 : std::exp(-5.0 * i / kNote);
+            chime_.push_back(static_cast<std::int16_t>((std::sin(t) * 0.7 + std::sin(2 * t) * 0.3) * volume * 12000));
+        }
+    }
 }
 
 void Audio::set_paused(bool paused) {

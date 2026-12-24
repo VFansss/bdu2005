@@ -12,12 +12,12 @@
 <body data-state="loading">
 <header>
   <h1>bdu<span>2005</span></h1>
-  <p id="readout" aria-live="off"></p>
 </header>
 
 <main>
   <div id="stage">
     <canvas id="canvas" width="480" height="272" tabindex="0" aria-label="Game screen"></canvas>
+    <p id="readout" aria-live="off" hidden></p>
 
     <section id="panel" aria-labelledby="panel-title">
       <h2 id="panel-title">Bring your own bomb</h2>
@@ -63,16 +63,23 @@
   <div id="tools">
     <label>Resolution
       <select id="scale">
-        <option value="0">Fit the screen</option><option value="1">1x (PSP)</option><option value="2">2x</option>
-        <option value="3">3x</option><option value="4">4x</option>
+        <option value="0">Fit the screen</option><option value="1">x1 (480 x 272, PSP)</option><option value="2">x2 (960 x 544)</option>
+        <option value="3">x3 (1440 x 816)</option><option value="4">x4 (1920 x 1088)</option>
       </select>
     </label>
     <label>Frame rate
-      <select id="rate"><option value="0">Automatic</option><option value="60">60</option><option value="30">30 (PSP)</option></select>
+      <select id="rate"><option value="0">Automatic</option><option value="30">30 FPS (PSP)</option><option value="60">60 FPS</option></select>
     </label>
     <button id="mute" aria-pressed="false">Sound on</button>
     <button id="skip" hidden>Defuse this module (F10)</button>
     <button id="full">Full screen (F11)</button>
+  </div>
+
+  <div id="options">
+    <label><input id="counter" type="checkbox"> <span>FPS counter</span></label>
+    <label><input id="jit" type="checkbox"> <span>JIT <small>Translates the game to WebAssembly. Slower without.</small></span></label>
+    <label><input id="debug" type="checkbox"> <span>Debug mode <small>Own saves, and F10 defuses a module.</small></span></label>
+    <p id="debug-message" role="status"></p>
   </div>
 
   <details>

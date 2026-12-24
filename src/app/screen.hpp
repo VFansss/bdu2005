@@ -1,8 +1,10 @@
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <vector>
 
 struct SDL_Window;
 
@@ -30,6 +32,14 @@ public:
     virtual void present() = 0;
     /// Writes the current picture to a PPM file, for tests.
     virtual void capture(const std::filesystem::path& file) = 0;
+
+    /// Shown over the game from the next picture on: RGBA, 480x272, or null for nothing.
+    virtual void set_overlay(const std::vector<std::uint8_t>* rgba) = 0;
+    /// Internal resolution in PSP screens, 0 as in Options.
+    virtual void set_scale(int scale) = 0;
+    [[nodiscard]] virtual int scale() const = 0;
+    /// 1 where the resolution cannot change.
+    [[nodiscard]] virtual int max_scale() const = 0;
 
     /// Pictures that were not shown because drawing was late.
     [[nodiscard]] int skipped() const { return skipped_; }

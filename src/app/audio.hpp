@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 struct SDL_AudioStream;
 
@@ -20,6 +21,8 @@ public:
     void connect();
     void play(const std::int16_t* samples, std::uint32_t frames);
     void set_paused(bool paused);
+    /// Four rising notes over the game: debug mode has started.
+    void chime();
 
     /// Times the reserve ran out while playing: each one could be heard.
     [[nodiscard]] int gaps() const { return gaps_; }
@@ -30,6 +33,7 @@ private:
     void refill();
 
     SDL_AudioStream* stream_ = nullptr;
+    std::vector<std::int16_t> chime_;  // what is left to play, one channel
     int gaps_ = 0;
     double level_ms_ = 0;
     bool primed_ = false;

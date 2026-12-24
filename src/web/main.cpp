@@ -1,7 +1,6 @@
 // The game in a web page. The page (web/app.js) owns the player's disc image, input and sound; this program
 // asks it for pieces of the disc and hands it sound. The picture goes to #canvas with WebGL 2.
 // Threads and context set up as in hell2k's src/host/main.cpp.
-#include "cheats.hpp"
 #include "frame_rate.hpp"
 #include "session.hpp"
 #include "version.hpp"
@@ -134,10 +133,10 @@ void tick() {
 extern "C" {
 
 /// The page has written BOOT.BIN and the list of files. Returns 0 when the game cannot start.
-EMSCRIPTEN_KEEPALIVE int bdu_start(int webgl, int threaded, int cheats, int jit) {
+EMSCRIPTEN_KEEPALIVE int bdu_start(int webgl, int threaded, int debug, int jit) {
     try {
         g.session = std::make_unique<bdu2005::Session>(bdu2005::Session::Config{
-            .disc = "/disc", .memstick = "/bdu2005/ms0", .cheats = cheats != 0, .jit = jit != 0, .manifest = "/disc.manifest"});
+            .disc = "/disc", .memstick = "/bdu2005/ms0", .debug_memstick = "/bdu2005/ms0_debug", .debug = debug != 0, .jit = jit != 0, .manifest = "/disc.manifest"});
     } catch (const std::exception& e) {
         EM_ASM({ Module.onGameStopped(UTF8ToString($0)); }, e.what());
         return 0;
@@ -167,7 +166,16 @@ EMSCRIPTEN_KEEPALIVE void bdu_rate(int rate) {
 }
 
 EMSCRIPTEN_KEEPALIVE void bdu_skip_module() {
-    if (g.session) bdu2005::skip_module(g.session->runtime().memory());
+    if (g.session) g.session->skip_module();
+}
+
+/// From now until the page is reloaded.
+EMSCRIPTEN_KEEPALIVE void bdu_debug() {
+    if (g.session) g.session->enable_debug();
+}
+
+EMSCRIPTEN_KEEPALIVE void bdu_jit(int on) {
+    if (g.session) g.session->set_jit(on != 0);
 }
 
 }  // extern "C"

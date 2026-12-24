@@ -96,6 +96,7 @@ public:
                 return;
             }
             std::cerr << "[video] " << reinterpret_cast<const char*>(glGetString(GL_RENDERER)) << '\n';
+            max_scale_ = renderer_->max_render_scale();
             apply_scale();
         };
         if (options.threads) {
@@ -135,6 +136,17 @@ public:
         });
     }
 
+    void set_overlay(const std::vector<std::uint8_t>* rgba) override {
+        if (rgba == nullptr && !overlay_) return;
+        overlay_ = rgba != nullptr;
+        worker_.post([this, copy = rgba != nullptr ? *rgba : std::vector<std::uint8_t>()] {
+            renderer_->set_top_banner(copy.empty() ? nullptr : copy.data(), kWidth, kHeight);
+        });
+    }
+    void set_scale(int scale) override { fixed_scale_ = scale; }
+    [[nodiscard]] int scale() const override { return scale_; }
+    [[nodiscard]] int max_scale() const override { return max_scale_; }
+
     void capture(const std::filesystem::path& file) override {
         const auto& d = session_.kernel().display();
         worker_.call([&] {
@@ -173,8 +185,10 @@ private:
 
     void apply_scale() {
         const int needed = std::max((width_.load() + kWidth - 1) / kWidth, (height_.load() + kHeight - 1) / kHeight);
-        const int scale = std::clamp(fixed_scale_ > 0 ? fixed_scale_ : needed, 1, std::min(8, renderer_->max_render_scale()));
+        const int fixed = fixed_scale_;
+        const int scale = std::clamp(fixed > 0 ? fixed : needed, 1, max_scale_.load());
         if (scale != renderer_->render_scale()) renderer_->set_render_scale(scale);
+        scale_ = scale;
     }
 
     GlTarget target_;
@@ -186,7 +200,10 @@ private:
     std::atomic<int> width_{kWidth};
     std::atomic<int> height_{kHeight};
     std::atomic<int> waiting_{0};
-    int fixed_scale_;
+    std::atomic<int> fixed_scale_;
+    std::atomic<int> scale_{1};
+    std::atomic<int> max_scale_{1};
+    bool overlay_ = false;
 };
 
 /// The emulated graphics chip draws in memory; the window only shows the result.
@@ -205,6 +222,9 @@ public:
         }
         SDL_SetRenderLogicalPresentation(renderer_, kWidth, kHeight, SDL_LOGICAL_PRESENTATION_LETTERBOX);
         SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_LINEAR);
+        overlay_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, kWidth, kHeight);
+        SDL_SetTextureBlendMode(overlay_, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(overlay_, SDL_SCALEMODE_NEAREST);
         std::cerr << "[video] software, shown with " << SDL_GetRendererName(renderer_) << '\n';
         if (options.threads) worker_.start([] {});
     }
@@ -237,12 +257,26 @@ public:
         SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
         SDL_RenderClear(renderer_);
         SDL_RenderTexture(renderer_, texture_, nullptr, nullptr);
+        if (!over_.empty()) SDL_RenderTexture(renderer_, overlay_, nullptr, nullptr);
         SDL_RenderPresent(renderer_);
     }
+
+    void set_overlay(const std::vector<std::uint8_t>* rgba) override {
+        if (rgba == nullptr) over_.clear();
+        else over_ = *rgba;
+        if (!over_.empty()) SDL_UpdateTexture(overlay_, nullptr, over_.data(), kWidth * 4);
+    }
+    void set_scale(int) override {}
+    [[nodiscard]] int scale() const override { return 1; }
+    [[nodiscard]] int max_scale() const override { return 1; }
 
     void capture(const std::filesystem::path& file) override {
         std::vector<std::uint8_t> rgba(kWidth * kHeight * 4);
         worker_.call([&] { session_.kernel().read_framebuffer(rgba.data()); });
+        for (std::size_t i = 0; i < over_.size(); ++i) {
+            const int alpha = over_[i | 3];
+            rgba[i] = static_cast<std::uint8_t>((over_[i] * alpha + rgba[i] * (255 - alpha)) / 255);
+        }
         write_ppm(file, kWidth, kHeight, rgba);
     }
 
@@ -252,6 +286,8 @@ private:
     SDL_Window* window_;
     SDL_Renderer* renderer_ = nullptr;
     SDL_Texture* texture_ = nullptr;
+    SDL_Texture* overlay_ = nullptr;
+    std::vector<std::uint8_t> over_;  // what overlay_ shows; empty: nothing
     std::vector<std::uint8_t> drawing_ = std::vector<std::uint8_t>(kWidth * kHeight * 4);
     std::vector<std::uint8_t> shown_ = std::vector<std::uint8_t>(kWidth * kHeight * 4);
     std::mutex mutex_;

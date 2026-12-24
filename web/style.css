@@ -11,7 +11,7 @@ header, main, footer { width: min(100% - 24px, 1100px, 150vh); margin-inline: au
 header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-block: 14px 10px; }
 h1 { margin: 0; font-size: 1.7rem; letter-spacing: -.03em; }
 h1 span { color: var(--fuse); }
-#readout { margin: 0; color: var(--ready); font: 600 .9rem ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+#readout { position: absolute; top: 4px; left: 50%; translate: -50%; margin: 0; padding: 0 8px; border-radius: 4px; background: #101218b0; pointer-events: none; color: var(--ready); font: 600 .9rem ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
 
 #stage { position: relative; aspect-ratio: 480 / 272; background: #000; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; container-type: size; }
 canvas { display: block; width: 100%; height: 100%; outline: none; }
@@ -42,6 +42,12 @@ button.main { min-width: 170px; min-height: 48px; background: var(--button); bor
 #tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 0; }
 #tools label { display: flex; align-items: center; gap: 8px; color: var(--quiet); font-size: .9rem; }
 #full { margin-left: auto; }
+#options { display: flex; flex-wrap: wrap; gap: 6px 24px; padding: 0 0 14px; font-size: .9rem; }
+#options label { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
+#options small { color: var(--quiet); }
+#options p { flex-basis: 100%; margin: 0; color: var(--fuse); }
+#options p:empty { display: none; }
+input[type="checkbox"] { accent-color: var(--button); }
 details { border-top: 1px solid var(--line); padding: 10px 0; }
 summary { cursor: pointer; font-weight: 600; }
 details .row { justify-content: flex-start; }

@@ -25,7 +25,7 @@ namespace bdu2005 {
 /// frame, so a tester looks at a picture, decides, and sends the next command:
 ///   run FRAMES | press HEX FRAMES [FRAMES AFTER] | stick X Y FRAMES | hold HEX (0 lets go)
 ///   shot FILE | peek HEX WORDS | poke HEX HEX | poke8 HEX HEX | freeze HEX HEX (at every frame) | save-ram FILE | say TEXT | quit | profile start | profile stop
-///   skip-module (with --cheats 1)
+///   skip-module
 class Remote {
 public:
     Remote(std::filesystem::path file, psprecomp::Runtime& runtime,

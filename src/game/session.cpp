@@ -2,6 +2,7 @@
 #include "session.hpp"
 
 #include "cheats.hpp"
+#include "options_menu.hpp"
 #include "smart_bomb.hpp"
 
 #include "jit_engine.hpp"
@@ -33,7 +34,7 @@ void dispatch_import(psprecomp::Runtime& rt, psprecomp::AllegrexContext& ctx) {
 
 }  // namespace
 
-Session::Session(const Config& config) : runtime_(std::make_unique<psprecomp::Runtime>()) {
+Session::Session(const Config& config) : runtime_(std::make_unique<psprecomp::Runtime>()), config_(config) {
     auto& rt = *runtime_;
     const auto path = config.disc / "PSP_GAME" / "SYSDIR" / "BOOT.BIN";
     if (!std::filesystem::is_regular_file(path)) throw std::runtime_error("BOOT.BIN not found in " + config.disc.string());
@@ -58,27 +59,44 @@ Session::Session(const Config& config) : runtime_(std::make_unique<psprecomp::Ru
         g_imports[import.stub_address] = {import.library, import.nid};
         rt.register_function(import.stub_address, &dispatch_import, import.library + ":" + psprecomp::hex32(import.nid));
     }
-    translating_ = config.jit && regionjit::available();
     pspvjit::reset_jit();
-    pspvjit::set_jit_enabled(config.jit && !translating_);
-    psprecomp::set_runtime_missing_code_handler(translating_ ? &regionjit::run : &pspvjit::execute_jit_or_interpret);
+    set_jit(config.jit);
 
     std::filesystem::create_directories(config.memstick);
     kernel_ = std::make_unique<pspweb::Kernel>(rt);
     kernel_->reserve(start, end - start, "module:" + module->name);
-    if (config.cheats) {
-        if (!install_cheats(rt.memory())) throw std::runtime_error("the cheats do not know this executable");
-        kernel_->reserve(kCheatMemory, kCheatMemorySize, "cheats");
-    }
+    // Always prepared, because debug mode may start later and code must not change once it has run.
+    cheats_ready_ = install_cheats(rt.memory());
+    if (cheats_ready_) kernel_->reserve(kCheatMemory, kCheatMemorySize, "cheats");
+    kernel_->reserve(kOptionsMemory, kOptionsMemorySize, "options");
     kernel_->set_roots(config.disc, config.memstick);
+    if (config.debug) enable_debug();
     if (!config.manifest.empty() && !kernel_->enable_webfs(config.manifest.string(), "disc"))
         throw std::runtime_error("the list of the disc's files is missing");
     kernel_->add_main_module(*module, start, end - start);
     kernel_->install(imports);
     install_smart_bomb(rt);
     // After every host function is registered: translated code has to stop at them.
-    if (translating_) regionjit::start(rt, {.code_start = start, .code_end = end, .background = config.jit_in_background});
+    if (regionjit::available()) regionjit::start(rt, {.code_start = start, .code_end = end, .background = config.jit_in_background});
     kernel_->boot(elf.runtime_entry(base), module->gp, kGuestPath);
+}
+
+void Session::enable_debug() {
+    if (debug_) return;
+    debug_ = true;
+    if (config_.debug_memstick.empty()) return;
+    std::filesystem::create_directories(config_.debug_memstick);
+    kernel_->set_roots(config_.disc, config_.debug_memstick);
+}
+
+void Session::skip_module() {
+    if (debug_ && cheats_ready_) bdu2005::skip_module(runtime_->memory());
+}
+
+void Session::set_jit(bool on) {
+    translating_ = on && regionjit::available();
+    pspvjit::set_jit_enabled(on && !translating_);
+    psprecomp::set_runtime_missing_code_handler(translating_ ? &regionjit::run : &pspvjit::execute_jit_or_interpret);
 }
 
 bool Session::frame(double budget_ms) {

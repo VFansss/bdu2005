@@ -22,6 +22,7 @@ Rules for contributors and coding agents.
 ## 3. Knowledge base
 - Read `docs/LEARNINGS.md` before investigating a problem. Add significant challenges and decisions in the commit that settles them, written so that other projects can use them.
 - Keep `DIARY.md` current during long work, about every 15 minutes: progress, stumbles and how it went, in plain words.
+- Add every feature the owner asks for to `docs/FEATURES.md`: the feature as title, then its criteria, its details and how it is made. Update the entry when any of them changes.
 - Put next steps and problems you notice but do not fix in `docs/BACKLOG.md`. Delete finished items.
 - When known, document the save format in `docs/SAVEDATA.md` and the status of each part of the game in `docs/COMPATIBILITY.md`.
 - Documents live in `docs/` or in the root.

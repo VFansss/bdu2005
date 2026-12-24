@@ -1,6 +1,8 @@
 // The answers Smart Bomb gets from src/game/, on an empty machine: no game data.
 #include "cheats.hpp"
+#include "debug_mode.hpp"
 #include "frame_rate.hpp"
+#include "options_menu.hpp"
 #include "smart_bomb.hpp"
 
 #include "psprecomp/runtime.hpp"
@@ -8,6 +10,8 @@
 #include <cstdint>
 #include <initializer_list>
 #include <iostream>
+#include <string>
+#include <utility>
 
 namespace {
 
@@ -138,6 +142,70 @@ int main() {
     memory.store32(0x0881B454, 0xAFB00054);
     check(bdu2005::install_cheats(memory), "known code is accepted");
     check(memory.load32(0x0881FABC) == 0x0A200080, "the update goes through the cheat");  // j 0x08800200
+
+    // Debug mode: the code counts only in the menus, which their music gives away.
+    const auto enter = [](bdu2005::KonamiCode& code, std::initializer_list<std::uint32_t> buttons, bool in_menu) {
+        bool done = false;
+        for (const std::uint32_t button : buttons) {
+            done = code.feed(button, in_menu);
+            code.feed(0, in_menu);
+        }
+        return done;
+    };
+    bdu2005::KonamiCode code;
+    check(enter(code, {0x10, 0x10, 0x40, 0x40, 0x80, 0x20, 0x80, 0x20, 0x2000, 0x4000}, true), "the code works");
+    check(enter(code, {0x10, 0x10, 0x10, 0x40, 0x40, 0x80, 0x20, 0x80, 0x20, 0x2000, 0x4000}, true), "also after one more up");
+    check(!enter(code, {0x10, 0x10, 0x40, 0x40, 0x20, 0x80, 0x80, 0x20, 0x2000, 0x4000}, true), "a wrong order does not");
+    check(!enter(code, {0x10, 0x10, 0x40, 0x40, 0x80, 0x20, 0x80, 0x20, 0x2000, 0x4000}, false), "nor outside the menus");
+    bdu2005::MenuDetector detector;
+    check(!detector.in_menu(memory), "no music, no menu");
+    constexpr std::uint32_t kMusic = 0x08D82860;
+    memory.store32(kMusic, 0x4CE09CCE);
+    memory.store32(kMusic + 0x14, 0x0898C188);
+    memory.store32(kMusic + 0x68, 44100);
+    check(!detector.in_menu(memory), "music that does not play is a bomb");
+    memory.store32(kMusic + 0x18, 2);
+    check(detector.in_menu(memory), "music that plays is a menu");
+
+    // The settings in the game's OPTIONS menu: a menu with AUDIO and HIGH SCORES, as the game leaves it in memory.
+    constexpr std::uint32_t kMenu = 0x08C20F6C, kMenuData = 0x08C20FC0, kEntrySize = 0x1B8;
+    const auto entry = [&](std::uint32_t i) { return kMenuData + 8 + i * kEntrySize; };
+    memory.store32(kMenu + 0x20, 0x089864D0);
+    memory.store32(kMenu + 0x24, kMenuData);
+    memory.store32(kMenuData, 0x298DBD30);
+    for (std::uint32_t i = 0; i < 2; ++i) {
+        memory.store32(entry(i) + 8, i == 0 ? 0x2BDFF636 : 0x509F2961);
+        memory.store32(kMenuData + 0x7C64 + i * 4, entry(i));
+    }
+    memory.store32(kMenuData + 0x7D20, 2);
+    memory.store32(kMenuData + 0x7D24, 2);
+    bdu2005::OptionsMenu options;
+    const auto frame = [&](std::uint32_t buttons, const char* text = "ONE OFF") {
+        const auto change = options.update(memory, buttons, {{text}, {"SECOND LINE", false}, {"TWO"}});
+        return std::pair{change, buttons};
+    };
+    for (int i = 0; i < 60; ++i) frame(0);
+    check(memory.load32(kMenuData + 0x7D20) == 5 && memory.load32(kMenuData + 0x7D24) == 5, "the rows are added once");
+    const std::uint32_t one = memory.load32(entry(2) + 8), two = memory.load32(entry(4) + 8);
+    check(memory.load32(entry(1) + 0x16C) == one && memory.load32(entry(2) + 0x168) == 0x509F2961, "below HIGH SCORES");
+    check(memory.load32(entry(2) + 0x16C) == two && memory.load32(entry(4) + 0x168) == one, "the second line is not a stop");
+    const auto shown = [&] {
+        const std::uint32_t table = memory.load32(0x08982E84);
+        std::string text;
+        for (std::uint32_t at = table + 8 + memory.load32(table + 4) * 8 + memory.load32(table + 12); memory.load8(at) != 0; ++at)
+            text += static_cast<char>(memory.load8(at));
+        return text;
+    };
+    check(shown() == "ONE OFF", "the game finds the text");
+    check(frame(0x4000).second == 0x4000, "Cross on AUDIO is the game's");
+    frame(0);
+    memory.store32(kMenuData + 0x7D3C, 4);
+    const auto pressed = frame(0x4040, "ONE ON");
+    check(pressed.first && pressed.first->row == 2 && pressed.first->by == 1 && pressed.second == 0x40, "Cross on a row is ours");
+    check(shown() == "ONE ON", "a new value shows");
+    check(!frame(0x4000).first && frame(0x4000).second == 0, "and counts once while held");
+    memory.store32(kMenuData, 0x12345678);
+    check(!frame(0).first && frame(0x4000).second == 0x4000, "other menus are left alone");
 
     // The frame rate: 60 only while the computer keeps up.
     using bdu2005::RateMode;
