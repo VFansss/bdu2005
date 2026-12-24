@@ -123,6 +123,8 @@ void Session::set_pad(const Pad& pad) {
 bool Session::frame(double budget_ms) {
     if (debug_ && cheats_ready_) open_everything(runtime_->memory());
     const bool alive = kernel_->frame(budget_ms);
+    constexpr int kMoviePause = 30;
+    movie_left_ = take_movie_picture() ? kMoviePause : std::max(0, movie_left_ - 1);
     if (translating_) regionjit::compile_pending();
     return alive;
 }

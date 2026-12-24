@@ -78,12 +78,12 @@ Criteria:
 - A file says what each minigame shows.
 - Using real buttons (gamepad or keyboard) hides them all. On Android HOLD MENU and the frame rate stay. A touch anywhere else brings them back.
 - Only where the picture itself can be touched (menus, the choice of a module, and the minigames of "Touching the game"), four taps on it, without using a button in between, make them fade away: START stays, with HOLD MENU and the frame rate. A small hand at the top left brings the others back for good. In the other minigames they come back by themselves, and go away again after them. So the player also learns which minigames can be touched.
-- In the scenes that the game draws between bombs there is only SKIP, in the place of START, where it covers nothing. It is Start, which skips them on the PSP too.
+- In the movies at the start, and in the scenes that the game draws between bombs, there is only SKIP, in the place of START, where it covers nothing. It is Start, which skips them on the PSP too.
 - Android: the frame rate and the amount of translated code are at the top, as in hell2k. FPS COUNTER in the OPTIONS menu hides them.
 
 How it is made:
 - `config/controls.json`: `always`, `menus` (also pauses), `scenes`, `touch` (where they may hide) and `minigames`, by the names of `src/game/minigames.hpp`. The first list comes from the texts of the game's own tutorials. It is in the APK and beside the page.
-- The program knows the minigame from the object that the game updates (`DirectTouch::minigame`), and menus, scenes and the bomb seen from outside from the objects that exist (`src/game/game_state.cpp`).
+- The program knows the minigame from the object that the game updates (`DirectTouch::minigame`), and menus, scenes and the bomb seen from outside from the objects that exist (`src/game/game_state.cpp`). A movie file is playing while the game asks for its pictures (`Session::minigame`).
 - Android: `TouchOverlayView.java`, adapted from hell2k. In debug mode a DEFUSE button replaces L, R and SELECT together, which a minigame may hide. Web: `chooseButtons`, `showButtons` and `putAway` in `web/app.js`.
 
 ## Touching the game

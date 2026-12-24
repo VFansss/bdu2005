@@ -47,7 +47,8 @@ public:
     bool frame(double budget_ms);
 
     /// The minigame being played, or "Menu", "Bomb" or "Scene", for the buttons on the screen. See DirectTouch.
-    [[nodiscard]] std::string_view minigame() const { return touch_.minigame(); }
+    /// A movie file is a scene too: Start skips both.
+    [[nodiscard]] std::string_view minigame() const { return movie_left_ > 0 ? "Scene" : touch_.minigame(); }
 
     /// Debug mode: other saves, every mode open, and the cheats of cheats.hpp. It lasts until the end of the session, because
     /// progress made with cheats must not reach the real saves.
@@ -70,6 +71,7 @@ private:
     bool cheats_ready_ = false;
     bool debug_ = false;
     bool translating_ = false;
+    int movie_left_ = 0;   // vblanks for which the last picture of a movie counts as playing
     bool typing_ = false;  // a name, see player_name.hpp
 };
 

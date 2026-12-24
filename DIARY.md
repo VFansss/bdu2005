@@ -156,4 +156,4 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - The owner asked how one could possibly choose the modules of a bomb without buttons. By touching the bomb: the arrows, the module in the middle, or dragging it. And since the menus are few, those too, with YES and NO, the volume and the records.
 - The detonator at the end is now what it looks like: rods to pull with a finger. A bomb went from the title to "Mission Complete" without a button, except for the one that skips the scene and the modules that I did not play.
 - Trying every menu paid off. Taps were lost while a menu was still appearing, YES counted as NO, BACK did not leave the records, and on the last screen the entries were not where I thought they were.
-- During a scene all the buttons go away, and START becomes SKIP.
+- During a scene all the buttons go away, and START becomes SKIP. The owner asked for the movies at the start too: Start always skipped them, only the button was missing.

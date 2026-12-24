@@ -9,6 +9,7 @@
 #include <memory>
 #include <set>
 #include <unordered_map>
+#include <utility>
 #include <string>
 #include <string_view>
 
@@ -21,6 +22,9 @@ using Ctx = psprecomp::AllegrexContext;
 constexpr std::uint32_t kWlanOff = 0;
 constexpr std::uint32_t kDisplayModeLcd = 0;
 constexpr std::uint32_t kErrorNoAsync = 0x8002032A;
+
+constexpr std::uint32_t kMpegAvcDecode = 0x0E3C2E9D;
+bool g_movie_picture = false;
 
 constexpr std::uint32_t kIoClose = 0x810C4BC3;
 constexpr std::uint32_t kIoRead = 0x6A638D83;
@@ -141,6 +145,7 @@ bool sleep_before_read(Runtime& rt, Ctx& ctx) {
 }  // namespace
 
 void install_smart_bomb(Runtime& rt) {
+    g_movie_picture = false;
     g_reading.clear();
     g_slow_reads.clear();
     install_modules(rt);
@@ -168,6 +173,7 @@ void install_smart_bomb(Runtime& rt) {
 }
 
 void call_system(Runtime& rt, std::string_view library, std::uint32_t nid, Ctx& ctx) {
+    if (library == "sceMpeg" && nid == kMpegAvcDecode) g_movie_picture = true;
     if (library != "IoFileMgrForUser") {
         rt.invoke_import(library, nid, ctx);
         return;
@@ -184,5 +190,7 @@ void call_system(Runtime& rt, std::string_view library, std::uint32_t nid, Ctx& 
     rt.invoke_import(library, nid, ctx);
     if (nid == kIoPollAsync && ctx.gpr[2] == 0) g_reading.erase(file);  // 1 means still reading
 }
+
+bool take_movie_picture() { return std::exchange(g_movie_picture, false); }
 
 }  // namespace bdu2k5

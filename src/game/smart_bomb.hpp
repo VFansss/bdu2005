@@ -17,4 +17,7 @@ void install_smart_bomb(psprecomp::Runtime& rt);
 /// asynchronous reads, which the host reports as finished again and again.
 void call_system(psprecomp::Runtime& rt, std::string_view library, std::uint32_t nid, psprecomp::AllegrexContext& ctx);
 
+/// True once after the game has asked for a picture of a movie file.
+bool take_movie_picture();
+
 }  // namespace bdu2k5

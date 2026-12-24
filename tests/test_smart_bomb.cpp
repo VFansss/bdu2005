@@ -323,6 +323,12 @@ int main() {
     bdu2k5::call_system(rt, io, 0x6A638D83, ctx);
     check(read_from == 7 && ctx.gpr[2] == 16384 && ctx.pc == kReturn, "then it reads and returns");
 
+    check(!bdu2k5::take_movie_picture(), "no movie yet");
+    ctx = {};
+    ctx.set_gpr(31, kReturn);
+    bdu2k5::call_system(rt, "sceMpeg", 0x0E3C2E9D, ctx);
+    check(bdu2k5::take_movie_picture() && !bdu2k5::take_movie_picture(), "a picture of a movie counts once");
+
     // The cheats touch nothing unless they recognise the code.
     check(!bdu2k5::install_cheats(memory) && memory.load32(0x0881FABC) == 0, "unknown code is left alone");
     memory.store32(0x0881FABC, 0x27BDFF90);
