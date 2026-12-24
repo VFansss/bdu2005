@@ -6,6 +6,7 @@
 #include <iostream>
 #include <memory>
 #include <set>
+#include <unordered_map>
 #include <string>
 
 namespace bdu2005 {
@@ -19,11 +20,18 @@ constexpr std::uint32_t kDisplayModeLcd = 0;
 constexpr std::uint32_t kErrorNoAsync = 0x8002032A;
 
 constexpr std::uint32_t kIoClose = 0x810C4BC3;
+constexpr std::uint32_t kIoRead = 0x6A638D83;
 constexpr std::uint32_t kIoReadAsync = 0xA0B5A7C2;
 constexpr std::uint32_t kIoWaitAsync = 0xE23EEC33;
 constexpr std::uint32_t kIoPollAsync = 0x3251EA56;
 
 std::set<std::uint32_t> g_reading;  // files with an asynchronous read whose result was not collected yet
+
+struct SlowRead {
+    std::uint32_t file;
+    std::uint32_t return_address;
+};
+std::unordered_map<std::uint32_t, SlowRead> g_slow_reads;  // by stack pointer, which tells threads apart
 
 void finish(Ctx& ctx, std::uint32_t result) {
     ctx.set_gpr(2, result);
@@ -106,10 +114,32 @@ void install_clock(Runtime& rt) {
     });
 }
 
+// The game stops the music thread, then loads the next scene over the memory that thread still uses. A UMD
+// drive leaves it seconds to finish; an instant read leaves none, and the thread crashes on freed memory.
+// So the caller first sleeps as long as a drive of 8 MB/s would need (the UMD: about 1.4), then its call
+// is made again from the start and reads. True: the caller is now asleep.
+bool sleep_before_read(Runtime& rt, Ctx& ctx) {
+    constexpr std::uint32_t kBytesPerUs = 8;
+    constexpr std::uint32_t kSeekUs = 100;
+    const std::uint32_t stack = ctx.gpr[29];
+    if (const auto it = g_slow_reads.find(stack); it != g_slow_reads.end()) {
+        ctx.set_gpr(4, it->second.file);
+        ctx.set_gpr(31, it->second.return_address);
+        g_slow_reads.erase(it);
+        return false;
+    }
+    g_slow_reads[stack] = {ctx.gpr[4], ctx.gpr[31]};
+    ctx.set_gpr(4, kSeekUs + ctx.gpr[6] / kBytesPerUs);
+    ctx.set_gpr(31, ctx.pc);  // wake up on this same call
+    rt.invoke_import("ThreadManForUser", 0xCEADEB47, ctx);  // sceKernelDelayThread
+    return true;
+}
+
 }  // namespace
 
 void install_smart_bomb(Runtime& rt) {
     g_reading.clear();
+    g_slow_reads.clear();
     install_modules(rt);
     install_memory_stick(rt);
     install_clock(rt);
@@ -138,6 +168,7 @@ void call_system(Runtime& rt, std::string_view library, std::uint32_t nid, Ctx& 
         rt.invoke_import(library, nid, ctx);
         return;
     }
+    if (nid == kIoRead && sleep_before_read(rt, ctx)) return;
     const std::uint32_t file = ctx.gpr[4];
     const bool collects = nid == kIoPollAsync || nid == kIoWaitAsync;
     if (collects && !g_reading.contains(file)) {

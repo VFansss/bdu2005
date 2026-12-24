@@ -23,3 +23,9 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - Software: title screen at 30 FPS without sound gaps, close to the limit of this machine. ANGLE: same picture, cleaner edges, higher resolutions possible. Tried with Firefox's own ANGLE copied to an ignored folder; nothing of it is distributed.
 - Stumble: the GPU pictures came out black while the speed looked perfect. Only my screenshot was wrong (ES does not read back `GL_RGB`). Lesson: a good frame rate says nothing about the picture.
 - Changes to hell2k are now ordered patches, saved and applied by `build.py`.
+
+### 02:10: inside the first bomb
+- The test runner can now be driven while it runs: commands come from a text file (`--remote`), so I look at a picture, decide and press. Runs are not repeatable to the frame, so scripts written beforehand were not enough.
+- First real crash of the game: skipping the introduction with START read freed memory. The game tells the music thread to stop and immediately loads the next scene over its memory. A UMD drive needs seconds for that and the thread leaves in time; our reads were instant. Reads now cost emulated time, at about six times the speed of the real drive.
+- "Story - Bomb 1" loads: timer, score, the bomb in 3D, "Select a starting location".
+- Owner's note: this machine has no GPU. Drawing times measured here say nothing about a normal computer, so CPU and graphics are measured apart.

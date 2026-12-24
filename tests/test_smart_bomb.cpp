@@ -80,5 +80,29 @@ int main() {
     file_call(0xA0B5A7C2);
     check(file_call(0x3251EA56) == 0, "a finished read is reported");
     check(file_call(0x3251EA56) == 0x8002032A, "but only once");
+
+    // An immediate read: the caller sleeps first, then the same call is made again and reads.
+    std::uint32_t slept = 0;
+    std::uint32_t read_from = 0;
+    rt.register_hle("ThreadManForUser", 0xCEADEB47, [&](psprecomp::Runtime&, psprecomp::AllegrexContext& ctx) {
+        slept = ctx.gpr[4];
+        ctx.set_gpr(2, 0);
+        ctx.pc = ctx.gpr[31];
+    });
+    rt.register_hle(io, 0x6A638D83, [&](psprecomp::Runtime&, psprecomp::AllegrexContext& ctx) {
+        read_from = ctx.gpr[4];
+        ctx.set_gpr(2, ctx.gpr[6]);
+        ctx.pc = ctx.gpr[31];
+    });
+    constexpr std::uint32_t kStub = 0x08900000;
+    auto& ctx = rt.cpu();
+    ctx.pc = kStub;
+    ctx.set_gpr(4, 7);
+    ctx.set_gpr(6, 16384);
+    ctx.set_gpr(31, kReturn);
+    bdu2005::call_system(rt, io, 0x6A638D83, ctx);
+    check(slept > 2000 && read_from == 0 && ctx.pc == kStub, "a read takes time before anything is read");
+    bdu2005::call_system(rt, io, 0x6A638D83, ctx);
+    check(read_from == 7 && ctx.gpr[2] == 16384 && ctx.pc == kReturn, "then it reads and returns");
     return failures == 0 ? 0 : 1;
 }

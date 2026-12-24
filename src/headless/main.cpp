@@ -1,4 +1,6 @@
 // Runs the game without a window: interpreter only, software rendering, frames dumped to PPM.
+#include "input_script.hpp"
+#include "remote.hpp"
 #include "session.hpp"
 #include "version.hpp"
 
@@ -26,12 +28,6 @@ constexpr std::uint32_t kHeight = 272;
 
 using Clock = std::chrono::steady_clock;
 
-struct Press {
-    int frame;
-    int length;
-    std::uint32_t buttons;
-};
-
 struct Options {
     std::filesystem::path disc;
     std::filesystem::path memstick;
@@ -40,7 +36,8 @@ struct Options {
     int dump_every = 60;
     int seconds = 60;  // wall-clock limit, so that a stuck game never blocks a script
     bool jit = false;
-    std::vector<Press> presses;
+    bdu2005::InputScript script;
+    std::filesystem::path remote;  // file with commands, see remote.hpp
 };
 
 double ms_since(Clock::time_point from) {
@@ -58,12 +55,9 @@ bool parse(int argc, char** argv, Options& o) {
         else if (flag == "--dump-every") o.dump_every = std::stoi(value);
         else if (flag == "--seconds") o.seconds = std::stoi(value);
         else if (flag == "--jit") o.jit = value != "0";
-        else if (flag == "--press") {  // frame:buttons in hex:length
-            const auto a = value.find(':');
-            const auto b = value.rfind(':');
-            if (a == std::string::npos || a == b) return false;
-            o.presses.push_back({std::stoi(value.substr(0, a)), std::stoi(value.substr(b + 1)),
-                                 static_cast<std::uint32_t>(std::stoul(value.substr(a + 1, b - a - 1), nullptr, 16))});
+        else if (flag == "--remote") o.remote = value;
+        else if (flag == "--press") {
+            if (!o.script.add(value)) return false;
         } else {
             return false;
         }
@@ -93,6 +87,11 @@ int run(const Options& o) {
     }).detach();
 
     std::vector<std::uint8_t> rgba(kWidth * kHeight * 4);
+    const auto take_picture = [&](const std::filesystem::path& file) {
+        kernel.ge_worker().call([&] { kernel.read_framebuffer(rgba.data()); });
+        write_ppm(file, rgba);
+    };
+    bdu2005::Remote remote(o.remote, rt.memory(), take_picture);
     const auto began = Clock::now();
     auto window = began;
     double worst = 0;
@@ -100,10 +99,9 @@ int run(const Options& o) {
     int frame = 0;
     bool alive = true;
     while (alive && frame < o.frames && ms_since(began) < o.seconds * 1000.0) {
-        std::uint32_t buttons = 0;
-        for (const auto& p : o.presses)
-            if (frame >= p.frame && frame < p.frame + p.length) buttons |= p.buttons;
-        kernel.set_pad(buttons);
+        bdu2005::Pad pad = o.script.at(frame);
+        if (!o.remote.empty() && !remote.next(pad)) break;
+        kernel.set_pad(pad.buttons, pad.x, pad.y);
         const auto frame_began = Clock::now();
         alive = kernel.frame(50.0);
         worst = std::max(worst, ms_since(frame_began));
@@ -121,11 +119,11 @@ int run(const Options& o) {
             worst = 0;
         }
         if (!o.dump.empty() && (!alive || frame == o.frames || (o.dump_every > 0 && frame % o.dump_every == 0))) {
-            kernel.read_framebuffer(rgba.data());
-            write_ppm(o.dump.string() + "." + std::to_string(frame) + ".ppm", rgba);
+            take_picture(o.dump.string() + "." + std::to_string(frame) + ".ppm");
         }
     }
     finished = true;
+    if (!alive && !o.remote.empty()) remote.save_ram(o.remote.string() + ".ram");  // to see what went wrong
     std::cout << "[end] " << frame << " frames in " << ms_since(began) << " ms"
               << (alive ? "" : ", guest stopped: " + kernel.halt_reason()) << std::endl;
     const auto jit = pspvjit::jit_stats();
@@ -144,7 +142,7 @@ int main(int argc, char** argv) {
     try {
         if (!parse(argc, argv, options)) {
             std::cerr << "usage: --disc <folder> --ms <folder> [--frames n] [--seconds n] [--dump prefix]"
-                         " [--dump-every n] [--press frame:hex:length] [--jit 0|1]\n";
+                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--jit 0|1]\n";
             return 2;
         }
         return run(options);

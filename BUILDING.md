@@ -91,4 +91,6 @@ No game data is needed to build or test. Only `run headless` needs your own copy
 
 ## Looking at a headless run
 
+`--remote <file>` drives a running game: it obeys commands appended to that text file (press, wait, take a picture, read and write memory), listed in `src/headless/remote.hpp`. If the game crashes, its memory is saved beside the file.
+
 `py tools/contact_sheet.py work/frames work/sheet.png` joins the pictures into one PNG. `PSPWEB_TRACE_HLE=1` in the environment prints every system call.

@@ -54,6 +54,7 @@ Measured on 2026-12-24 on one Windows PC, WebAssembly in Node 26, one run each, 
 - **Reusable.** ANGLE from Chromium does not export the standard `egl*` functions, so SDL cannot use it; Firefox's does. It runs on Direct3D's software device, which lets a machine without a GPU test the GPU renderer.
 - **Reusable.** OpenGL ES refuses `glReadPixels` with `GL_RGB` and leaves the buffer untouched: black screenshots, correct picture. Read `GL_RGBA`.
 - **Reusable.** On Windows, `git diff` with `core.autocrlf=false` on a CRLF checkout marks every file as changed. When generating patches keep the user's setting.
+- **Reusable.** Instant file reads break games that free memory while a thread of theirs is still finishing: the disc's slowness was the protection. Symptom: a crash on overwritten objects right after a scene change, always in a sound thread. Let each synchronous read put its thread to sleep for a time proportional to its size; 8 MB/s is enough here and still much faster than a UMD.
 
 ## Decisions
 
