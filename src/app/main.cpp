@@ -1,5 +1,6 @@
 // The game in a window: SDL3 for the window, input and sound, OpenGL for the picture.
 #include "audio.hpp"
+#include "bomb_seed.hpp"
 #include "debug_mode.hpp"
 #include "frame_rate.hpp"
 #include "input_script.hpp"
@@ -71,7 +72,9 @@ struct Options {
     bdu2005::Screen::Options screen;
     std::optional<bdu2005::RateMode> rate;  // instead of the one in the settings
     bool debug = false;  // start in debug mode
+    std::optional<std::uint32_t> seed;  // the same for every bomb
     bool fast = false;   // tests: do not wait for the clock
+    bool simulated_clock = false;  // tests: equal runs, see Session::Config
     bdu2005::InputScript script;
     fs::path remote;     // file with commands, see remote.hpp
 };
@@ -83,6 +86,7 @@ bool parse(int argc, char** argv, Options& o) {
         if (flag == "--software") { o.screen.software = true; continue; }
         if (flag == "--debug") { o.debug = true; continue; }
         if (flag == "--fast") { o.fast = true; continue; }
+        if (flag == "--simulated-clock") { o.simulated_clock = o.fast = true; continue; }
         if (flag[0] != '-') { o.iso = from_utf8(argv[i]); continue; }  // a file dropped on the program
         if (++i >= argc) return false;
         const char* value = argv[i];
@@ -98,6 +102,7 @@ bool parse(int argc, char** argv, Options& o) {
             else if (rate == "auto") o.rate = bdu2005::RateMode::kAutomatic;
             else return false;
         }
+        else if (flag == "--seed") o.seed = static_cast<std::uint32_t>(std::strtoul(value, nullptr, 10));
         else if (flag == "--scale") o.screen.scale = std::atoi(value);
         else if (flag == "--threads") o.screen.threads = std::atoi(value) != 0;
         else if (flag == "--remote") o.remote = from_utf8(value);
@@ -272,7 +277,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
     bdu2005::Screen::Options screen_options = o.screen;
     if (o.screen.scale == 0) screen_options.scale = settings.scale;
 
-    bdu2005::Session session({.disc = disc, .memstick = data / "ms0", .debug_memstick = data / "ms0_debug", .debug = o.debug});
+    bdu2005::Session session({.disc = disc, .memstick = data / "ms0", .debug_memstick = data / "ms0_debug", .debug = o.debug, .seed = o.seed, .simulated_clock = o.simulated_clock});
     session.kernel().set_movie_decoder(bdu2005::make_system_movie_decoder());
     const auto screen = bdu2005::Screen::create(session, screen_options);
     SDL_Window* window = screen->window();
@@ -281,7 +286,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
     if (!o.fast)
         session.kernel().set_audio_sink([](const std::int16_t* samples, std::uint32_t frames) { g_audio->play(samples, frames); });
 
-    bdu2005::Remote remote(o.remote, session.runtime(), [&](const fs::path& file) { screen->capture(file); });
+    bdu2005::Remote remote(o.remote, session, [&](const fs::path& file) { screen->capture(file); });
     SDL_Gamepad* gamepad = nullptr;
     bool running = true;
     bdu2005::RateGovernor governor;
@@ -293,6 +298,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
     std::uint32_t ignored = 0;  // buttons the game must not see until they are released
     int fps = 0;
     int speed = 100;
+    int bombs = 0;  // those whose seed was already shown
     const auto set_title = [&] { SDL_SetWindowTitle(window, session.debug() ? "bdu2005 [DEBUG]" : "bdu2005"); };
     const auto apply = [&] {
         screen->set_scale(settings.scale);
@@ -300,7 +306,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         if (!testing) settings.save(settings_file);
     };
     const auto show_overlay = [&] {
-        if (overlay.update({settings, screen->scale(), screen->max_scale(), fps, speed, session.debug()}))
+        if (overlay.update({settings, screen->scale(), screen->max_scale(), fps, speed, session.debug(), bdu2005::bomb_seed()}))
             screen->set_overlay(overlay.picture());
     };
     const auto show_menu = [&](bool open) {
@@ -395,9 +401,15 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
 
         const auto began = Clock::now();
         const bool alive = session.frame(o.fast ? 1000.0 : 40.0);
+        const auto rate = o.rate.value_or(settings.rate);
         bdu2005::set_game_rate(session.runtime().memory(),
-                               governor.update(o.rate.value_or(settings.rate), std::chrono::duration<double, std::milli>(Clock::now() - began).count(),
+                               governor.update(rate, o.simulated_clock ? 0 : std::chrono::duration<double, std::milli>(Clock::now() - began).count(),
                                                session.kernel().display().flips));
+        if (bdu2005::bombs_started() != bombs) {
+            bombs = bdu2005::bombs_started();
+            std::cerr << "[app] bomb with seed " << *bdu2005::bomb_seed() << std::endl;
+            if (session.debug()) overlay.say("SEED " + std::to_string(*bdu2005::bomb_seed()), 360);
+        }
         overlay.tick();
         show_overlay();
         screen->present();
@@ -463,8 +475,8 @@ int main(int argc, char** argv) {
     std::cout << "bdu2005 " << bdu2005::version() << std::endl;
     Options options;
     if (!parse(argc, argv, options)) {
-        std::cerr << "usage: bdu2005 [game.iso] [--data folder] [--scale n] [--software] [--fps auto|30|60] [--debug]\n"
-                     "tests: --frames n [--hidden] [--fast] [--disc folder] [--dump prefix] [--dump-every n] [--press frame:hex:length] [--remote file] [--threads 0]\n";
+        std::cerr << "usage: bdu2005 [game.iso] [--data folder] [--scale n] [--software] [--fps auto|30|60] [--seed n] [--debug]\n"
+                     "tests: --frames n [--hidden] [--fast] [--simulated-clock] [--disc folder] [--dump prefix] [--dump-every n] [--press frame:hex:length] [--remote file] [--threads 0]\n";
         return 2;
     }
     g_silent = options.screen.hidden;

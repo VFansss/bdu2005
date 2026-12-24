@@ -1,16 +1,22 @@
 // The answers Smart Bomb gets from src/game/, on an empty machine: no game data.
+#include "bomb_seed.hpp"
 #include "cheats.hpp"
 #include "debug_mode.hpp"
 #include "frame_rate.hpp"
 #include "options_menu.hpp"
 #include "smart_bomb.hpp"
 
+#include "kernel.hpp"
+
 #include "psprecomp/runtime.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <initializer_list>
 #include <iostream>
+#include <optional>
 #include <string>
+#include <thread>
 #include <utility>
 
 namespace {
@@ -143,6 +149,41 @@ int main() {
     check(bdu2005::install_cheats(memory), "known code is accepted");
     check(memory.load32(0x0881FABC) == 0x0A200080, "the update goes through the cheat");  // j 0x08800200
 
+    // The seed of a bomb: puzzles get their own numbers, the rest of the game keeps its generator.
+    check(!bdu2005::install_bomb_seed(rt, 1234) && !rt.has_function(0x0886ECB8), "unknown code keeps its random numbers");
+    for (const auto& [address, instruction] : {std::pair{0x0886ECB8u, 0x27BDFFF0u}, {0x0886ECBCu, 0x3C040898u}, {0x0886C444u, 0x27BDFFF0u},
+                                               {0x0886C448u, 0xAFBF0000u}, {0x08816710u, 0x8C8420A0u}, {0x08816714u, 0x34020001u},
+                                               {0x08816290u, 0x8C8420A0u}, {0x08816294u, 0x34020001u}})
+        memory.store32(address, instruction);
+    const auto jump = [&](std::uint32_t address) { rt.run(address, 1); };
+    const auto ask = [&](std::uint32_t caller) {
+        constexpr std::uint32_t kStack = 0x08900800;
+        memory.store32(kStack, 0x0886C4B8);
+        memory.store32(kStack + 20, caller);
+        ctx.set_gpr(29, kStack);
+        ctx.set_gpr(31, kReturn);
+        jump(0x0886ECB8);
+        return ctx.pc == kReturn ? std::optional(ctx.gpr[2]) : std::nullopt;
+    };
+    constexpr std::uint32_t kPuzzle = 0x0883697C, kSparks = 0x0887A124;
+    const auto start_bomb = [&](std::uint32_t command) {
+        ctx.set_gpr(4, kIn);
+        memory.store32(kIn + 0x20A0, kOut);
+        jump(command);
+        check(ctx.gpr[4] == kOut && ctx.pc == command + 4, "the script goes on");
+    };
+    check(bdu2005::install_bomb_seed(rt, 1234), "known code gets a seed");
+    check(!ask(kPuzzle) && ctx.pc == 0x0886ECC0 && !bdu2005::bomb_seed(), "nothing changes before a bomb");
+    start_bomb(0x08816710);
+    const auto first = ask(kPuzzle), second = ask(kPuzzle);
+    check(first && second && *first != *second && *first < 0x80000000u, "a bomb gets its own numbers");
+    check(!ask(kSparks), "sparks do not use them");
+    start_bomb(0x08816290);
+    check(ask(kPuzzle) == first && ask(kPuzzle) == second && bdu2005::bombs_started() == 2, "the next bomb is the same");
+    bdu2005::install_bomb_seed(rt, {});
+    start_bomb(0x08816710);
+    check(bdu2005::bomb_seed().value_or(0) >= 1 && *bdu2005::bomb_seed() <= 999'999, "without a fixed seed it gets a short one");
+
     // Debug mode: the code counts only in the menus, which their music gives away.
     const auto enter = [](bdu2005::KonamiCode& code, std::initializer_list<std::uint32_t> buttons, bool in_menu) {
         bool done = false;
@@ -206,6 +247,22 @@ int main() {
     check(!frame(0x4000).first && frame(0x4000).second == 0, "and counts once while held");
     memory.store32(kMenuData, 0x12345678);
     check(!frame(0).first && frame(0x4000).second == 0x4000, "other menus are left alone");
+
+    // The simulated clock of automatic tests: only the guest's work moves it, and the date is always the same.
+    {
+        pspweb::Kernel kernel(rt);
+        kernel.use_simulated_clock();
+        const std::uint64_t now = kernel.now_us();
+        const std::uint64_t date = pspweb::unix_time_us();
+        std::this_thread::sleep_for(std::chrono::milliseconds(3));
+        check(kernel.now_us() == now && pspweb::unix_time_us() == date, "simulated time stands still while nothing runs");
+        kernel.frame(0.0);
+        check(kernel.now_us() == now + 16'683 && pspweb::unix_time_us() == date + 16'683, "and moves by one vblank per frame");
+    }
+    pspweb::Kernel real(rt);
+    const std::uint64_t before_sleep = real.now_us();
+    std::this_thread::sleep_for(std::chrono::milliseconds(3));
+    check(real.now_us() > before_sleep, "the next kernel has a real clock again");
 
     // The frame rate: 60 only while the computer keeps up.
     using bdu2005::RateMode;

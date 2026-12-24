@@ -98,3 +98,11 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 ### Late morning: grainy metal
 - The owner noticed that the balls, the mirrors and the bomb in the menu looked like static. They should be chrome: a small picture of a reflection, wrapped once around the object. We repeated it hundreds of times, because the game enlarges its models and we did not allow for it.
 - Fixed for Windows and web. Seen: the bomb in the menu and in play, and the balls. The mirrors did not come up in my run.
+
+### Midday: bombs that repeat, and the pictures for the README
+- The owner's idea of fixing the seed was right, with a surprise: the sparks of the menus use the same random numbers as the bombs, so with the same seed a bomb would change if I waited one second more. Now the bombs have their own numbers, which restart at every bomb.
+- To find where a bomb begins I followed the random numbers back to the game's scripts, whose commands have readable names (`bomb_start`, `bomb_select_random_component`). The most useful find of the day.
+- The simulated clock worked at the first try: two runs, 32 MB of memory compared at four points, not one byte of difference.
+- My tests were slow, and three at once made it worse. Keeping one game open and sending it commands was the answer.
+- Six screenshots in the README. The mirrors, which I had not seen since the fix of the metal, look right.
+- In the browser, seed 1234 gives the same mirrors as on Windows. The laser was turquoise there and white here: I feared a drawing mistake, but the same frame drawn in both ways is the same. It blinks.

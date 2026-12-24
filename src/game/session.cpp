@@ -1,6 +1,7 @@
 // Start sequence adapted from hell2k's src/host/main.cpp, without its Work Time Fun hooks.
 #include "session.hpp"
 
+#include "bomb_seed.hpp"
 #include "cheats.hpp"
 #include "options_menu.hpp"
 #include "smart_bomb.hpp"
@@ -13,6 +14,7 @@
 #include "psprecomp/interpreter.hpp"
 
 #include <algorithm>
+#include <iostream>
 #include <stdexcept>
 #include <unordered_map>
 #include <utility>
@@ -64,6 +66,7 @@ Session::Session(const Config& config) : runtime_(std::make_unique<psprecomp::Ru
 
     std::filesystem::create_directories(config.memstick);
     kernel_ = std::make_unique<pspweb::Kernel>(rt);
+    if (config.simulated_clock) kernel_->use_simulated_clock();
     kernel_->reserve(start, end - start, "module:" + module->name);
     // Always prepared, because debug mode may start later and code must not change once it has run.
     cheats_ready_ = install_cheats(rt.memory());
@@ -76,6 +79,7 @@ Session::Session(const Config& config) : runtime_(std::make_unique<psprecomp::Ru
     kernel_->add_main_module(*module, start, end - start);
     kernel_->install(imports);
     install_smart_bomb(rt);
+    if (!install_bomb_seed(rt, config.simulated_clock ? config.seed.value_or(1) : config.seed)) std::cerr << "[seed] unknown code: bombs cannot be repeated\n";
     // After every host function is registered: translated code has to stop at them.
     if (regionjit::available()) regionjit::start(rt, {.code_start = start, .code_end = end, .background = config.jit_in_background});
     kernel_->boot(elf.runtime_entry(base), module->gp, kGuestPath);

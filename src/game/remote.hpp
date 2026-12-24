@@ -3,8 +3,9 @@
 #include "cheats.hpp"
 #include "input_script.hpp"
 #include "profiler.hpp"
+#include "session.hpp"
 
-#include "psprecomp/runtime.hpp"
+#include "ge.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -21,16 +22,16 @@
 
 namespace bdu2005 {
 
-/// Drives a running game with commands appended to a text file, one per line. Runs are not repeatable frame by
-/// frame, so a tester looks at a picture, decides, and sends the next command:
+/// Drives a running game with commands appended to a text file, one per line. Without the simulated
+/// clock runs are not repeatable frame by frame, so a tester looks at a picture, decides, and sends the next command:
 ///   run FRAMES | press HEX FRAMES [FRAMES AFTER] | stick X Y FRAMES | hold HEX (0 lets go)
 ///   shot FILE | peek HEX WORDS | poke HEX HEX | poke8 HEX HEX | freeze HEX HEX (at every frame) | save-ram FILE | say TEXT | quit | profile start | profile stop
-///   skip-module
+///   skip-module | draw 0 (go faster without pictures) | draw 1 (some frames before the next picture)
 class Remote {
 public:
-    Remote(std::filesystem::path file, psprecomp::Runtime& runtime,
-           std::function<void(const std::filesystem::path&)> take_picture)
-        : file_(std::move(file)), memory_(runtime.memory()), profiler_(runtime), take_picture_(std::move(take_picture)) {}
+    Remote(std::filesystem::path file, Session& session, std::function<void(const std::filesystem::path&)> take_picture)
+        : file_(std::move(file)), memory_(session.runtime().memory()), ge_(session.kernel().ge()), profiler_(session.runtime()),
+          take_picture_(std::move(take_picture)) {}
 
     /// The input for the next frame. Waits for commands when there is nothing left to do. False: time to leave.
     bool next(Pad& pad) {
@@ -99,6 +100,10 @@ private:
             std::string file;
             words >> file;
             take_picture_(file);
+        } else if (name == "draw") {
+            bool on = true;
+            words >> on;
+            ge_.set_drawing(on);
         } else if (name == "peek") {
             std::uint32_t address = 0;
             int count = 1;
@@ -140,6 +145,7 @@ private:
 
     std::filesystem::path file_;
     psprecomp::GuestMemory& memory_;
+    pspweb::Ge& ge_;
     Profiler profiler_;
     std::function<void(const std::filesystem::path&)> take_picture_;
     std::streampos position_ = 0;

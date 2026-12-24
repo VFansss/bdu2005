@@ -48,7 +48,7 @@ bool Overlay::update(const State& s) {
     const std::string now = !visible ? "" : std::to_string(open_ ? row_ : -1) + '|' + std::to_string(static_cast<int>(s.settings.rate)) + '|' +
                             std::to_string(s.settings.scale) + '|' + std::to_string(s.scale) + '|' + std::to_string(s.max_scale) + '|' +
                             (s.settings.show_fps ? std::to_string(s.fps) + '/' + std::to_string(s.speed) : "") + '|' +
-                            (s.settings.fullscreen ? 'F' : '-') + (s.debug ? 'D' : '-') + (message ? message_ : "");
+                            (s.settings.fullscreen ? 'F' : '-') + (s.debug ? 'D' + std::to_string(s.seed.value_or(0)) : "-") + (message ? message_ : "");
     if (now == drawn_) return false;
     drawn_ = now;
     if (visible) draw(s);
@@ -84,7 +84,8 @@ void Overlay::draw(const State& s) {
             if (!value.empty()) text(200, y, here && !fixed ? "< " + value + " >" : "  " + value, fixed ? kQuiet : kInk);
         }
         text(56, 188, s.debug ? "Debug mode: own saves, F10 defuses a module" : "", kAccent);
-        text(56, 212, "Arrows: choose and change   F1 or Esc: close", kQuiet);
+        if (s.debug && s.seed) text(56, 200, "Seed of this bomb: " + std::to_string(*s.seed), kInk);
+        text(56, 216, "Arrows: choose and change   F1 or Esc: close", kQuiet);
     }
     if (s.settings.show_fps) {
         const std::string count = std::to_string(s.fps) + " FPS " + std::to_string(s.speed) + "%";

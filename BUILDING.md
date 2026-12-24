@@ -35,9 +35,9 @@ Each command leaves its finished result in a folder with its own name, emptied e
 | Command | Purpose |
 | --- | --- |
 | `py build.py run windows` | Start the build that is there; it compiles nothing |
-| `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--fps 60`, `--cheats 1`, `--jit 0` or `1` (translate the game while it runs: on in WebAssembly, an experiment on ARM64, not available elsewhere), `--count-helpers 1` (what the translator leaves to the interpreter) |
+| `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--fps 60`, `--seed n`, `--simulated-clock 1`, `--debug 1`, `--jit 0` or `1` (translate the game while it runs: on in WebAssembly, an experiment on ARM64, not available elsewhere), `--count-helpers 1` (what the translator leaves to the interpreter) |
 | `py build.py run headless-web [-- <options>]` | The same in WebAssembly, in Node: it measures the web build without a browser. Needs Emscripten and Node |
-| `py build.py run web [--dir <folder>]` | Serve the web build on `http://localhost` (`--port`, `--lan` for other devices). Options in the address: `?threads=0`, `?video=software`, `?rate=60`, `?scale=1`, `?debug`, `?counter`, `?jit=0` (interpreter only), `?test` (measures in the console) |
+| `py build.py run web [--dir <folder>]` | Serve the web build on `http://localhost` (`--port`, `--lan` for other devices). Options in the address: `?threads=0`, `?video=software`, `?rate=60`, `?scale=1`, `?debug`, `?seed=1234` (every bomb the same), `?counter`, `?jit=0` (interpreter only), `?test` (measures in the console) |
 
 ### Install
 
@@ -95,5 +95,7 @@ No game data is needed to build or test. Only `run headless` needs your own copy
 ## Looking at a headless run
 
 `--remote <file>` drives a running game, here or in the window: it obeys commands appended to that text file (press, wait, take a picture, read and write memory), listed in `src/game/remote.hpp`. `skip-module` defuses the module on screen, like F10 in debug mode. If the game crashes, its memory is saved beside the file.
+
+For runs that can be repeated, add `--simulated-clock` in the window (`--simulated-clock 1` in the headless runner) and optionally `--seed n`. Time then depends only on the work the game does, so the same commands give the same memory and the same pictures at every run, on any load of the computer. Without `--seed` it uses seed 1. `draw 0` skips the drawing to reach a scene sooner, `draw 1` turns it back on.
 
 `py tools/contact_sheet.py work/frames work/sheet.png` joins the pictures into one PNG. `PSPWEB_TRACE_HLE=1` in the environment prints every system call.

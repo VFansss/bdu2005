@@ -3,6 +3,7 @@
 #include "settings.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -39,6 +40,7 @@ public:
         int fps;
         int speed;      // percent
         bool debug;
+        std::optional<std::uint32_t> seed;  // of the bomb being played, shown in debug mode
     };
     /// Draws again if something changed, and then returns true.
     bool update(const State& state);

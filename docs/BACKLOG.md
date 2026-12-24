@@ -21,6 +21,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 - A new profile is always called "Player": `install_player_name` in `src/game/` closes the system keyboard by itself. The windows and the page should let the player type a name.
 - `sceUmdRegisterUMDCallBack` is not answered. No effect seen: the disc is never taken out.
 
+- The library in the game has a second, simpler random generator (`0x0893C7B4`, used by a middleware at `0x08933C44` to `0x08934364`). `--seed` does not touch it: no effect on puzzles seen.
 - F10 (cheats) pressed outside a module is remembered and defuses the next one entered.
 
 ## Ideas

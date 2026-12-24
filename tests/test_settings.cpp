@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
 
     settings = {};
     bdu2005::Overlay overlay;
-    const auto state = [&](int max_scale, bool debug) { return bdu2005::Overlay::State{settings, 2, max_scale, 30, 100, debug}; };
+    const auto state = [&](int max_scale, bool debug) { return bdu2005::Overlay::State{settings, 2, max_scale, 30, 100, debug, debug ? std::optional<std::uint32_t>(1234) : std::nullopt}; };
     check(!overlay.update(state(4, false)) && overlay.picture() == nullptr, "nothing covers the game");
     overlay.open();
     check(overlay.update(state(4, false)) && overlay.picture() != nullptr, "the menu shows");

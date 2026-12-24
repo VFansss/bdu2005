@@ -1,6 +1,7 @@
 // The game in a web page. The page (web/app.js) owns the player's disc image, input and sound; this program
 // asks it for pieces of the disc and hands it sound. The picture goes to #canvas with WebGL 2.
 // Threads and context set up as in hell2k's src/host/main.cpp.
+#include "bomb_seed.hpp"
 #include "frame_rate.hpp"
 #include "session.hpp"
 #include "version.hpp"
@@ -15,6 +16,7 @@
 #include <cstdint>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #pragma clang diagnostic ignored "-Wdollar-in-identifier-extension"  // $0: the arguments of EM_ASM
@@ -35,6 +37,7 @@ struct Game {
     bdu2005::RateMode rate = bdu2005::RateMode::kAutomatic;
     double due = 0;                          // when the next vblank should start
     double last_tick = 0;
+    int bombs = 0;                           // those the page knows about
     double graphics_ms = 0;
     double waited_ms = 0;
     std::vector<std::uint8_t> picture;       // drawn in software; empty with WebGL
@@ -102,6 +105,10 @@ bool run_vblank(double pause_ms) {
     const double processor = all - (waited - g.waited_ms);
     const double busy = kernel.ge_worker().threaded() ? std::max(processor, graphics - g.graphics_ms) : all;
     EM_ASM({ Module.onVblank($0, $1, $2, $3); }, processor, graphics - g.graphics_ms, static_cast<int>(kernel.display().flips), g.governor.rate());
+    if (bdu2005::bombs_started() != g.bombs) {
+        g.bombs = bdu2005::bombs_started();
+        EM_ASM({ Module.onBomb($0 >>> 0); }, *bdu2005::bomb_seed());
+    }
     g.waited_ms = waited;
     g.graphics_ms = graphics;
     bdu2005::set_game_rate(g.session->runtime().memory(), g.governor.update(g.rate, std::max(busy, pause_ms), kernel.display().flips));
@@ -132,11 +139,14 @@ void tick() {
 
 extern "C" {
 
-/// The page has written BOOT.BIN and the list of files. Returns 0 when the game cannot start.
-EMSCRIPTEN_KEEPALIVE int bdu_start(int webgl, int threaded, int debug, int jit) {
+/// The page has written BOOT.BIN and the list of files. `seed`: of every bomb; negative for a new one each time.
+/// Returns 0 when the game cannot start.
+EMSCRIPTEN_KEEPALIVE int bdu_start(int webgl, int threaded, int debug, int jit, double seed) {
+    std::optional<std::uint32_t> fixed;
+    if (seed >= 0) fixed = static_cast<std::uint32_t>(seed);
     try {
         g.session = std::make_unique<bdu2005::Session>(bdu2005::Session::Config{
-            .disc = "/disc", .memstick = "/bdu2005/ms0", .debug_memstick = "/bdu2005/ms0_debug", .debug = debug != 0, .jit = jit != 0, .manifest = "/disc.manifest"});
+            .disc = "/disc", .memstick = "/bdu2005/ms0", .debug_memstick = "/bdu2005/ms0_debug", .debug = debug != 0, .jit = jit != 0, .seed = fixed, .manifest = "/disc.manifest"});
     } catch (const std::exception& e) {
         EM_ASM({ Module.onGameStopped(UTF8ToString($0)); }, e.what());
         return 0;

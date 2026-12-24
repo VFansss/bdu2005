@@ -1,0 +1,262 @@
+diff --git a/src/host/devices.cpp b/src/host/devices.cpp
+index b7a7530..db449fe 100644
+--- a/src/host/devices.cpp
++++ b/src/host/devices.cpp
+@@ -411,8 +411,7 @@ void Kernel::sceKernelLibcClock(Ctx &ctx) { finish(ctx, static_cast<std::uint32_
+ 
+ void Kernel::sceRtcGetCurrentTick(Ctx &ctx) {
+     constexpr std::uint64_t kUnixEpochTick = 62135596800000000ull;
+-    static const std::uint64_t base = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
+-        std::chrono::system_clock::now().time_since_epoch()).count()) - now_us();
++    static const std::uint64_t base = unix_time_us() - now_us();
+     const std::uint64_t tick = kUnixEpochTick + base + now_us();
+     if (ctx.gpr[4] != 0u) {
+         rt_.memory().store32(ctx.gpr[4], static_cast<std::uint32_t>(tick));
+@@ -424,7 +423,7 @@ void Kernel::sceRtcGetCurrentTick(Ctx &ctx) {
+ void Kernel::sceRtcGetTickResolution(Ctx &ctx) { finish(ctx, 1000000u); }
+ 
+ void Kernel::sceRtcGetCurrentClockLocalTime(Ctx &ctx) {
+-    const std::time_t now = std::time(nullptr);
++    const auto now = static_cast<std::time_t>(unix_time_us() / 1000000u);
+     std::tm local{};
+ #if defined(_WIN32)
+     localtime_s(&local, &now);
+diff --git a/src/host/ge.cpp b/src/host/ge.cpp
+index 0f82bbc..197996d 100644
+--- a/src/host/ge.cpp
++++ b/src/host/ge.cpp
+@@ -732,6 +732,11 @@ Ge::Vertex Ge::to_screen(const ClipVertex &cv) const {
+ void Ge::draw_primitive(std::uint32_t type, std::uint32_t count) {
+     ++stats_.prims;
+     compute_layout();
++    if (!drawing_.load(std::memory_order_relaxed)) {
++        if (layout_.idx != 0u) index_address_ += count * (layout_.idx == 1u ? 1u : 2u);
++        else vertex_address_ += count * layout_.size * layout_.morphs;
++        return;
++    }
+     viewport_[0] = cmd_float(regs_[kViewportXScale]);
+     viewport_[1] = cmd_float(regs_[kViewportYScale]);
+     viewport_[2] = cmd_float(regs_[kViewportZScale]);
+diff --git a/src/host/ge.hpp b/src/host/ge.hpp
+index 87981a6..16e46bf 100644
+--- a/src/host/ge.hpp
++++ b/src/host/ge.hpp
+@@ -9,6 +9,7 @@
+ #include "psprecomp/guest_memory.hpp"
+ #include "raster_threads.hpp"
+ 
++#include <atomic>
+ #include <array>
+ #include <cstdint>
+ #include <functional>
+@@ -61,6 +62,8 @@ public:
+     void restore_context(const std::vector<std::uint32_t> &commands);
+     // Routes primitives to the GL backend instead of the software rasterizer.
+     void set_gl(GeGl *gl);
++    // For tests that must reach a scene quickly: off, primitives are read but not drawn.
++    void set_drawing(bool on) noexcept { drawing_.store(on, std::memory_order_relaxed); }
+     // Clears the decoded texture cache (used when host hooks patch live RAM/VRAM textures).
+     void invalidate_textures() {
+         textures_.clear();
+@@ -220,6 +223,7 @@ private:
+     bool use_wvp_{};
+     // Render state and the combined matrix are rebuilt only after the
+     // registers they depend on change (most consecutive primitives share them).
++    std::atomic<bool> drawing_{true};
+     bool state_dirty_{true};
+     bool matrix_dirty_{true};
+     // proj * view, rebuilt only when either changes (the world matrix changes far more often).
+diff --git a/src/host/hell2k_hle.cpp b/src/host/hell2k_hle.cpp
+index 1b1d2a6..647c6d1 100644
+--- a/src/host/hell2k_hle.cpp
++++ b/src/host/hell2k_hle.cpp
+@@ -11,7 +11,6 @@
+ 
+ #include <algorithm>
+ #include <array>
+-#include <chrono>
+ #include <cstdint>
+ #include <cstdio>
+ #include <cstring>
+@@ -186,8 +185,7 @@ void Kernel::install_hell2k() {
+         const std::uint32_t out_addr = ctx.gpr[4];
+         const auto tz_minutes = static_cast<std::int32_t>(ctx.gpr[5]);
+         if (out_addr == 0u || !m.contains(out_addr, 16u)) return kErrorInvalidArg;
+-        const auto now = std::chrono::system_clock::now();
+-        const auto us_since_epoch = std::chrono::duration_cast<std::chrono::microseconds>(now.time_since_epoch()).count();
++        const auto us_since_epoch = static_cast<std::int64_t>(unix_time_us());
+         const std::int64_t psp_tick = us_since_epoch + kDays0001To1970 * kUsPerDay + static_cast<std::int64_t>(tz_minutes) * kUsPerMinute;
+         write_psp_datetime(m, out_addr, psp_tick > 0 ? static_cast<std::uint64_t>(psp_tick) : 0u);
+         return 0u;
+diff --git a/src/host/kernel.cpp b/src/host/kernel.cpp
+index 38c3f08..881c95e 100644
+--- a/src/host/kernel.cpp
++++ b/src/host/kernel.cpp
+@@ -63,10 +63,35 @@ constexpr std::uint32_t kEventWaitClear = 0x20u;
+ 
+ Kernel *g_kernel = nullptr;
+ psprecomp::Runtime *g_runtime = nullptr;
+-Clock::time_point g_slice_deadline{};
++
++// The simulated clock counts the guest's work instead of reading a real one: a tick for every heartbeat of
++// the interpreter, and one for every few turns of the scheduler, whose threads may run for less than that.
++bool g_simulated_clock = false;
++std::uint32_t g_ticks = 0u; // since the frame started
++std::uint32_t g_turns = 0u;
++constexpr std::uint32_t kTickUs = 20u;
++constexpr std::uint32_t kTurnsPerTick = 32u;
++constexpr std::uint32_t kFrameTicks = 834u; // one frame of guest time
++constexpr std::uint32_t kAudioGraceTicks = 150u;
++constexpr std::uint64_t kSimulatedStartUs = 1577880000000000ull; // 2020-01-01 12:00 UTC
++
++struct Deadline {
++    Clock::time_point real{};
++    std::uint32_t tick{};
++    [[nodiscard]] static Deadline after(std::chrono::microseconds time, std::uint32_t ticks) {
++        return {Clock::now() + time, g_ticks + ticks};
++    }
++    [[nodiscard]] bool passed() const { return g_simulated_clock ? g_ticks >= tick : Clock::now() >= real; }
++};
++Deadline g_slice_deadline{};
++
++void count_turn() {
++    if (g_simulated_clock && ++g_turns % kTurnsPerTick == 0u) ++g_ticks;
++}
+ 
+ void slice_heartbeat(std::uint64_t, std::uint32_t) {
+-    if (Clock::now() >= g_slice_deadline) g_runtime->stop("slice");
++    ++g_ticks;
++    if (g_slice_deadline.passed()) g_runtime->stop("slice");
+     else if (g_kernel->interrupt_pending()) g_runtime->stop("interrupt");
+ }
+ 
+@@ -129,6 +154,7 @@ Kernel::Kernel(psprecomp::Runtime &runtime)
+     : rt_(runtime), ge_(std::make_unique<Ge>(runtime.memory())), ge_worker_(std::make_unique<GeWorker>(*ge_)) {
+     g_kernel = this;
+     g_runtime = &runtime;
++    g_simulated_clock = false;
+     frame_real_start_ns_ = real_now_ns();
+     reserve(kUserPartitionStart, 0x4000u, "loader");
+     ge_->set_signal_sink([this](std::int32_t callback, bool finish, std::uint32_t value) {
+@@ -143,8 +169,23 @@ void Kernel::set_roots(std::filesystem::path disc_root, std::filesystem::path me
+     memstick_root_ = std::move(memstick_root);
+ }
+ 
++void Kernel::use_simulated_clock() {
++    g_simulated_clock = true;
++    g_ticks = g_turns = 0u;
++}
++
++std::uint64_t unix_time_us() {
++    if (g_simulated_clock) return kSimulatedStartUs + g_kernel->now_us();
++    return static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(
++        std::chrono::system_clock::now().time_since_epoch()).count());
++}
++
++void Kernel::finish_ge_work() {
++    if (g_simulated_clock) ge_worker_->call([] {});
++}
++
+ std::uint64_t Kernel::now_us() const {
+-    const std::int64_t elapsed_ns = real_now_ns() - frame_real_start_ns_;
++    const std::int64_t elapsed_ns = g_simulated_clock ? std::int64_t{g_ticks} * kTickUs * 1000 : real_now_ns() - frame_real_start_ns_;
+     const std::uint64_t elapsed_us = elapsed_ns > 0 ? static_cast<std::uint64_t>(elapsed_ns / 1000) : 0u;
+     const std::uint64_t now = frame_start_guest_us_ + elapsed_us + warp_us_;
+     return std::min(now, frame_start_guest_us_ + kFrameUs - 1u);
+@@ -670,6 +711,7 @@ bool Kernel::frame(double budget_ms) {
+     ge_worker_->post([ge = ge_.get()] { ge->next_frame(); });
+     frame_start_guest_us_ = static_cast<std::uint64_t>(display_.vcount) * kFrameUs;
+     frame_real_start_ns_ = real_now_ns();
++    g_ticks = 0u;
+     warp_us_ = 0u;
+     for (auto &[uid, t] : threads_) {
+         (void)uid;
+@@ -682,8 +724,9 @@ bool Kernel::frame(double budget_ms) {
+     }
+     run_interrupts(kVblankInterrupt);
+ 
+-    const auto deadline = Clock::now() + std::chrono::microseconds(static_cast<std::int64_t>(budget_ms * 1000.0));
+-    while (!halted_ && Clock::now() < deadline) {
++    const auto deadline = Deadline::after(std::chrono::microseconds(static_cast<std::int64_t>(budget_ms * 1000.0)), kFrameTicks);
++    while (!halted_ && !deadline.passed()) {
++        count_turn();
+         poll_waits();
+         run_alarms();
+         run_ge_callbacks();
+@@ -737,8 +780,9 @@ bool Kernel::frame(double budget_ms) {
+     // emit a 16.68 ms hole of silence (crackles/slowdown while video stays at 60 FPS).
+     if (!halted_) {
+         const std::uint64_t frame_end_us = frame_start_guest_us_ + kFrameUs;
+-        const auto audio_grace = Clock::now() + std::chrono::milliseconds(3);
+-        while (!halted_ && Clock::now() < audio_grace) {
++        const auto audio_grace = Deadline::after(std::chrono::milliseconds(3), kAudioGraceTicks);
++        while (!halted_ && !audio_grace.passed()) {
++            count_turn();
+             poll_waits();
+             Thread *ready_audio = nullptr;
+             for (auto &[uid, t] : threads_) {
+@@ -1591,6 +1635,7 @@ void Kernel::sceGeEdramGetSize(Ctx &ctx) { finish(ctx, kVramSize); }
+ void Kernel::sceGeListEnQueue(Ctx &ctx) {
+     const auto callback = static_cast<std::int32_t>(ctx.gpr[6]);
+     finish(ctx, ge_worker_->enqueue(ctx.gpr[4], ctx.gpr[5], ge_callbacks_.contains(callback) ? callback : -1));
++    finish_ge_work();
+ }
+ 
+ void Kernel::sceGeSetCallback(Ctx &ctx) {
+@@ -1630,6 +1675,7 @@ void Kernel::run_ge_callbacks() {
+ 
+ void Kernel::sceGeListUpdateStallAddr(Ctx &ctx) {
+     ge_worker_->update_stall(ctx.gpr[4], ctx.gpr[5]);
++    finish_ge_work();
+     finish(ctx, 0u);
+ }
+ 
+@@ -1730,13 +1776,13 @@ void Kernel::read_framebuffer(std::uint8_t *rgba) const {
+ // UtilsForUser / Kernel_Library
+ 
+ void Kernel::sceKernelLibcTime(Ctx &ctx) {
+-    const auto now = static_cast<std::uint32_t>(std::time(nullptr));
++    const auto now = static_cast<std::uint32_t>(unix_time_us() / 1000000u);
+     if (ctx.gpr[4] != 0u) rt_.memory().store32(ctx.gpr[4], now);
+     finish(ctx, now);
+ }
+ 
+ void Kernel::sceKernelLibcGettimeofday(Ctx &ctx) {
+-    const std::uint64_t now = static_cast<std::uint64_t>(std::time(nullptr)) * 1000000u + now_us() % 1000000u;
++    const std::uint64_t now = unix_time_us() / 1000000u * 1000000u + now_us() % 1000000u;
+     if (ctx.gpr[4] != 0u) {
+         rt_.memory().store32(ctx.gpr[4], static_cast<std::uint32_t>(now / 1000000u));
+         rt_.memory().store32(ctx.gpr[4] + 4u, static_cast<std::uint32_t>(now % 1000000u));
+diff --git a/src/host/kernel.hpp b/src/host/kernel.hpp
+index 60d7520..c6d576d 100644
+--- a/src/host/kernel.hpp
++++ b/src/host/kernel.hpp
+@@ -191,6 +191,9 @@ struct UtilityDialog {
+     std::uint32_t params{};
+ };
+ 
++// Microseconds since 1970 for the date the guest sees; with the simulated clock, always the same date.
++[[nodiscard]] std::uint64_t unix_time_us();
++
+ struct DisplayState {
+     std::uint32_t framebuffer{};
+     std::uint32_t stride{512};
+@@ -226,6 +229,10 @@ public:
+     [[nodiscard]] bool halted() const noexcept { return halted_; }
+     [[nodiscard]] const std::string &halt_reason() const noexcept { return halt_reason_; }
+     [[nodiscard]] std::uint64_t now_us() const;
++    // For tests, before the first frame: time comes from the work the guest does, the GE finishes each list
++    // before the guest goes on, and the date is always the same.  Two runs with the same input are then
++    // equal frame by frame, on a fast computer as on a slow one.  The time budget of frame() is ignored.
++    void use_simulated_clock();
+     [[nodiscard]] Ge &ge() noexcept { return *ge_; }
+     // Runs display lists (on a GE thread once started) and other GE-side work.
+     [[nodiscard]] GeWorker &ge_worker() noexcept { return *ge_worker_; }
+@@ -274,6 +281,7 @@ private:
+     void start_thread(Thread &t, std::uint32_t arglen, const std::vector<std::uint8_t> &args);
+     [[nodiscard]] std::uint64_t earliest_timed_wake() const;
+     [[nodiscard]] bool waiting_for_ge() const;
++    void finish_ge_work(); // with the simulated clock only
+ 
+     void hle(const char *library, std::uint32_t nid, const char *name,
+              void (Kernel::*handler)(Ctx &));

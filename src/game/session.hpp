@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace bdu2005 {
@@ -23,6 +24,8 @@ public:
         bool debug = false;              // start in debug mode
         bool jit = false;                // translate the game while it runs: WebAssembly, and ARM64 as an experiment
         bool jit_in_background = true;   // false where nothing runs between two frames, as in Node
+        std::optional<std::uint32_t> seed = {};  // the same for every bomb; without it each one is new. See bomb_seed.hpp
+        bool simulated_clock = false;    // tests: two runs with the same input are equal, frame by frame
         std::filesystem::path manifest = {};  // browser only: list of the disc's files, which the page reads on demand
     };
 

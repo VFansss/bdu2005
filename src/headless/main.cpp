@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -39,6 +40,8 @@ struct Options {
     int seconds = 60;  // wall-clock limit, so that a stuck game never blocks a script
     bool debug = false;
     int fps = 30;
+    bool simulated_clock = false;  // equal runs, see Session::Config
+    std::optional<std::uint32_t> seed;  // the same for every bomb
     bool jit = regionjit::available();
     bool count = false;  // instructions that the translator leaves to the interpreter
     bdu2005::InputScript script;
@@ -61,6 +64,8 @@ bool parse(int argc, char** argv, Options& o) {
         else if (flag == "--seconds") o.seconds = std::stoi(value);
         else if (flag == "--debug") o.debug = value != "0";
         else if (flag == "--fps") o.fps = std::stoi(value);
+        else if (flag == "--simulated-clock") o.simulated_clock = value != "0";
+        else if (flag == "--seed") o.seed = static_cast<std::uint32_t>(std::stoul(value));
         else if (flag == "--count-helpers") o.count = value != "0";
         else if (flag == "--jit") o.jit = value != "0";
         else if (flag == "--remote") o.remote = value;
@@ -80,7 +85,7 @@ void write_ppm(const std::filesystem::path& path, const std::vector<std::uint8_t
 }
 
 int run(const Options& o) {
-    bdu2005::Session session({.disc = o.disc, .memstick = o.memstick, .debug = o.debug, .jit = o.jit, .jit_in_background = false});
+    bdu2005::Session session({.disc = o.disc, .memstick = o.memstick, .debug = o.debug, .jit = o.jit, .jit_in_background = false, .seed = o.seed, .simulated_clock = o.simulated_clock});
     regionjit::count_helpers(o.count);
     auto& rt = session.runtime();
     auto& kernel = session.kernel();
@@ -100,7 +105,7 @@ int run(const Options& o) {
         kernel.ge_worker().call([&] { kernel.read_framebuffer(rgba.data()); });
         write_ppm(file, rgba);
     };
-    bdu2005::Remote remote(o.remote, rt, take_picture);
+    bdu2005::Remote remote(o.remote, session, take_picture);
     const auto began = Clock::now();
     auto window = began;
     double worst = 0;
@@ -161,7 +166,7 @@ int main(int argc, char** argv) {
     try {
         if (!parse(argc, argv, options)) {
             std::cerr << "usage: --disc <folder> --ms <folder> [--frames n] [--seconds n] [--dump prefix]"
-                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--fps 30|60] [--debug 0|1] [--jit 0|1] [--count-helpers 0|1]\n";
+                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--fps 30|60] [--seed n] [--simulated-clock 0|1] [--debug 0|1] [--jit 0|1] [--count-helpers 0|1]\n";
             return 2;
         }
         return run(options);

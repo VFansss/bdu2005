@@ -124,6 +124,12 @@ $("forget").addEventListener("click", async () => {
   show("The copy was removed. Your saves are still here.");
 });
 
+// ?seed=1234 makes every bomb the same one.
+function fixedSeed() {
+  const text = query.get("seed") ?? "";
+  return /^\d{1,10}$/.test(text) && Number(text) <= 0xFFFFFFFF ? Number(text) : -1;
+}
+
 $("play").addEventListener("click", async () => {
   startSound();  // browsers allow sound only after a click
   $("play").disabled = true;
@@ -146,7 +152,7 @@ $("play").addEventListener("click", async () => {
   debugging = $("debug").checked;
   Module._bdu_rate(Number($("rate").value));
   applyScale();
-  if (Module._bdu_start(webgl, threads && offscreen, debugging, $("jit").checked)) $("canvas").focus({ preventScroll: true });
+  if (Module._bdu_start(webgl, threads && offscreen, debugging, $("jit").checked, fixedSeed())) $("canvas").focus({ preventScroll: true });
 });
 
 // ---- what the program tells the page ------------------------------------------------------------
@@ -199,6 +205,10 @@ var Module = {
       if (testing) console.log("[meter] " + JSON.stringify(report));
     }
     Object.assign(meter, { vblanks: 0, processor: 0, graphics: 0, worst: 0, flips, from: now });
+  },
+  onBomb(seed) {
+    $("seed").textContent = `Seed of this bomb: ${seed}`;
+    if (testing) console.log(`[seed] ${seed}`);
   },
   onPicture(pixels) {
     software ??= $("canvas").getContext("2d");
@@ -285,7 +295,7 @@ option("debug", false, () => {
     debugging = true;
     Module._bdu_debug();
   }
-  $("skip").hidden = !(running ? debugging : $("debug").checked);
+  $("skip").hidden = $("seed").hidden = !(running ? debugging : $("debug").checked);
   $("debug-message").textContent = debugging && !$("debug").checked ? "Reload the page to leave debug mode." : "";
 });
 setting("scale", applyScale);

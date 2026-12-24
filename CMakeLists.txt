@@ -49,7 +49,7 @@ target_include_directories(bdu2005_jit PUBLIC src/jit)
 target_link_libraries(bdu2005_jit PUBLIC psprecomp_core PRIVATE bdu2005_warnings)
 
 # The game's own side of the runtime, shared by every program below.
-add_library(bdu2005_game STATIC src/game/cheats.cpp src/game/debug_mode.cpp src/game/frame_rate.cpp src/game/options_menu.cpp src/game/session.cpp src/game/smart_bomb.cpp)
+add_library(bdu2005_game STATIC src/game/bomb_seed.cpp src/game/cheats.cpp src/game/debug_mode.cpp src/game/frame_rate.cpp src/game/options_menu.cpp src/game/session.cpp src/game/smart_bomb.cpp)
 target_include_directories(bdu2005_game PUBLIC src/game)
 target_link_libraries(bdu2005_game PUBLIC hell2k_host bdu2005_jit PRIVATE bdu2005_warnings)
 

@@ -40,3 +40,38 @@ How it is made:
 - The code counts only while the menu music plays, which is how the program knows that the player is in the menus (`src/game/debug_mode.cpp`). The game does not receive the last Cross.
 - Saves go to `ms0_debug`, beside `ms0`, from the moment debug mode starts. It stays on until the game is closed or the page is reloaded.
 - It unlocks a command that defuses the current module: F10 on Windows, a button on the web.
+
+## Seed of the bombs
+**Status: done** on Windows and web.
+
+Criteria:
+- `--seed 1234` on Windows and `?seed=1234` in the address of the page make a bomb repeatable: same number, same bomb.
+- Debug mode shows the seed of the bomb being played, so that it can be played again.
+- Without the option every bomb is new, as in the original.
+
+How it is made:
+- The game takes all its random numbers from one generator, shared with the sparks of the menus. The same bomb would then need the same time spent in the menus, so puzzles get a generator of their own (`src/game/bomb_seed.cpp`), which restarts from the seed when the script of a bomb begins, in the story and in arcade mode. Everything else keeps the game's.
+- Without the option each bomb gets a new seed of at most six digits, easy to type again.
+- Windows shows it for six seconds when the bomb starts and in the F1 menu; the page shows it under the options.
+- Checked: two runs with seed 1234, one of which waited longer in the menu, gave identical pictures of the first two modules; seed 77 gave another mirror puzzle. The first module, the gears, was the same with both seeds. The browser gave the same mirrors as Windows with seed 1234.
+
+## Simulated clock
+**Status: done** for the window and the headless runner. For automatic tests only.
+
+Criteria:
+- Time moves in the same way at every frame, so that two runs with the same commands are equal.
+- Normal play keeps the real clock.
+
+How it is made:
+- `--simulated-clock`. In the runtime (`patches/0010-simulated-clock.patch`), time comes from the instructions the game has run instead of the computer's clock, the graphics finish each list before the game goes on, and the date is always 1 January 2020.
+- `draw 0` among the commands of `--remote` skips the drawing, to reach a scene sooner.
+- Checked: two runs at the same time from the opening movies into the first bomb: the 32 MB of memory at four points and the pictures at three were identical.
+
+## Screenshots
+**Status: done.**
+
+Criteria:
+- As many as in the README of hell2k (six), in `media/` and in the `README.md`: main menu, options and different puzzles.
+
+How it is made:
+- `media/screenshots/`, 480 x 272 as on the PSP, taken with the two features above.
