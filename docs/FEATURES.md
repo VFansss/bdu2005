@@ -56,7 +56,7 @@ How it is made:
 - Checked on ARM64 without an ARM computer, in the Unicorn emulator: thousands of random programs, and the real game up to the first bomb with the same pictures as the interpreter. Speed not measured.
 
 ## Android app
-**Status: in progress.** It imports the disc and starts the game in the emulator. Not tried on a phone.
+**Status: in progress.** It imports the disc and reaches the title in the emulator. The owner tries the rest on a phone.
 
 Criteria:
 - Players choose their own ISO; another file or another disc is refused with a clear message.
@@ -68,6 +68,27 @@ How it is made:
 - HOLD MENU goes back to the first screen. L, R and SELECT together defuse a module in debug mode, on every system.
 - Movies are decoded by the device, with MediaCodec (`src/app/android_movie_decoder.cpp`).
 - Android 10 or later.
+
+## Touching the puzzles
+**Status: done** on Windows and on the web, with a finger or the mouse. On Android it waits for a real phone.
+
+Criteria:
+- Puzzles that suit it are played with a finger on the picture: tap a square to turn it by 90 degrees, drag the mirror sideways.
+- It keeps working later in the game, where the board is larger and seen from another place.
+- The buttons go on working as before.
+
+| Puzzle | Finger |
+| --- | --- |
+| Wires | A tap turns the tile |
+| Detonator Lasers | A tap is Cross on that cell |
+| Deflector | The mirror follows the finger, at the game's own speed |
+
+How it is made:
+- `src/game/direct_touch.cpp`. Nothing is measured on the picture: at every touch it reads from the game's memory where the camera and each piece are, and works out which piece is under the finger. Tried with 15, 45 and 65 tiles.
+- It then presses the PSP's buttons, so the game does the rest: light, sound and rules. For a tap it puts the cursor beside the piece, takes one step with a direction and presses Cross, about a fifth of a second in all. A second tap waits for the first.
+- The mirror is heavy in the game, and keeps its weight: it is steered with left and right, braking in time to stop under the finger.
+- A tap outside the board does nothing.
+- To test it without a touch screen, the text commands `touch` and `drag` of `--remote` send SDL's touch events to the Windows program.
 
 ## Debug mode
 **Status: done** on Windows and web.

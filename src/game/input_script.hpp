@@ -12,6 +12,10 @@ struct Pad {
     std::uint32_t buttons = 0;
     std::uint8_t x = 128;
     std::uint8_t y = 128;
+    // A finger or the mouse on the picture, in pixels of 480x272. See direct_touch.hpp.
+    bool finger = false;
+    float finger_x = 0;
+    float finger_y = 0;
 };
 
 /// Input written beforehand, for tests: each entry holds for `length` frames.

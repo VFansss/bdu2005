@@ -103,6 +103,11 @@ void Session::set_jit(bool on) {
     psprecomp::set_runtime_missing_code_handler(translating_ ? &regionjit::run : &pspvjit::execute_jit_or_interpret);
 }
 
+void Session::set_pad(Pad pad) {
+    if (cheats_ready_) touch_.apply(runtime_->memory(), pad);
+    kernel_->set_pad(pad.buttons, pad.x, pad.y);
+}
+
 bool Session::frame(double budget_ms) {
     const bool alive = kernel_->frame(budget_ms);
     if (translating_) regionjit::compile_pending();

@@ -1,5 +1,8 @@
 #pragma once
 
+#include "direct_touch.hpp"
+#include "input_script.hpp"
+
 #include "kernel.hpp"
 
 #include "psprecomp/runtime.hpp"
@@ -35,6 +38,8 @@ public:
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
 
+    /// The input for the next frame. A finger on the picture becomes buttons, in the puzzles that allow it.
+    void set_pad(Pad pad);
     /// Runs one vblank (1/59.94 s) of the game, for at most `budget_ms`. False when the game has stopped.
     bool frame(double budget_ms);
 
@@ -55,6 +60,7 @@ private:
     std::unique_ptr<psprecomp::Runtime> runtime_;
     std::unique_ptr<pspweb::Kernel> kernel_;
     Config config_;
+    DirectTouch touch_;
     bool cheats_ready_ = false;
     bool debug_ = false;
     bool translating_ = false;

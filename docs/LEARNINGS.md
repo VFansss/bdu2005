@@ -101,6 +101,13 @@ In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran 
 ### Changing the game's menus
 - **Reusable.** To add an entry to a game's menu, look for its list in memory before drawing anything: copying an entry gets its font, colours, movement and sounds for free. Copy the state of the fade as a whole group, or the copies stay invisible.
 
+### Touching a game made for buttons
+- **Reusable.** Do not keep a table of places on the picture: boards grow and cameras move. Read the camera and the pieces from the game's memory at every touch, project them, take the nearest piece. The same code then covered boards of 15, 45 and 65 tiles.
+- **Reusable.** To find the camera in memory, look for a position and a unit quaternion that project two or three known pieces onto the pixels where the picture shows them. The opening angle follows from the same equations.
+- **Reusable.** Let the buttons do the work. Writing the cursor's number turned the right tile but left the light on the old one. Writing a neighbour's number and pressing one direction moves light, sound and rules together.
+- **Reusable.** Something heavy that follows a finger overshoots. Count the way it needs to stop (speed squared times a constant measured once) as already done.
+- Here `a0` of the update function points `0x20` before the object whose class table identifies the puzzle; every offset is in `direct_touch.cpp`.
+
 ### Repeatable runs and tests
 - **Reusable.** To find who uses a function of the game, register a host function at its address: the interpreter and the translated code both stop there. It reads the return addresses on the stack, repeats the one or two instructions it covers and jumps past them. This led from the random generator to the scripts of the bombs. Log only the calls that matter: with all of them the game became too slow to test.
 - **Reusable.** Fixing the seed at start is not enough for a repeatable game when effects use the same generator: the result depends on how long the menus stayed open. Give the game's logic its own generator, chosen by the address of the caller, and restart it when a level begins.
@@ -134,6 +141,7 @@ Date, decision, reason. Include deliberate differences from the usual method.
 - 2026-12-24: the owner wants the JIT on web and Android, and finds one for Windows excessive: the interpreter is fast enough there.
 - 2026-12-24: hell2k is a submodule used as a library, instead of a copy of its host. Copies drift apart; a separate shared repository would have meant changing hell2k before seeing anything run.
 - 2026-12-24: Windows first, then Web. No online feature for now. The public title is `bdu2k5`; until later that day it was `bdu2005`.
+- 2026-12-24: no more tests in the Android emulator: without virtualization the title alone takes four minutes. The owner tests on real phones. Touch is tested on Windows, with the same SDL events.
 
 ## Confirmed facts
 

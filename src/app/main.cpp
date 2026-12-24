@@ -28,6 +28,7 @@
 #include <iostream>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -261,6 +262,108 @@ bool ask_for_iso(SDL_Window* window, const fs::path& disc) {
     return ready;
 }
 
+/// The mouse or the first finger on the picture.
+class Finger {
+public:
+    void handle(const SDL_Event& event) {
+        // SDL also makes a mouse of the first finger, which is left out here.
+        const auto left = [&] { return event.button.button == SDL_BUTTON_LEFT && event.button.which != SDL_TOUCH_MOUSEID; };
+        switch (event.type) {
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            if (left()) press(kMouse, event.button.windowID, event.button.x, event.button.y);
+            break;
+        case SDL_EVENT_MOUSE_MOTION:
+            if (id_ == kMouse) move(event.motion.windowID, event.motion.x, event.motion.y);
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (left() && id_ == kMouse) id_.reset();
+            break;
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION: {
+            int width = 0;
+            int height = 0;
+            SDL_GetWindowSize(SDL_GetWindowFromID(event.tfinger.windowID), &width, &height);
+            const float x = event.tfinger.x * static_cast<float>(width);
+            const float y = event.tfinger.y * static_cast<float>(height);
+            if (event.type == SDL_EVENT_FINGER_DOWN) press(event.tfinger.fingerID, event.tfinger.windowID, x, y);
+            else if (id_ == event.tfinger.fingerID) move(event.tfinger.windowID, x, y);
+            break;
+        }
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
+            if (id_ == event.tfinger.fingerID) id_.reset();
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            id_.reset();
+            break;
+        default:
+            break;
+        }
+    }
+    void add_to(bdu2k5::Pad& pad) {
+        pad.finger = id_ || touched_;  // also when it was too quick for a frame
+        touched_ = false;
+        pad.finger_x = x_;
+        pad.finger_y = y_;
+    }
+
+private:
+    static constexpr SDL_FingerID kMouse = 0;  // no finger has this number
+
+    void press(SDL_FingerID id, SDL_WindowID window, float x, float y) {
+        if (id_) return;
+        id_ = id;
+        touched_ = true;
+        move(window, x, y);
+    }
+    /// The picture is as large as the window allows, in the middle.
+    void move(SDL_WindowID id, float x, float y) {
+        int width = 0;
+        int height = 0;
+        if (!SDL_GetWindowSize(SDL_GetWindowFromID(id), &width, &height) || width <= 0 || height <= 0) return;
+        const float scale = std::min(static_cast<float>(width) / kWidth, static_cast<float>(height) / kHeight);
+        x_ = (x - static_cast<float>(width) / 2) / scale + kWidth / 2.0F;
+        y_ = (y - static_cast<float>(height) / 2) / scale + kHeight / 2.0F;
+    }
+
+    std::optional<SDL_FingerID> id_;
+    bool touched_ = false;
+    float x_ = 0;
+    float y_ = 0;
+};
+
+/// The finger of the tests: sends SDL the events of a touch screen. `pad` as in Remote.
+class TestFinger {
+public:
+    void set(SDL_Window* window, const bdu2k5::Pad& pad) {
+        if (!pad.finger && !down_) return;
+        int width = 0;
+        int height = 0;
+        SDL_GetWindowSize(window, &width, &height);
+        if (width <= 0 || height <= 0) return;
+        SDL_Event event{};
+        event.type = !pad.finger ? SDL_EVENT_FINGER_UP : down_ ? SDL_EVENT_FINGER_MOTION : SDL_EVENT_FINGER_DOWN;
+        if (pad.finger) {
+            const float scale = std::min(static_cast<float>(width) / kWidth, static_cast<float>(height) / kHeight);
+            x_ = 0.5F + (pad.finger_x - kWidth / 2.0F) * scale / static_cast<float>(width);
+            y_ = 0.5F + (pad.finger_y - kHeight / 2.0F) * scale / static_cast<float>(height);
+        }
+        event.tfinger.touchID = 1;
+        event.tfinger.fingerID = 1;
+        event.tfinger.windowID = SDL_GetWindowID(window);
+        event.tfinger.x = x_;
+        event.tfinger.y = y_;
+        event.tfinger.pressure = pad.finger ? 1.0F : 0.0F;
+        SDL_PushEvent(&event);
+        down_ = pad.finger;
+    }
+
+private:
+    bool down_ = false;
+    float x_ = 0;
+    float y_ = 0;
+};
+
 /// The folder with the game, imported now if needed. Empty when the player gave up.
 fs::path find_game(SDL_Window* window, const Options& o, const fs::path& data) {
     const fs::path disc = data / "disc";
@@ -298,7 +401,9 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
     if (!o.fast)
         session.kernel().set_audio_sink([](const std::int16_t* samples, std::uint32_t frames) { g_audio->play(samples, frames); });
 
-    bdu2k5::Remote remote(o.remote, session, [&](const fs::path& file) { screen->capture(file); });
+    TestFinger test_finger;
+    bdu2k5::Remote remote(o.remote, session, [&](const fs::path& file) { screen->capture(file); },
+                          [&](const bdu2k5::Pad& pad) { test_finger.set(window, pad); });
     SDL_Gamepad* gamepad = nullptr;
     bool running = true;
     bdu2k5::RateGovernor governor;
@@ -329,6 +434,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
     if (settings.fullscreen || kAlwaysFull) SDL_SetWindowFullscreen(window, true);
     set_title();
     if (!testing && !kAlwaysFull) overlay.say("F1: settings", 300);
+    Finger finger;
     int frame = 0;
     int window_frame = 0;  // the first of those measured together
     int late = 0;  // frames that took longer than one vblank
@@ -372,6 +478,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
                     ignored = ~0u;  // the button that closed the menu is not for the game
                 }
             }
+            finger.handle(event);
             if (event.type == SDL_EVENT_AUDIO_DEVICE_ADDED) audio.connect();
             if (event.type == SDL_EVENT_GAMEPAD_ADDED && gamepad == nullptr) gamepad = SDL_OpenGamepad(event.gdevice.which);
             if (event.type == SDL_EVENT_GAMEPAD_REMOVED && gamepad != nullptr && SDL_GetGamepadID(gamepad) == event.gdevice.which) {
@@ -380,6 +487,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             }
         }
         bdu2k5::Pad pad = testing ? o.script.at(frame) : read_input(gamepad);
+        finger.add_to(pad);
 #ifdef __ANDROID__
         bdu2k5::android::set_gamepad(gamepad != nullptr);
         if (bdu2k5::android::exit_requested()) break;
@@ -421,7 +529,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         if (const auto change = options.update(session.runtime().memory(), pad.buttons, option_rows(settings, *screen));
             change && settings.change(kOptionRows.at(change->row), change->by, screen->max_scale()))
             apply();
-        session.kernel().set_pad(pad.buttons, pad.x, pad.y);
+        session.set_pad(pad);
 
         const auto began = Clock::now();
         const bool alive = session.frame(o.fast ? 1000.0 : 40.0);

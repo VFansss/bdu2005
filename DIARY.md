@@ -123,3 +123,11 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - The comparison paid at once: it showed a rare mistake that the web version had too, a lost minus sign in front of zero.
 - The Android emulator did not want to start here, because this computer is a virtual one itself. An older version of it, with three settings changed, does. It is very slow, but the app installs, refuses a wrong file, imports the disc and shows the game with its buttons.
 - A scare that was mine: START looked stuck. My own test had been cut off between press and release.
+
+### 15:45 to 17:00: fingers on the puzzles
+- The owner's "pure madness" works: tap a tile and it turns, drag the mirror and it follows. The game keeps the camera and every piece in memory, so the program asks where things are instead of guessing from the picture.
+- The owner worried about later boards with many more tiles. Tried on 15, 45 and 65, and in the last bomb of the story: right tile every time.
+- The mirror is heavy and used to slide past the finger. Now it brakes in time.
+- Several tests went to the wrong menu: with a window the opening movies play, so everything comes later than in the runner without one.
+- Two mistakes of mine on Android, found by reading again. I believed that the picture in the emulator came from OpenGL ES 3: it was the processor drawing. And a setting of mine kept fingers from ever reaching the puzzles there.
+- The emulator went on taking time, and the owner put an end to it: phones are for the owner to test. Fingers are now simulated in the Windows program, one minute instead of fifteen. I should have proposed it earlier.

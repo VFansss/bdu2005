@@ -90,6 +90,8 @@ The names are those of the game's menus and texts. In brackets the name in the p
 | Nodes (`NodeGraph`) | Opens | Untested | Story, Arcade | Bonus game |
 | `Mole`, `Jigsaw`, `Difference` | - | - | Not seen in any mode | They are in the program, and "Spot The Difference" has a text. Probably left out of the game |
 
+Wires, Detonator Lasers and Deflector can also be played by touching the picture. Tried with the mouse (Wires) and with touch events (Wires, Deflector) on Windows, with touch events in the browser (Wires), and without a window for all three, in Special, Arcade and in Bomb 10 of the story. No board was solved that way from start to end.
+
 ## Android
 
 Emulator with Android 10 on x86-64, 2026-12-24. The ARM64 app compiles, and nobody has started it yet.
@@ -98,8 +100,10 @@ Emulator with Android 10 on x86-64, 2026-12-24. The ARM64 app compiles, and nobo
 | --- | --- | --- |
 | Install, choose the ISO, refuse a wrong file | Played | |
 | Start to the title, buttons on the screen | Opens | |
-| Drawing with OpenGL ES 3 | Untested | The first emulator offered only version 2: the picture came from the processor |
-| Menus, puzzles, touch, saves, sound, movies | Untested | |
+| Drawing with OpenGL ES 3 | Partly | Right up to the title. Without OpenGL ES 3 the processor draws, also seen |
+| HOLD MENU, then play again | Partly | It goes back to the first screen; the second start was not followed to the end |
+| Movies | Partly | The device decodes them; nobody has seen them on the screen |
+| Menus, puzzles, touch, saves, sound, pause | Untested | |
 
 ## How to check the rest
 

@@ -7,6 +7,7 @@
 
 #include "ge.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -18,6 +19,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace bdu2k5 {
@@ -25,28 +27,43 @@ namespace bdu2k5 {
 /// Drives a running game with commands appended to a text file, one per line. Without the simulated
 /// clock runs are not repeatable frame by frame, so a tester looks at a picture, decides, and sends the next command:
 ///   run FRAMES | press HEX FRAMES [FRAMES AFTER] | stick X Y FRAMES | hold HEX (0 lets go)
+///   touch X Y FRAMES [FRAMES AFTER] | drag X Y TO_X TO_Y FRAMES [FRAMES STILL] [FRAMES AFTER]   (pixels of 480x272)
 ///   shot FILE | peek HEX WORDS | poke HEX HEX | poke8 HEX HEX | freeze HEX HEX (at every frame) | save-ram FILE | say TEXT | quit | profile start | profile stop
 ///   skip-module | draw 0 (go faster without pictures) | draw 1 (some frames before the next picture)
 class Remote {
 public:
-    Remote(std::filesystem::path file, Session& session, std::function<void(const std::filesystem::path&)> take_picture)
+    /// `touch`: a window gets the finger of `touch` and `drag` here at every frame, to send it the way of a real one.
+    Remote(std::filesystem::path file, Session& session, std::function<void(const std::filesystem::path&)> take_picture,
+           std::function<void(const Pad&)> touch = {})
         : file_(std::move(file)), memory_(session.runtime().memory()), ge_(session.kernel().ge()), profiler_(session.runtime()),
-          take_picture_(std::move(take_picture)) {}
+          take_picture_(std::move(take_picture)), touch_(std::move(touch)) {}
 
-    /// The input for the next frame. Waits for commands when there is nothing left to do. False: time to leave.
+    /// The input for the next frame, in place of `pad`. Waits for commands when there is nothing left to do. False: time to leave.
     bool next(Pad& pad) {
         while (left_ == 0) {
             if (after_ > 0) {
                 left_ = after_;
                 after_ = 0;
                 pad_ = {};
+                drag_ = {};
             } else if (!read_command()) {
                 return false;
             }
         }
         --left_;
         for (const auto& [address, value] : frozen_) memory_.aot_store32(address, value);
-        pad = pad_;
+        if (drag_.frames > 0) {
+            const float way = std::min(1.0F, static_cast<float>(++drag_.done) / static_cast<float>(drag_.frames));
+            pad_.finger_x = drag_.x + (drag_.to_x - drag_.x) * way;
+            pad_.finger_y = drag_.y + (drag_.to_y - drag_.y) * way;
+        }
+        const Pad window = std::exchange(pad, pad_);
+        if (touch_) {  // it comes back with the events of the window, where the real mouse works too
+            touch_(pad_);
+            pad.finger = window.finger;
+            pad.finger_x = window.finger_x;
+            pad.finger_y = window.finger_y;
+        }
         pad.buttons |= held_;
         return true;
     }
@@ -83,6 +100,7 @@ private:
         std::string name;
         words >> name;
         pad_ = {};
+        drag_ = {};
         if (name == "quit") return false;
         if (name == "run") {
             words >> left_;
@@ -94,6 +112,14 @@ private:
             words >> x >> y >> left_;
             pad_.x = static_cast<std::uint8_t>(x);
             pad_.y = static_cast<std::uint8_t>(y);
+        } else if (name == "touch") {
+            words >> pad_.finger_x >> pad_.finger_y >> left_ >> after_;
+            pad_.finger = true;
+        } else if (name == "drag") {
+            int still = 0;
+            words >> drag_.x >> drag_.y >> drag_.to_x >> drag_.to_y >> drag_.frames >> still >> after_;
+            left_ = drag_.frames + still;
+            pad_.finger = true;
         } else if (name == "hold") {
             words >> std::hex >> held_;
         } else if (name == "shot") {
@@ -148,6 +174,8 @@ private:
     pspweb::Ge& ge_;
     Profiler profiler_;
     std::function<void(const std::filesystem::path&)> take_picture_;
+    std::function<void(const Pad&)> touch_;
+    struct { float x = 0, y = 0, to_x = 0, to_y = 0; int frames = 0, done = 0; } drag_;
     std::streampos position_ = 0;
     Pad pad_;
     std::uint32_t held_ = 0;

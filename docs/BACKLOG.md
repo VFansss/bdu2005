@@ -8,6 +8,8 @@ Broad next steps and problems found along the way. One line each, with enough co
 - Android: draw on a thread of its own, as Windows does, if phones need it.
 - Android: let players reach their saves from outside the app (a `DocumentsProvider`), for example to copy one from a PSP.
 - Android in CI and in the releases, when the owner has a signing key. Decide on the application id `org.bdu2k5.app` before the first public APK: it cannot change later.
+- More puzzles to touch (`src/game/direct_touch.cpp`): Follow Sequence, Matching Pairs and Moving Cups by tapping, Mirrors, Pulleys and Train by tapping or dragging. Each needs its cursor and its pieces found in memory first. The menus too.
+- Web and Android: the buttons on the screen cover the edges of the picture, a corner of the large Wires boards too. Let players hide or move them, now that some puzzles can be touched.
 - `src/jit/` is MIT and knows nothing of this game: propose it to hell2k in place of PSP-V-JIT, with `patches/0003`.
 - Try the page on a phone (touch controls, speed), in Safari, and on a PC with a graphics card: 60 FPS should hold there.
 - Publish the page with GitHub Pages when the owner wants it.

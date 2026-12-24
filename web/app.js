@@ -321,6 +321,7 @@ const GAMEPAD = [0x4000, 0x2000, 0x8000, 0x1000, 0x100, 0x200, 0, 0, 0x1, 0x8, 0
 const held = new Set();
 const touches = new Map();  // pointer -> button
 let touchStick = [0, 0];
+let finger = null;  // on the picture: { id, x, y } in pixels of 480x272, for the puzzles that can be touched
 
 function onKey(event, down) {
   if (document.body.dataset.state !== "running" || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -335,7 +336,7 @@ function onKey(event, down) {
 }
 addEventListener("keydown", (e) => onKey(e, true));
 addEventListener("keyup", (e) => onKey(e, false));
-addEventListener("blur", () => { held.clear(); touches.clear(); });
+addEventListener("blur", () => { held.clear(); touches.clear(); finger = null; });
 
 function sendInput() {
   let buttons = 0;
@@ -351,12 +352,21 @@ function sendInput() {
     if (Math.hypot(pad.axes[0], pad.axes[1]) > 0.15) { x += pad.axes[0]; y += pad.axes[1]; }
   }
   const axis = (v) => Math.round(Math.max(-1, Math.min(1, v)) * 127) + 128;
-  Module._bdu_pad?.(buttons, axis(x), axis(y));
+  Module._bdu_pad?.(buttons, axis(x), axis(y), finger ? 1 : 0, finger?.x ?? 0, finger?.y ?? 0);
 }
 (function poll() {  // gamepads have no events
   if (document.body.dataset.state === "running") sendInput();
   requestAnimationFrame(poll);
 })();
+
+function moveFinger(event) {
+  const box = $("canvas").getBoundingClientRect();
+  finger = { id: event.pointerId, x: (event.clientX - box.x) / box.width * 480, y: (event.clientY - box.y) / box.height * 272 };
+}
+$("canvas").addEventListener("pointerdown", (e) => { if (!finger && e.button === 0) { $("canvas").setPointerCapture(e.pointerId); moveFinger(e); } });
+$("canvas").addEventListener("pointermove", (e) => { if (finger?.id === e.pointerId) moveFinger(e); });
+for (const type of ["pointerup", "pointercancel"])
+  $("canvas").addEventListener(type, (e) => { if (finger?.id === e.pointerId) finger = null; });
 
 for (const button of document.querySelectorAll("#touch button")) {
   const code = parseInt(button.dataset.button, 16);

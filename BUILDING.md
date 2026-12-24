@@ -99,7 +99,7 @@ No game data is needed to build or test. Only `run headless` needs your own copy
 
 ## Looking at a headless run
 
-`--remote <file>` drives a running game, here or in the window: it obeys commands appended to that text file (press, wait, take a picture, read and write memory), listed in `src/game/remote.hpp`. `skip-module` defuses the module on screen, like F10 in debug mode. If the game crashes, its memory is saved beside the file.
+`--remote <file>` drives a running game, here or in the window: it obeys commands appended to that text file (press, wait, take a picture, read and write memory), listed in `src/game/remote.hpp`. `touch X Y FRAMES` taps the picture and `drag X Y TO_X TO_Y FRAMES STILL` moves a finger over it, in pixels of 480x272: in the window they become SDL's touch events, so they test what a phone's screen does. `skip-module` defuses the module on screen, like F10 in debug mode. If the game crashes, its memory is saved beside the file.
 
 For runs that can be repeated, add `--simulated-clock` in the window (`--simulated-clock 1` in the headless runner) and optionally `--seed n`. Time then depends only on the work the game does, so the same commands give the same memory and the same pictures at every run, on any load of the computer. Without `--seed` it uses seed 1. `draw 0` skips the drawing to reach a scene sooner, `draw 1` turns it back on.
 

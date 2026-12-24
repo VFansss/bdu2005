@@ -2,6 +2,7 @@
 #include "bomb_seed.hpp"
 #include "cheats.hpp"
 #include "debug_mode.hpp"
+#include "direct_touch.hpp"
 #include "frame_rate.hpp"
 #include "options_menu.hpp"
 #include "smart_bomb.hpp"
@@ -12,12 +13,14 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <initializer_list>
 #include <iostream>
 #include <optional>
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -148,6 +151,54 @@ int main() {
     memory.store32(0x0881B454, 0xAFB00054);
     check(bdu2k5::install_cheats(memory), "known code is accepted");
     check(memory.load32(0x0881FABC) == 0x0A200080, "the update goes through the cheat");  // j 0x08800200
+
+    // A finger on the picture. The game's code would leave the module there at every update.
+    constexpr std::uint32_t kModule = 0x08E00000, kPuzzleObject = kModule + 0x20, kPiece = 0x08E10000;
+    const auto put = [&](std::uint32_t address, std::initializer_list<float> values) {
+        for (const float value : values) {
+            std::uint32_t bits = 0;
+            std::memcpy(&bits, &value, sizeof bits);
+            memory.store32(address, bits);
+            address += 4;
+        }
+    };
+    put(kPuzzleObject + 0x580, {0, 5.7F, 4.6F, 1, 0, 0.9063F, -0.4226F, 0});  // the camera of the first Wires
+    for (std::uint32_t i = 0; i < 6; ++i) {  // two rows of three tiles, the last with the smallest x
+        memory.store32(kPuzzleObject + 0x1234 + i * 0x20, kPiece + i * 0x100);
+        put(kPiece + i * 0x100 + 0x30, {2 - static_cast<float>(i % 3), 0, 1 - static_cast<float>(i / 3)});
+    }
+    bdu2k5::DirectTouch direct;
+    const auto touch = [&](bool finger, float x, float y) {
+        memory.store32(0x088002F4, kModule);
+        bdu2k5::Pad pad;
+        pad.finger = finger, pad.finger_x = x, pad.finger_y = y;
+        direct.apply(memory, pad);
+        return pad.buttons;
+    };
+    const auto tap = [&](float x, float y) {  // the different buttons that follow
+        std::vector<std::uint32_t> buttons;
+        for (int i = 0; i < 20; ++i)
+            if (const auto now = touch(i < 4, x, y); now != 0 && (buttons.empty() || buttons.back() != now)) buttons.push_back(now);
+        return buttons;
+    };
+    using Buttons = std::vector<std::uint32_t>;
+    memory.store32(kPuzzleObject, 0x08987190);
+    check(tap(338, 181) == Buttons{0x4000}, "the tile under the cursor turns at once");
+    check(tap(285, 142) == Buttons{0x10, 0x4000} && memory.load32(kPuzzleObject + 0x1230) == 1, "another one: to the one below it, a step up, then Cross");
+    check(tap(20, 20).empty(), "nothing outside the board");
+    memory.store32(kPuzzleObject, 0x08988460);
+    put(kPuzzleObject + 0x580, {0, 8, 3, 1, 0, 0.8192F, -0.5736F, 0});
+    memory.store32(kPuzzleObject + 0x135C, 9);
+    check(tap(269, 117) == Buttons{0x40, 0x4000} && memory.load32(kPuzzleObject + 0x135C) == 12, "a cell of the lasers");
+    memory.store32(kPuzzleObject, 0x08987C50);
+    memory.store32(kPuzzleObject + 0x14BC, kPiece);
+    put(kPuzzleObject + 0x580, {0, 12, 12, 1, 0, 0.9239F, -0.3827F, 0});
+    put(kPiece + 0x30, {0, 0, 4.5F});
+    check(touch(true, 330, 200) == 0x20 && touch(true, 120, 200) == 0x80 && touch(true, 241, 200) == 0 && touch(false, 330, 200) == 0, "the mirror goes to the finger");
+    put(kPuzzleObject + 0x14C8, {5});
+    check(touch(true, 260, 200) == 0x80, "and brakes before it arrives");
+    memory.store32(kPuzzleObject, 0x12345678);
+    check(touch(false, 0, 0) == 0 && touch(true, 240, 136) == 0, "other puzzles ignore it");
 
     // The seed of a bomb: puzzles get their own numbers, the rest of the game keeps its generator.
     check(!bdu2k5::install_bomb_seed(rt, 1234) && !rt.has_function(0x0886ECB8), "unknown code keeps its random numbers");

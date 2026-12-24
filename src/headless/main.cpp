@@ -119,7 +119,7 @@ int run(const Options& o) {
     while (alive && frame < o.frames && ms_since(began) < o.seconds * 1000.0) {
         bdu2k5::Pad pad = o.script.at(frame);
         if (!o.remote.empty() && !remote.next(pad)) break;
-        kernel.set_pad(pad.buttons, pad.x, pad.y);
+        session.set_pad(pad);
         const auto frame_began = Clock::now();
         alive = session.frame(50.0);
         bdu2k5::set_game_rate(rt.memory(), o.fps);

@@ -17,4 +17,7 @@ bool install_cheats(psprecomp::GuestMemory& memory);
 /// Defuses the module the player is working on, through the game's own function for a solved puzzle.
 void skip_module(psprecomp::GuestMemory& memory);
 
+/// The module that the game has updated since the last call, 0 for none.
+std::uint32_t take_module(psprecomp::GuestMemory& memory);
+
 }  // namespace bdu2k5

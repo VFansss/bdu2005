@@ -28,7 +28,9 @@ On Windows start `bdu2k5.exe` and drop your ISO on the window. In the browser ch
 | Start, Select | Enter, Backspace |
 | Stick | I, J, K, L |
 
-Gamepads work too. On Windows, the OPTIONS menu of the game also has the frame rate, an FPS counter, the resolution and full screen; F1 opens them at any moment. F11 switches to full screen and Esc leaves.
+Gamepads work too. Three puzzles can also be played on the picture, with a finger or the mouse: tap a tile of Wires to turn it, tap a cell of Detonator Lasers, drag the mirror of Deflector.
+
+On Windows, the OPTIONS menu of the game also has the frame rate, an FPS counter, the resolution and full screen; F1 opens them at any moment. F11 switches to full screen and Esc leaves.
 
 To play the same bomb again, or give it to a friend, start `bdu2k5.exe --seed 1234` or add `?seed=1234` to the address of the page. Any number works. Without it every bomb is new, as in the original.
 

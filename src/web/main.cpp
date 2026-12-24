@@ -40,6 +40,7 @@ struct Game {
     int bombs = 0;                           // those the page knows about
     double graphics_ms = 0;
     double waited_ms = 0;
+    bdu2k5::Pad pad;                         // the last input from the page
     std::vector<std::uint8_t> picture;       // drawn in software; empty with WebGL
 };
 Game g;
@@ -95,6 +96,7 @@ void show_picture() {
 bool run_vblank(double pause_ms) {
     auto& kernel = g.session->kernel();
     const double began = emscripten_get_now();
+    g.session->set_pad(g.pad);
     const bool alive = g.session->frame(14.0);
     const double all = emscripten_get_now() - began;
     if (g.picture.empty())
@@ -163,9 +165,10 @@ EMSCRIPTEN_KEEPALIVE int bdu_start(int webgl, int threaded, int debug, int jit, 
     return 1;
 }
 
-EMSCRIPTEN_KEEPALIVE void bdu_pad(int buttons, int x, int y) {
-    if (g.session)
-        g.session->kernel().set_pad(static_cast<std::uint32_t>(buttons), static_cast<std::uint8_t>(x), static_cast<std::uint8_t>(y));
+/// The finger or the mouse is on the picture when `finger` is not 0, in pixels of 480x272.
+EMSCRIPTEN_KEEPALIVE void bdu_pad(int buttons, int x, int y, int finger, double finger_x, double finger_y) {
+    g.pad = {.buttons = static_cast<std::uint32_t>(buttons), .x = static_cast<std::uint8_t>(x), .y = static_cast<std::uint8_t>(y), .finger = finger != 0,
+             .finger_x = static_cast<float>(finger_x), .finger_y = static_cast<float>(finger_y)};
 }
 
 EMSCRIPTEN_KEEPALIVE void bdu_scale(int scale) { g.wanted_scale = scale; }
