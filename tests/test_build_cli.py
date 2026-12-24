@@ -160,6 +160,36 @@ class BuildCliTests(unittest.TestCase):
         self.assertNotIn("b2", notes)
         self.assertNotIn("d4", notes)
 
+    def test_android_refuses_unknown_processors(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()) as err, mock.patch.object(build, "run") as run:
+            self.assertEqual(build.main(["build", "android", "--abis", "arm64-v8a,mips"]), 1)
+        self.assertIn("--abis accepts", err.getvalue())
+        run.assert_not_called()
+
+    def test_android_signing_file(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "signing.properties"
+            with mock.patch.object(build, "SIGNING_FILE", file), mock.patch.dict("os.environ", clear=True):
+                self.assertEqual(build.signing_values(), {}, "no key: an unsigned package")
+                file.write_text("bdu2k5.android.keystore.path=my.jks\nbdu2k5.android.keystore.password=a=b\n", encoding="utf-8")
+                with self.assertRaisesRegex(build.ToolError, "key.alias"):
+                    build.signing_values()
+                with file.open("a", encoding="utf-8") as f:
+                    f.write("bdu2k5.android.key.alias=me\nbdu2k5.android.key.password=c\n")
+                with self.assertRaisesRegex(build.ToolError, "not found"):
+                    build.signing_values()
+                (Path(folder) / "my.jks").touch()
+                values = build.signing_values()
+        self.assertEqual(values["BDU2K5_ANDROID_KEYSTORE_PASSWORD"], "a=b")
+        self.assertEqual(Path(values["BDU2K5_ANDROID_KEYSTORE_PATH"]).name, "my.jks")
+
+    def test_android_backs_up_the_saves_but_not_the_disc(self) -> None:
+        for name, times in (("backup_rules", 1), ("data_extraction_rules", 2)):
+            text = (ROOT / f"android/app/src/main/res/xml/{name}.xml").read_text(encoding="utf-8")
+            for folder in ("disc/", "disc_new/", "ms0_debug/"):
+                self.assertEqual(text.count(f'path="{folder}"'), times, f"{name}: {folder}")
+            self.assertNotIn('path="ms0/"', text)
+
     def test_building_guide_covers_every_command(self) -> None:
         guide = (ROOT / "BUILDING.md").read_text(encoding="utf-8")
         for category, commands in build.all_commands().items():

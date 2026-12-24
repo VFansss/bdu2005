@@ -3,7 +3,7 @@
 What the owner asked for: under each feature, what it must do and how it is made. Status: **done**, **in progress** or **planned**.
 
 ## Platforms
-**Status: in progress.** Windows and web work; Android is planned.
+**Status: in progress.** Windows and web work. Android works in the emulator and waits for a real phone.
 
 Criteria:
 - Windows first, then the web version in WebAssembly, then Android.
@@ -11,7 +11,7 @@ Criteria:
 - Players bring their own copy of the game. No online play for now.
 
 How it is made and what is missing:
-- One program on the PSP runtime of hell2k. Windows runs the interpreter; the web page translates the game while it runs (`src/jit/`).
+- One program on the PSP runtime of hell2k. Windows runs the interpreter; the web page and Android translate the game while it runs, see "JIT".
 - Without a graphics card Windows draws with the processor, on every core.
 - What was played and what was only opened is in `COMPATIBILITY.md`.
 - Still open: a few short sound gaps at scene changes, and tests by us on a computer with a graphics card and on phones. See `docs/BACKLOG.md`.
@@ -31,8 +31,8 @@ Criteria:
 | FPS counter | On, off | Windows, web |
 | Resolution | Automatic, x1, x2, x3, x4, **always with the resulting size**: 480 x 272, 960 x 544, 1440 x 816, 1920 x 1088 | Windows, web |
 | Full screen | On, off | Windows, web |
-| JIT | On, off | Web only |
-| Debug mode | See below | Web: checkbox. Windows: Konami code |
+| JIT | On, off | Web, Android |
+| Debug mode | See below | Web: checkbox. Android: switch on the first screen. Windows: Konami code |
 
 How it is made:
 - Game menu: when OPTIONS opens, `src/game/options_menu.cpp` adds copies of the HIGH SCORES entry to the game's list, with our texts. The game draws them, moves the selection and fades them; only Cross, left and right on our entries are kept from it. The size of the resolution is a second line that cannot be selected.
@@ -42,6 +42,32 @@ How it is made:
 - Automatic frame rate uses 60, and goes back to a steady 30 when 60 comes out uneven (`src/game/frame_rate.cpp`).
 - Without a 3D card the resolution stays 480 x 272, and the menu says so.
 - Windows has no JIT option because it has no JIT: it runs the interpreter.
+
+## JIT
+**Status: done** on the web; on Android it waits for a real phone.
+
+Criteria:
+- Web and Android translate the game while it runs, to reach 60 FPS where the device can. The owner judges the frame rate.
+- Not on Windows: excessive, the interpreter is enough there.
+- It can be turned off.
+
+How it is made:
+- `src/jit/region_translator.cpp` makes WebAssembly functions out of the game's code. On ARM64 `src/jit/arm64_compiler.cpp` turns the same functions into machine code, so both follow the same rules and the same tests.
+- Checked on ARM64 without an ARM computer, in the Unicorn emulator: thousands of random programs, and the real game up to the first bomb with the same pictures as the interpreter. Speed not measured.
+
+## Android app
+**Status: in progress.** It imports the disc and starts the game in the emulator. Not tried on a phone.
+
+Criteria:
+- Players choose their own ISO; another file or another disc is refused with a clear message.
+- The PSP's buttons are on the screen, and hide when a gamepad is connected.
+- Saves stay on the device and are in Android's backup; the disc is not.
+
+How it is made:
+- `android/`, with SDL, the reader of disc images and the buttons taken from hell2k while building. `LauncherActivity` imports the disc and has the switches for JIT and debug mode; `GameActivity` is the game, in a process of its own that ends with it.
+- HOLD MENU goes back to the first screen. L, R and SELECT together defuse a module in debug mode, on every system.
+- Movies are decoded by the device, with MediaCodec (`src/app/android_movie_decoder.cpp`).
+- Android 10 or later.
 
 ## Debug mode
 **Status: done** on Windows and web.

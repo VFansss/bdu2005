@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 10 and 11. Above 25 MB Android backs up nothing: with the disc inside, the saves would be lost too. -->
+<full-backup-content>
+    <exclude domain="file" path="disc/" />
+    <exclude domain="file" path="disc_new/" />
+    <exclude domain="file" path="ms0_debug/" />
+</full-backup-content>

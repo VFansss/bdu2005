@@ -1,4 +1,7 @@
 // The game in a window: SDL3 for the window, input and sound, OpenGL for the picture.
+#ifdef __ANDROID__
+#include "android.hpp"
+#endif
 #include "audio.hpp"
 #include "bomb_seed.hpp"
 #include "debug_mode.hpp"
@@ -7,6 +10,7 @@
 #include "options_menu.hpp"
 #include "overlay.hpp"
 #include "player_files.hpp"
+#include "region_jit.hpp"
 #include "remote.hpp"
 #include "screen.hpp"
 #include "session.hpp"
@@ -41,6 +45,11 @@ using bdu2k5::Settings;
 
 /// The settings in the game's OPTIONS menu, in order. The resolution takes two lines.
 constexpr std::array<std::size_t, 5> kOptionRows{Settings::kRate, Settings::kFps, Settings::kScale, Settings::kScale, Settings::kFull};
+#ifdef __ANDROID__
+constexpr bool kAlwaysFull = true;  // no windows there
+#else
+constexpr bool kAlwaysFull = false;
+#endif
 
 /// Short texts, in the capitals of the game's menus.
 std::vector<bdu2k5::OptionsMenu::Row> option_rows(const Settings& s, const bdu2k5::Screen& screen) {
@@ -48,13 +57,15 @@ std::vector<bdu2k5::OptionsMenu::Row> option_rows(const Settings& s, const bdu2k
     const auto on_off = [](bool on) { return std::string(on ? "ON" : "OFF"); };
     const bool fixed = screen.max_scale() <= 1;
     const int scale = fixed ? 1 : s.scale == 0 ? screen.scale() : s.scale;
-    return {
+    std::vector<bdu2k5::OptionsMenu::Row> rows{
         {std::string("FRAME RATE ") + (s.rate == RateMode::k30 ? "30" : s.rate == RateMode::k60 ? "60" : "AUTO")},
         {"FPS COUNTER " + on_off(s.show_fps)},
         {"RESOLUTION " + (s.scale == 0 && !fixed ? "AUTO" : std::to_string(scale) + "X")},
         {std::to_string(480 * scale) + " X " + std::to_string(272 * scale), false},
         {"FULL SCREEN " + on_off(s.fullscreen)},
     };
+    if (kAlwaysFull) rows.pop_back();
+    return rows;
 }
 
 std::string to_utf8(const fs::path& path) {
@@ -72,6 +83,7 @@ struct Options {
     bdu2k5::Screen::Options screen;
     std::optional<bdu2k5::RateMode> rate;  // instead of the one in the settings
     bool debug = false;  // start in debug mode
+    bool jit = regionjit::available();
     std::optional<std::uint32_t> seed;  // the same for every bomb
     bool fast = false;   // tests: do not wait for the clock
     bool simulated_clock = false;  // tests: equal runs, see Session::Config
@@ -102,6 +114,7 @@ bool parse(int argc, char** argv, Options& o) {
             else if (rate == "auto") o.rate = bdu2k5::RateMode::kAutomatic;
             else return false;
         }
+        else if (flag == "--jit") o.jit = std::atoi(value) != 0;
         else if (flag == "--seed") o.seed = static_cast<std::uint32_t>(std::strtoul(value, nullptr, 10));
         else if (flag == "--scale") o.screen.scale = std::atoi(value);
         else if (flag == "--threads") o.screen.threads = std::atoi(value) != 0;
@@ -250,7 +263,6 @@ bool ask_for_iso(SDL_Window* window, const fs::path& disc) {
 
 /// The folder with the game, imported now if needed. Empty when the player gave up.
 fs::path find_game(SDL_Window* window, const Options& o, const fs::path& data) {
-    if (!o.disc.empty()) return o.disc;
     const fs::path disc = data / "disc";
     std::string error;
     if (!o.iso.empty()) {
@@ -277,7 +289,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
     bdu2k5::Screen::Options screen_options = o.screen;
     if (o.screen.scale == 0) screen_options.scale = settings.scale;
 
-    bdu2k5::Session session({.disc = disc, .memstick = data / "ms0", .debug_memstick = data / "ms0_debug", .debug = o.debug, .seed = o.seed, .simulated_clock = o.simulated_clock});
+    bdu2k5::Session session({.disc = disc, .memstick = data / "ms0", .debug_memstick = data / "ms0_debug", .debug = o.debug, .jit = o.jit, .seed = o.seed, .simulated_clock = o.simulated_clock});
     session.kernel().set_movie_decoder(bdu2k5::make_system_movie_decoder());
     const auto screen = bdu2k5::Screen::create(session, screen_options);
     SDL_Window* window = screen->window();
@@ -302,7 +314,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
     const auto set_title = [&] { SDL_SetWindowTitle(window, session.debug() ? "bdu2k5 [DEBUG]" : "bdu2k5"); };
     const auto apply = [&] {
         screen->set_scale(settings.scale);
-        SDL_SetWindowFullscreen(window, settings.fullscreen);
+        SDL_SetWindowFullscreen(window, settings.fullscreen || kAlwaysFull);
         if (!testing) settings.save(settings_file);
     };
     const auto show_overlay = [&] {
@@ -314,9 +326,9 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         else overlay.close();
         audio.set_paused(open);
     };
-    if (settings.fullscreen) SDL_SetWindowFullscreen(window, true);
+    if (settings.fullscreen || kAlwaysFull) SDL_SetWindowFullscreen(window, true);
     set_title();
-    if (!testing) overlay.say("F1: settings", 300);
+    if (!testing && !kAlwaysFull) overlay.say("F1: settings", 300);
     int frame = 0;
     int window_frame = 0;  // the first of those measured together
     int late = 0;  // frames that took longer than one vblank
@@ -368,6 +380,16 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             }
         }
         bdu2k5::Pad pad = testing ? o.script.at(frame) : read_input(gamepad);
+#ifdef __ANDROID__
+        bdu2k5::android::set_gamepad(gamepad != nullptr);
+        if (bdu2k5::android::exit_requested()) break;
+        const bdu2k5::Pad touch = bdu2k5::android::touch();
+        pad.buttons |= touch.buttons;
+        if (touch.x != 128 || touch.y != 128) {
+            pad.x = touch.x;
+            pad.y = touch.y;
+        }
+#endif
         if (!o.remote.empty()) {
             const auto asked = Clock::now();
             if (!remote.next(pad)) break;
@@ -386,11 +408,13 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             konami.feed(pad.buttons, pad.buttons == 0 || menus.in_menu(session.runtime().memory()))) {
             session.enable_debug();
             audio.chime();
-            overlay.say("DEBUG MODE: separate saves, F10 defuses a module", 360);
+            overlay.say("DEBUG MODE: separate saves, F10 or L+R+SELECT defuses", 360);
             set_title();
             std::cerr << "[app] debug mode, saves in " << to_utf8(data / "ms0_debug") << std::endl;
             ignored |= pad.buttons;  // the last Cross would choose something in the menu
         }
+        constexpr std::uint32_t kDefuse = pspweb::pad::kL | pspweb::pad::kR | pspweb::pad::kSelect;  // F10 for who has no keyboard
+        if ((pad.buttons & kDefuse) == kDefuse && (buttons_before & kDefuse) != kDefuse) session.skip_module();
         buttons_before = pad.buttons;
         ignored &= pad.buttons;
         pad.buttons &= ~ignored;
@@ -460,6 +484,7 @@ int run(const Options& o) {
         SDL_free(folder);
     }
     const SDL_WindowFlags hidden = o.screen.hidden ? SDL_WINDOW_HIDDEN : 0;
+    if (!o.disc.empty()) return play(o, o.disc, data);
     // The renderer of the import screen may replace the window's graphics, so the game gets its own window.
     SDL_Window* first = SDL_CreateWindow("bdu2k5", kWidth * 2, kHeight * 2, hidden);
     const fs::path disc = find_game(first, o, data);
@@ -472,14 +497,21 @@ int run(const Options& o) {
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef __ANDROID__
+    bdu2k5::android::log_to_system();
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");  // HOLD MENU leaves the game, never a swipe
+#endif
     std::cout << "bdu2k5 " << bdu2k5::version() << std::endl;
     Options options;
     if (!parse(argc, argv, options)) {
-        std::cerr << "usage: bdu2k5 [game.iso] [--data folder] [--scale n] [--software] [--fps auto|30|60] [--seed n] [--debug]\n"
+        std::cerr << "usage: bdu2k5 [game.iso] [--data folder] [--scale n] [--software] [--fps auto|30|60] [--seed n] [--jit 0|1] [--debug]\n"
                      "tests: --frames n [--hidden] [--fast] [--simulated-clock] [--disc folder] [--dump prefix] [--dump-every n] [--press frame:hex:length] [--remote file] [--threads 0]\n";
         return 2;
     }
     g_silent = options.screen.hidden;
+#ifdef __ANDROID__
+    options.screen.threads = false;  // SDL gives up the picture and takes it back, on the thread that reads the events
+#endif
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
         std::cerr << "SDL: " << SDL_GetError() << '\n';
         return 1;

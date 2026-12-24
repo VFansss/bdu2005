@@ -10,7 +10,7 @@ What works of *Smart Bomb* (USA, `ULUS-10016`), and how we know. Update the row 
 | **Untested** | Never seen |
 | **Missing** | Known not to work |
 
-Unless a note says otherwise, the checks are of 2026-12-24, on Windows without a graphics card, in the runner without a window: same runtime and same drawing as the window, but nobody listened to the sound. In the browser only what the Web column says was tried. Linux, macOS and Android have no build to try yet.
+Unless a note says otherwise, the checks are of 2026-12-24, on Windows without a graphics card, in the runner without a window: same runtime and same drawing as the window, but nobody listened to the sound. In the browser only what the Web column says was tried. Android has run only in an emulator, too slow to play: see [Android](#android). Linux and macOS have no build to try yet.
 
 ## Modes
 
@@ -89,6 +89,17 @@ The names are those of the game's menus and texts. In brackets the name in the p
 | Audio Pulse (`Pulse`) | Opens | Untested | Story, Arcade | Bonus game. It depends on the sound, which nobody has listened to |
 | Nodes (`NodeGraph`) | Opens | Untested | Story, Arcade | Bonus game |
 | `Mole`, `Jigsaw`, `Difference` | - | - | Not seen in any mode | They are in the program, and "Spot The Difference" has a text. Probably left out of the game |
+
+## Android
+
+Emulator with Android 10 on x86-64, 2026-12-24. The ARM64 app compiles, and nobody has started it yet.
+
+| Part | Status | Notes |
+| --- | --- | --- |
+| Install, choose the ISO, refuse a wrong file | Played | |
+| Start to the title, buttons on the screen | Opens | |
+| Drawing with OpenGL ES 3 | Untested | The first emulator offered only version 2: the picture came from the processor |
+| Menus, puzzles, touch, saves, sound, movies | Untested | |
 
 ## How to check the rest
 

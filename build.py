@@ -24,6 +24,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Sequence
@@ -335,6 +336,84 @@ def cmd_build_web(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---- android -------------------------------------------------------------------------------
+
+SIGNING_FILE = Path.home() / f".{NAME}-signing" / "signing.properties"  # the owner's key, never in the repository
+ANDROID_ABIS = {"arm64-v8a": "arm64", "x86_64": "x64"}  # phones, emulator
+
+
+def find_android_sdk() -> Path:
+    places = [os.environ.get("ANDROID_HOME"), os.environ.get("ANDROID_SDK_ROOT"), Path.home() / "tools" / "android-sdk",
+              Path.home() / "Android" / "Sdk", Path.home() / "Library" / "Android" / "sdk",
+              Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Android" / "Sdk"]
+    for place in (Path(p) for p in places if p):
+        if (place / "platforms").is_dir():
+            return place
+    raise ToolError("Android SDK not found: install it (https://developer.android.com/studio) or set ANDROID_HOME")
+
+
+def find_java() -> Path:
+    """A JDK 21, which Gradle needs, even when JAVA_HOME is another one."""
+    exe = "java.exe" if os.name == "nt" else "java"
+    places = [Path(os.environ[n]) for n in ("JAVA_HOME_21_X64", "JAVA_HOME_21_ARM64", "JAVA_HOME") if os.environ.get(n)]
+    for folder in (Path("C:/Program Files/Microsoft"), Path("C:/Program Files/Eclipse Adoptium"), Path("C:/Program Files/Java"),
+                   Path("/usr/lib/jvm"), Path("/Library/Java/JavaVirtualMachines")):
+        if folder.is_dir():
+            places += [p for child in sorted(folder.glob("*21*")) for p in (child, child / "Contents" / "Home")]
+    for place in places:
+        release = place / "release"
+        if (place / "bin" / exe).is_file() and release.is_file() and 'JAVA_VERSION="21' in release.read_text(errors="replace"):
+            return place
+    raise ToolError("JDK 21 not found: install it (https://adoptium.net) or point JAVA_HOME to it")
+
+
+def signing_values() -> dict[str, str]:
+    """SIGNING_FILE as the environment variables that Gradle reads. Variables already set, as in CI, win."""
+    names = [f"{NAME}.android.{n}" for n in ("keystore.path", "keystore.password", "key.alias", "key.password")]
+    if names[0].upper().replace(".", "_") in os.environ or not SIGNING_FILE.is_file():
+        return {}
+    lines = [line.partition("=") for line in SIGNING_FILE.read_text(encoding="utf-8-sig").splitlines()]
+    values = {name.strip(): value.strip() for name, _, value in lines}
+    missing = [name for name in names if not values.get(name)]
+    if missing:
+        raise ToolError(f"{SIGNING_FILE} has no value for: {', '.join(missing)}")
+    keystore = SIGNING_FILE.parent / values[names[0]]  # a full path also works
+    if not keystore.is_file():
+        raise ToolError(f"{SIGNING_FILE}: {keystore} not found")
+    values[names[0]] = str(keystore)
+    return {name.upper().replace(".", "_"): values[name] for name in names}
+
+
+def cmd_build_android(args: argparse.Namespace, kind: str = "debug") -> int:
+    abis = args.abis.split(",")
+    if not set(abis) <= set(ANDROID_ABIS):
+        raise ToolError(f"--abis accepts {', '.join(ANDROID_ABIS)}")
+    need_runtime()
+    sdk = find_android_sdk()
+    env = os.environ | {"ANDROID_HOME": str(sdk), "ANDROID_SDK_ROOT": str(sdk), "JAVA_HOME": str(find_java())}
+    if kind == "release":
+        env |= signing_values()  # not on the command line, where other programs could read them
+    project = ROOT / "android"
+    made = project / "app" / "build" / "outputs" / "apk" / kind
+    if made.exists():
+        shutil.rmtree(made)  # never take an older one
+    run([str(project / ("gradlew.bat" if os.name == "nt" else "gradlew")), f"assemble{kind.capitalize()}",
+         f"-P{NAME}.abis={args.abis}"], cwd=project, env=env)
+    apks = list(made.glob("*.apk"))
+    if len(apks) != 1:
+        raise ToolError(f"expected one APK in {made}, found {len(apks)}")
+    if publish_check.main([str(apks[0])]) != 0:
+        raise ToolError(f"{apks[0]} must not be published")
+    with zipfile.ZipFile(apks[0]) as z:
+        if "assets/LICENSE" not in z.namelist():
+            raise ToolError("the licenses are missing from the APK")
+    variant = "debug" if kind == "debug" else "unsigned" if "unsigned" in apks[0].name else ""
+    target = new_output(args.entry) / f"{package_name('android', '-'.join(ANDROID_ABIS[a] for a in abis), variant)}.apk"
+    shutil.copy2(apks[0], target)
+    print(f"[build.py] Built {target}")
+    return 0
+
+
 # ---- check ---------------------------------------------------------------------------------
 
 def cmd_legal(args: argparse.Namespace) -> int:
@@ -537,6 +616,10 @@ def jobs_option(p: argparse.ArgumentParser) -> None:
     p.add_argument("-j", "--jobs", type=int, default=0, help="Parallel compile jobs (default: Ninja decides)")
 
 
+def abis_option(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--abis", default="arm64-v8a", help="arm64-v8a for phones, x86_64 for the emulator, or both with a comma")
+
+
 def program_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("args", nargs="*", help="Passed to the program; put -- before options")
 
@@ -595,6 +678,8 @@ COMMANDS: dict[str, list[Command]] = {
         *per_system("{}-debug", "{} + debug",
                     functools.partial(cmd_build_native, preset="native-debug"), jobs_option),
         Command("web", "Web", cmd_build_web, jobs_option),
+        Command("android", "Android", functools.partial(cmd_build_android, kind="release"), abis_option),
+        Command("android-debug", "Android + debug", cmd_build_android, abis_option),
     ],
     "run": [
         *per_system("{}", "{}", cmd_run_native, program_args),

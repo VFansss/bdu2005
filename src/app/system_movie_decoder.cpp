@@ -1,3 +1,4 @@
+#include "movie_colours.hpp"
 #include "system_movie_decoder.hpp"
 
 #ifdef _WIN32
@@ -114,7 +115,8 @@ public:
             ++first_;
         }
         if (shown_.empty()) return false;
-        to_rgba(rgba, stride);
+        const std::uint8_t* const colours = shown_.data() + static_cast<std::size_t>(height_) * width_;  // NV12
+        to_rgba({shown_.data(), colours, colours + 1, width_, width_, 2, full_range_}, kWidth, kHeight, rgba, stride);
         return true;
     }
 
@@ -192,27 +194,6 @@ private:
         }
     }
 
-    /// NV12: a plane of brightness, then one of colours at half the size. BT.601.
-    void to_rgba(std::uint8_t* rgba, std::uint32_t stride) const {
-        const auto byte = [](int v) { return static_cast<std::uint8_t>(std::clamp(v >> 8, 0, 255)); };
-        struct Scale { int black, light, red_v, green_u, green_v, blue_u; };  // 256 is 1
-        const Scale s = full_range_ ? Scale{0, 256, 359, 88, 183, 454} : Scale{16, 298, 409, 100, 208, 516};
-        for (UINT32 y = 0; y < kHeight; ++y) {
-            const std::uint8_t* light = &shown_[y * width_];
-            const std::uint8_t* colour = &shown_[(height_ + y / 2) * width_];
-            std::uint8_t* out = rgba + static_cast<std::size_t>(y) * stride * 4;
-            for (UINT32 x = 0; x < kWidth; ++x, out += 4) {
-                const int l = s.light * (light[x] - s.black) + 128;
-                const int u = colour[x & ~1u] - 128;
-                const int v = colour[x | 1u] - 128;
-                out[0] = byte(l + s.red_v * v);
-                out[1] = byte(l - s.green_u * u - s.green_v * v);
-                out[2] = byte(l + s.blue_u * u);
-                out[3] = 255;
-            }
-        }
-    }
-
     MediaFoundation mf_;
     Com<IMFTransform> decoder_;
     std::deque<std::vector<std::uint8_t>> ready_;  // NV12, in the order they are shown
@@ -234,7 +215,7 @@ std::shared_ptr<pspweb::MovieDecoder> make_system_movie_decoder() {
 
 }  // namespace bdu2k5
 
-#else
+#elif !defined(__ANDROID__)  // which has its own file
 
 namespace bdu2k5 {
 

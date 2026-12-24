@@ -7,6 +7,7 @@ Everything goes through `build.py`: run it without arguments for a menu, or as `
 - Python 3.11+, Git, CMake 3.24+, Ninja
 - A C++20 compiler: GCC, Clang or MSVC
 - For WebAssembly only: Emscripten (`emsdk`, in `PATH`, `EMSDK`, `~/tools/emsdk` or `~/emsdk`) and Node
+- For Android only: a JDK 21, and the Android SDK (in `ANDROID_HOME`, `~/tools/android-sdk` or where Android Studio puts it) with platform 37, NDK 29.0.14206865 and CMake 4.1.2
 
 `py build.py install tools` says what is missing and how to install it.
 
@@ -29,13 +30,17 @@ Each command leaves its finished result in a folder with its own name, emptied e
 | `py build.py build windows` | Program in `dist/windows/bdu2k5/`, ready to start, and beside it `bdu2k5-<version>-windows-x64.zip` for players, checked for game data (`.tar.gz` on Linux) |
 | `py build.py build windows-debug` | Program for debugging, in `dist/windows-debug/`, without a package |
 | `py build.py build web` | The site in `dist/web/`, checked for game data. Needs Emscripten. Players choose their own ISO in the page |
+| `py build.py build android` | The APK in `dist/android/`, checked for game data. `--abis arm64-v8a` (phones, the default), `x86_64` (emulator) or both with a comma. Signed when the key is there, see below; otherwise its name says `unsigned` |
+| `py build.py build android-debug` | The same with Android's debug key: it can be installed at once, beside the other |
+
+To sign the Android release, put `signing.properties` in `~/.bdu2k5-signing/`, outside the repository, with `bdu2k5.android.keystore.path`, `.keystore.password`, `.key.alias` and `.key.password`. The same names in capitals with `_` work as environment variables.
 
 ### Run
 
 | Command | Purpose |
 | --- | --- |
 | `py build.py run windows` | Start the build that is there; it compiles nothing |
-| `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--fps 60`, `--seed n`, `--simulated-clock 1`, `--debug 1`, `--jit 0` or `1` (translate the game while it runs: on in WebAssembly, an experiment on ARM64, not available elsewhere), `--count-helpers 1` (what the translator leaves to the interpreter) |
+| `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--fps 60`, `--seed n`, `--simulated-clock 1`, `--debug 1`, `--jit 0` or `1` (translate the game while it runs: on in WebAssembly and on ARM64, not available elsewhere), `--count-helpers 1` (what the translator leaves to the interpreter) |
 | `py build.py run headless-web [-- <options>]` | The same in WebAssembly, in Node: it measures the web build without a browser. Needs Emscripten and Node |
 | `py build.py run web [--dir <folder>]` | Serve the web build on `http://localhost` (`--port`, `--lan` for other devices). Options in the address: `?threads=0`, `?video=software`, `?rate=60`, `?scale=1`, `?debug`, `?seed=1234` (every bomb the same), `?counter`, `?jit=0` (interpreter only), `?test` (measures in the console) |
 
@@ -51,7 +56,7 @@ Each command leaves its finished result in a folder with its own name, emptied e
 | --- | --- |
 | `py build.py check legal [paths]` | Look for game data in the repository, or in the given folders and archives |
 | `py build.py check python` | Python tests |
-| `py build.py check cpp` | Compile and run the C++ tests |
+| `py build.py check cpp` | Compile and run the C++ tests. The one of the translator to ARM64 runs on ARM64 computers and is skipped on others, unless `BDU2K5_UNICORN` holds the path of the library of the [Unicorn](https://www.unicorn-engine.org) emulator |
 | `py build.py check web` | Compare the translator to WebAssembly with the interpreter on thousands of random programs. Needs Emscripten and Node |
 
 ### Project

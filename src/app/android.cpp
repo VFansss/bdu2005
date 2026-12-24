@@ -1,0 +1,71 @@
+// The C++ side of android/app/src/main/java/org/bdu2k5/app/GameActivity.java.
+#include "android.hpp"
+
+#include <android/log.h>
+#include <jni.h>
+
+#include <atomic>
+#include <cstdint>
+#include <iostream>
+#include <mutex>
+#include <streambuf>
+#include <string>
+
+namespace bdu2k5::android {
+namespace {
+
+std::atomic<std::uint32_t> g_touch{128u << 16 | 128u << 24};  // buttons, then x and y of the stick
+std::atomic<bool> g_exit{false};
+std::atomic<bool> g_gamepad{false};
+
+class LogBuffer final : public std::streambuf {
+protected:
+    int overflow(int c) override {
+        const std::lock_guard lock(mutex_);
+        if (c == '\n' || line_.size() > 900) {
+            __android_log_write(ANDROID_LOG_INFO, "bdu2k5", line_.c_str());
+            line_.clear();
+        }
+        if (c != '\n' && c != traits_type::eof()) line_.push_back(static_cast<char>(c));
+        return 0;
+    }
+
+private:
+    std::mutex mutex_;
+    std::string line_;
+};
+
+}  // namespace
+
+void log_to_system() {
+    static LogBuffer out;
+    static LogBuffer error;
+    std::cout.rdbuf(&out);
+    std::cerr.rdbuf(&error);
+}
+
+Pad touch() {
+    const std::uint32_t now = g_touch.load();
+    Pad pad;
+    pad.buttons = now & 0xFFFF;
+    pad.x = static_cast<std::uint8_t>(now >> 16);
+    pad.y = static_cast<std::uint8_t>(now >> 24);
+    return pad;
+}
+bool exit_requested() { return g_exit; }
+void set_gamepad(bool connected) { g_gamepad = connected; }
+
+}  // namespace bdu2k5::android
+
+extern "C" {
+
+JNIEXPORT void JNICALL Java_org_bdu2k5_app_GameActivity_nativeSetTouch(JNIEnv*, jclass, jint buttons, jint x, jint y) {
+    bdu2k5::android::g_touch = (static_cast<std::uint32_t>(buttons) & 0xFFFF) | (static_cast<std::uint32_t>(x) & 0xFF) << 16 |
+                               (static_cast<std::uint32_t>(y) & 0xFF) << 24;
+}
+JNIEXPORT void JNICALL Java_org_bdu2k5_app_GameActivity_nativeRequestExit(JNIEnv*, jclass) { bdu2k5::android::g_exit = true; }
+JNIEXPORT jboolean JNICALL Java_org_bdu2k5_app_GameActivity_nativeHasGamepad(JNIEnv*, jclass) {
+    return bdu2k5::android::g_gamepad ? JNI_TRUE : JNI_FALSE;
+}
+
+}  // extern "C"

@@ -116,3 +116,10 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - Bombs 8 and 9 were not finished. My automatic player wanders at random and left modules behind; I do not know whether something is blocked.
 - A stumble: I tried to speed it up by completing modules that had never been opened, and the game crashed. My fault, not the game's.
 - Almost everything was completed with the cheat. It says that the puzzles load and look right, not that they are fun or even solvable: that needs somebody to play.
+
+### 14:00 to 15:45: phones
+- The owner wants Android, with the translator there too, and will judge the frame rate on real devices. None for Windows.
+- Instead of a second translator I taught the first one another language: its WebAssembly functions become ARM64 code. This computer has no ARM processor, so an emulator of only the processor runs the result. The real game reached the first bomb that way, slowly, and its pictures are the same as the interpreter's to the last byte.
+- The comparison paid at once: it showed a rare mistake that the web version had too, a lost minus sign in front of zero.
+- The Android emulator did not want to start here, because this computer is a virtual one itself. An older version of it, with three settings changed, does. It is very slow, but the app installs, refuses a wrong file, imports the disc and shows the game with its buttons.
+- A scare that was mine: START looked stuck. My own test had been cut off between press and release.

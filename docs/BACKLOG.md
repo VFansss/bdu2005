@@ -4,7 +4,10 @@ Broad next steps and problems found along the way. One line each, with enough co
 
 ## Next steps
 
-- Native translator (x86-64, ARM64) from the same design as `src/jit/`: Android will probably need it, and it would bring 60 FPS to slower PCs.
+- Android: try the APK on real phones (speed, 60 FPS, sound, movies). Only the emulator has seen it so far, and there the JIT for ARM64 does not run.
+- Android: draw on a thread of its own, as Windows does, if phones need it.
+- Android: let players reach their saves from outside the app (a `DocumentsProvider`), for example to copy one from a PSP.
+- Android in CI and in the releases, when the owner has a signing key. Decide on the application id `org.bdu2k5.app` before the first public APK: it cannot change later.
 - `src/jit/` is MIT and knows nothing of this game: propose it to hell2k in place of PSP-V-JIT, with `patches/0003`.
 - Try the page on a phone (touch controls, speed), in Safari, and on a PC with a graphics card: 60 FPS should hold there.
 - Publish the page with GitHub Pages when the owner wants it.

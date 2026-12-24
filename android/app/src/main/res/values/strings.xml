@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">bdu2k5</string>
+    <string name="intro">Plays Smart Bomb for PSP from your own copy of the game: the USA edition, ULUS-10016.</string>
+    <string name="play">Play</string>
+    <string name="choose">Choose the ISO</string>
+    <string name="choose_again">Import the ISO again</string>
+    <string name="copying">Copying the game: %1$d%%</string>
+    <string name="ready">The game is ready.</string>
+    <string name="not_ready">Copy the ISO of your disc to this device, then choose it here. It stays on the device.</string>
+    <string name="not_a_disc">This file is not the image of a PSP disc.</string>
+    <string name="other_disc">This is the disc %1$s. bdu2k5 needs Smart Bomb, USA edition (ULUS-10016).</string>
+    <string name="copy_failed">The game could not be copied: %1$s</string>
+    <string name="jit">JIT</string>
+    <string name="jit_info">Translates the game for this processor while it runs. Faster. Turn it off if something goes wrong.</string>
+    <string name="debug">Debug mode</string>
+    <string name="debug_info">With separate saves. L, R and SELECT together defuse the module on screen.</string>
+</resources>

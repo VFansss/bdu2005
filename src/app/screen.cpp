@@ -86,10 +86,12 @@ public:
                 return;
             }
             SDL_GL_SetSwapInterval(0);  // the game has its own clock
+#ifdef HELL2K_DESKTOP_GL
             if (!hell2k_load_desktop_gl(reinterpret_cast<void* (*)(const char*)>(SDL_GL_GetProcAddress))) {
                 problem = "this graphics driver lacks OpenGL 3.3";
                 return;
             }
+#endif
             renderer_ = std::make_unique<pspweb::GeGl>(session_.runtime().memory());
             if (!renderer_->init()) {
                 problem = "the graphics programs do not compile with this driver";
@@ -300,6 +302,9 @@ private:
 std::unique_ptr<Screen> Screen::create(Session& session, const Options& options) {
     if (!options.software) {
         for (const bool es : {false, true}) {
+#ifdef __ANDROID__
+            if (!es) continue;
+#endif
             try {
                 return std::make_unique<GlScreen>(es, session, options);
             } catch (const std::exception& e) {
