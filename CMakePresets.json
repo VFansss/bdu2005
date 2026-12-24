@@ -18,6 +18,12 @@
       "displayName": "Native debug for the host OS",
       "inherits": "base",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "headless-web",
+      "displayName": "Headless runner in WebAssembly, for Node",
+      "inherits": "base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "BDU2005_BUILD_TESTS": "OFF" }
     }
   ]
 }

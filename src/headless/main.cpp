@@ -47,6 +47,7 @@ struct Options {
     int frames = 600;
     int dump_every = 60;
     int seconds = 60;  // wall-clock limit, so that a stuck game never blocks a script
+    bool jit = false;
     std::vector<Press> presses;
 };
 
@@ -74,6 +75,7 @@ bool parse(int argc, char** argv, Options& o) {
         else if (flag == "--frames") o.frames = std::stoi(value);
         else if (flag == "--dump-every") o.dump_every = std::stoi(value);
         else if (flag == "--seconds") o.seconds = std::stoi(value);
+        else if (flag == "--jit") o.jit = value != "0";
         else if (flag == "--press") {  // frame:buttons in hex:length
             const auto a = value.find(':');
             const auto b = value.rfind(':');
@@ -119,7 +121,7 @@ int run(const Options& o) {
         g_imports[import.stub_address] = {import.library, import.nid};
         rt.register_function(import.stub_address, &dispatch_import, import.library + ":" + psprecomp::hex32(import.nid));
     }
-    pspvjit::set_jit_enabled(false);
+    pspvjit::set_jit_enabled(o.jit);
     psprecomp::set_runtime_missing_code_handler(&pspvjit::execute_jit_or_interpret);
 
     auto kernel = std::make_unique<pspweb::Kernel>(rt);
@@ -146,6 +148,7 @@ int run(const Options& o) {
     const auto began = Clock::now();
     auto window = began;
     double worst = 0;
+    double ge_before = 0;
     int frame = 0;
     bool alive = true;
     while (alive && frame < o.frames && ms_since(began) < o.seconds * 1000.0) {
@@ -160,11 +163,12 @@ int run(const Options& o) {
         if (frame % 60 == 0) {
             const auto& ge = kernel->ge().stats();
             std::cout << "[frame " << frame << "] ms/frame=" << ms_since(window) / 60 << " worst=" << worst
-                      << " ge_ms/frame=" << static_cast<double>(ge.nanoseconds) / 60e6 << " lists=" << ge.lists
+                      << " ge_ms/frame=" << (kernel->ge_worker().busy_ms() - ge_before) / 60 << " lists=" << ge.lists
                       << " tris=" << ge.triangles << " sprites=" << ge.sprites
                       << " fb=" << psprecomp::hex32(kernel->display().framebuffer)
                       << " flips=" << kernel->display().flips << std::endl;
             kernel->ge().reset_stats();
+            ge_before = kernel->ge_worker().busy_ms();
             window = Clock::now();
             worst = 0;
         }
@@ -176,6 +180,10 @@ int run(const Options& o) {
     finished = true;
     std::cout << "[end] " << frame << " frames in " << ms_since(began) << " ms"
               << (alive ? "" : ", guest stopped: " + kernel->halt_reason()) << std::endl;
+    const auto jit = pspvjit::jit_stats();
+    std::cout << "[jit] " << (pspvjit::jit_enabled() ? jit.backend_name : "off") << " blocks=" << jit.compiled_blocks
+              << " rejected=" << jit.rejected_blocks << " hits=" << jit.jit_hits << " fallbacks=" << jit.interp_fallbacks
+              << " compile_ms=" << jit.compile_ms << std::endl;
     kernel->dump_threads();
     return alive ? 0 : 1;
 }
@@ -188,7 +196,7 @@ int main(int argc, char** argv) {
     try {
         if (!parse(argc, argv, options)) {
             std::cerr << "usage: --disc <folder> --ms <folder> [--frames n] [--seconds n] [--dump prefix]"
-                         " [--dump-every n] [--press frame:hex:length]\n";
+                         " [--dump-every n] [--press frame:hex:length] [--jit 0|1]\n";
             return 2;
         }
         return run(options);

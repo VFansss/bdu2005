@@ -6,6 +6,7 @@ Everything goes through `build.py`: run it without arguments for a menu, or as `
 
 - Python 3.11+, Git, CMake 3.24+, Ninja
 - A C++20 compiler: GCC, Clang or MSVC
+- For WebAssembly only: Emscripten (`emsdk`, in `PATH`, `EMSDK`, `~/tools/emsdk` or `~/emsdk`) and Node
 
 `py build.py install tools` says what is missing and how to install it.
 
@@ -33,7 +34,8 @@ Each command leaves its finished result in a folder with its own name, emptied e
 | Command | Purpose |
 | --- | --- |
 | `py build.py run windows` | Start the build that is there; it compiles nothing |
-| `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length` |
+| `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--jit 1` (WebAssembly and ARM64 only) |
+| `py build.py run headless-web [-- <options>]` | The same in WebAssembly, in Node: it measures the web build without a browser. Needs Emscripten and Node |
 | `py build.py run web [--dir <folder>]` | Serve a web build (`--port`, `--lan` for other devices) |
 
 ### Install

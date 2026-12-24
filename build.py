@@ -189,11 +189,36 @@ def need_runtime() -> None:
     run([sys.executable, "-c", "import build; build.need_framework()"], cwd=HELL2K_DIR)
 
 
-def build_preset(preset: str, jobs: int = 0) -> Path:
+def emscripten_env() -> dict[str, str]:
+    """The environment with emcc in PATH: from there, from EMSDK, or from an emsdk folder in the usual places."""
+    env = os.environ.copy()
+    if shutil.which("emcc"):
+        return env
+    places = [env.get("EMSDK"), Path.home() / "tools" / "emsdk", Path.home() / "emsdk", "C:/emsdk", "/opt/emsdk"]
+    for sdk in (Path(p) for p in places if p):
+        folder = sdk / "upstream" / "emscripten"
+        if (folder / "emcmake.py").is_file():
+            env["EMSDK"] = str(sdk)
+            env["EM_CONFIG"] = str(sdk / ".emscripten")
+            env["PATH"] = os.pathsep.join([str(folder), str(sdk / "upstream" / "bin"), env.get("PATH", "")])
+            return env
+    raise ToolError("Emscripten not found: install emsdk (https://emscripten.org) or set EMSDK")
+
+
+def build_preset(preset: str, jobs: int = 0, target: str = "") -> Path:
     tool("ninja")
     need_runtime()
-    run([tool("cmake"), "--preset", preset])
-    run([tool("cmake"), "--build", str(BUILD_DIR / preset), *(["-j", str(jobs)] if jobs else [])])
+    web = preset.endswith("web")
+    env = emscripten_env() if web else None
+    configure = [tool("cmake"), "--preset", preset]
+    if web:
+        emcmake = shutil.which("emcmake", path=env["PATH"])
+        if not emcmake:
+            raise ToolError("emcmake not found beside emcc")
+        configure = [emcmake, *configure, "-G", "Ninja"]  # emcmake picks Make by itself on Windows
+    run(configure, env=env)
+    run([tool("cmake"), "--build", str(BUILD_DIR / preset), *(["--target", target] if target else []),
+         *(["-j", str(jobs)] if jobs else [])], env=env)
     return BUILD_DIR / preset
 
 
@@ -278,16 +303,18 @@ def find_iso() -> Path:
     raise ToolError(f"no ISO of {disc.DISC_ID} in .references/: put your own copy there")
 
 
-def cmd_run_headless(args: argparse.Namespace) -> int:
+def cmd_run_headless(args: argparse.Namespace, web: bool = False) -> int:
     """Boot the player's own copy without a window. Pictures and saves go to work/."""
-    built = build_preset("native")
+    built = build_preset("headless-web" if web else "native", target="bdu2005_headless")
     folder = WORK_DIR / "disc"
     if not (folder / "PSP_GAME" / "SYSDIR" / "BOOT.BIN").is_file():
         print(f"[build.py] Extracted {disc.extract(find_iso(), folder)} files into {folder}")
     for name in ("ms0", "frames"):
         (WORK_DIR / name).mkdir(parents=True, exist_ok=True)
-    program = built / ("bdu2005_headless.exe" if os.name == "nt" else "bdu2005_headless")
-    run([str(program), "--disc", str(folder), "--ms", str(WORK_DIR / "ms0"),
+    program = [str(built / ("bdu2005_headless.exe" if os.name == "nt" else "bdu2005_headless"))]
+    if web:
+        program = [tool("node"), str(built / "bdu2005_headless.js")]
+    run([*program, "--disc", str(folder), "--ms", str(WORK_DIR / "ms0"),
          "--dump", str(WORK_DIR / "frames" / "frame"), *args.args])
     return 0
 
@@ -496,6 +523,8 @@ COMMANDS: dict[str, list[Command]] = {
     "run": [
         *per_system("{}", "{}", cmd_run_native, program_args),
         Command("headless", "Headless boot of your own copy", cmd_run_headless, program_args),
+        Command("headless-web", "Headless boot in WebAssembly (Node)",
+                functools.partial(cmd_run_headless, web=True), program_args),
         # When there is a web target, add its build and the chain "build-run-web". Without one, remove this.
         Command("web", "Web", cmd_run_web, web_options),
     ],

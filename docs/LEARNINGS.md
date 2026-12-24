@@ -37,6 +37,19 @@ Hard-won lessons, for this project and for whoever comes next. Read it before st
 - Verified by:
 -->
 
+### Is the interpreter fast enough in a browser? Probably, without much room [Important]
+Measured on 2026-12-24 on one Windows PC, WebAssembly in Node 26, one run each, from boot to the introduction of a new game. Milliseconds for each 1/60 s, budget 16.7. "CPU" is everything except graphics, which here are drawn in software and in a browser would go to WebGL.
+
+| Scene | CPU, native | CPU, WebAssembly |
+| --- | --- | --- |
+| Loading screens | 2 to 7 | 3 to 12 |
+| Title and 3D menus | 8 to 13 | 8 to 14 |
+
+- The two builds are close, and repeated runs differ by several milliseconds: read these as orders of magnitude.
+- PSP-V-JIT made it **slower** here: 20 to 72 ms in total against 10 to 24 without it on the same scenes, with 3,294 blocks rejected and 23.6 million returns to the interpreter. Why was not studied. The runner keeps it off unless `--jit 1`.
+- Not measured yet: a real level, a browser, a phone.
+- The first WebAssembly numbers showed no graphics time at all: `Ge::stats().nanoseconds` is not filled there. `GeWorker::busy_ms()` works everywhere.
+
 ## Decisions
 
 Date, decision, reason. Include deliberate differences from the usual method.

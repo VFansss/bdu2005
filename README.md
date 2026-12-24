@@ -2,7 +2,7 @@
 
 Cross-platform recompilation for *Smart Bomb*, the 2005 PSP game.
 
-**Early work in progress:** the game boots and reaches its first menu without a window. There is nothing to play yet.
+**Early work in progress:** the game runs through its menus into the introduction of a new game, but only in a test program without a window. There is nothing to play yet.
 
 bdu2005 contains no game files. It needs your own copy of the game, USA edition (`ULUS-10016`).
 

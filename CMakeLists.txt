@@ -14,6 +14,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(BDU2005_BUILD_TESTS "Build the C++ tests" ON)
 
+if(EMSCRIPTEN)
+    add_compile_options(-pthread -fwasm-exceptions -msimd128)  # as in hell2k: every object must agree
+endif()
+
 # The PSP runtime (system calls, graphics, interpreter) is hell2k's, as a library. EXCLUDE_FROM_ALL:
 # only what our targets link is compiled, not hell2k's own programs.
 set(HELL2K_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/third_party/hell2k")
@@ -21,6 +25,7 @@ if(NOT EXISTS "${HELL2K_DIR}/src/third_party/PSPRecomp/.hell2k-patches")
     message(FATAL_ERROR "The PSP runtime is not ready. Build with build.py, which prepares it.")
 endif()
 set(HELL2K_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(HELL2K_ZERO_PRELOAD ON CACHE BOOL "" FORCE)
 add_subdirectory("${HELL2K_DIR}" "${CMAKE_BINARY_DIR}/hell2k" EXCLUDE_FROM_ALL)
 
 # Our own targets build warning-free; vendored code is not held to this.
@@ -48,6 +53,17 @@ target_link_libraries(bdu2005_headless PRIVATE bdu2005_core hell2k_host)
 target_compile_options(bdu2005_headless PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra>)
 if(MINGW)
     target_link_options(bdu2005_headless PRIVATE -static)
+endif()
+
+if(EMSCRIPTEN)
+    # Runs in Node, to measure WebAssembly on the same scenes without a browser.
+    target_compile_options(bdu2005_headless PRIVATE -O3)
+    target_link_options(bdu2005_headless PRIVATE
+        "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/src/headless/node_window.js"
+        -O2 -pthread -fwasm-exceptions -sENVIRONMENT=node,worker -sNODERAWFS=1 -sEXIT_RUNTIME=1
+        -sINITIAL_MEMORY=268435456 -sSTACK_SIZE=8388608 -sPTHREAD_POOL_SIZE=2
+        -sALLOW_TABLE_GROWTH=1 -sEXPORTED_RUNTIME_METHODS=wasmMemory,wasmTable
+        -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2)
 endif()
 
 install(TARGETS bdu2005 RUNTIME DESTINATION .)
