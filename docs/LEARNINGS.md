@@ -114,6 +114,7 @@ In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran 
 ### Touching a game made for buttons
 - **Reusable.** Do not keep a table of places on the picture: boards grow and cameras move. Read the camera and the pieces from the game's memory at every touch, project them, take the nearest piece. The same code then covered boards of 15, 45 and 65 tiles.
 - **Reusable.** To find the camera in memory, look for a position and a unit quaternion that project two or three known pieces onto the pixels where the picture shows them. The opening angle follows from the same equations.
+- **Reusable.** An automatic player that wanders at random proves only what it finishes: two bombs looked blocked for hours. Keeping the game open, sending a few moves and looking at a picture after each one showed the rule in ten minutes.
 - **Reusable.** Let the buttons do the work. Writing the cursor's number turned the right tile but left the light on the old one. Writing a neighbour's number and pressing one direction moves light, sound and rules together.
 - **Reusable.** Something heavy that follows a finger overshoots. Count the way it needs to stop (speed squared times a constant measured once) as already done.
 - Here `a0` of the update function points `0x20` before the object whose class table identifies the puzzle; every offset is in `direct_touch.cpp`.
@@ -169,6 +170,7 @@ Edition, hashes, entry point, memory map. Move them to their own document when t
 - Game data: `GLOBAL.PSP` and `USA.PSP`, both starting with `01 00 00 10 "CLU" 00`. Format not studied. No sign of code overlays so far.
 - The game draws at 30 FPS and waits by calling `sceKernelGetSystemTime` in a loop.
 - Modules of the bomb are "BSComponentObject"s. `0x0881FABC` updates the one on screen, `0x0881B450` completes it (seven callers); both get the object in `a0`, its state is at `+16592`. `src/game/cheats.cpp` uses them.
+- Bombs 8 and 9 are 3 x 3 modules with the detonator below the middle one. A module that says LOCKED opens when one beside it is defused; the detonator opens last. Some hide a bonus game. A request to defuse waits in memory until a module opens, so `skip-module` right after Cross always works.
 - Modes: 10 story bombs, 4 arcade levels, 10 challenges, 11 special puzzles. What was tried is in `COMPATIBILITY.md`, the save in `SAVEDATA.md`.
 - Names become numbers with one hash, in lower case: `h = h * 0x183 + character`, from 0, 32 bits. Menus, texts and values of the save use it.
 - The program still has the names of its C++ classes. The name leads to the description of the class, that to its table of functions, and the objects of that class begin with the address of the table: this counts the puzzles of a bomb (`BSMirrorGameObject`, `BSBallGameObject`...) in a picture of the memory. In `BSBombObject` the countdown is at `+0xD78`, in milliseconds.

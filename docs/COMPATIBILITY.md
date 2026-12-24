@@ -19,7 +19,7 @@ Unless a note says otherwise, the checks are of 2026-12-24, on Windows without a
 | Start, title, menus | Played | Played | |
 | Profiles, save and load | Played | Played | Three profiles. A new one takes the name you type, up to 9 characters; the game shows small and capital letters, digits and signs. On Android the window for the name was not tried on a phone yet. Format in [SAVEDATA.md](SAVEDATA.md) |
 | Options, high scores | Played | Partly | Web: the game's own options were not checked one by one |
-| Story | Opens, but for the end of 8 and 9 | Partly | 10 bombs, listed below |
+| Story | Opens | Partly | 10 bombs, listed below |
 | Arcade: Easy, Medium, Hard, Extreme | Opens | Untested | All four from the first puzzle to "Mission Complete": 10 puzzles in Easy, 20 in Medium, 15 in Hard and Extreme (one run each). The last is always Detonator Lasers |
 | Challenge, 1 to 10 | Opens | Untested | The bombs of the story against the clock, which counts up. All ten load; none was taken to the end |
 | Special, 11 puzzles | Opens | Untested | All eleven load. Evasion, Follow Sequence, Deflector and Detonator Lasers end after one puzzle and reach "Mission Complete"; for the others the first three puzzles were seen |
@@ -38,11 +38,11 @@ Unless a note says otherwise, the checks are of 2026-12-24, on Windows without a
 | 5 | Defence Technology Office | Opens | Untested | Mirrors, Balls, Nodes, Robot, Wires, Detonator Rods, Pulleys, Maze Chase x2 |
 | 6 | The Radar Base | Opens | Untested | Balls, Robot, Wires, Train, Detonator Rods, Deflector, Moving Cups, Audio Pulse, Maze Chase |
 | 7 | The Radar Base | Opens | Untested | Mirrors, Balls, Wires, Train, Detonator Rods, Follow Sequence, Pulleys, Matching Pairs, Deflector, Maze Chase |
-| 8 | Ocean Platform | Opens (part) | Untested | Mirrors, Balls, Nodes, Robot, Train, Detonator Rods, Pulleys, Deflector, Moving Cups, Maze Chase |
-| 9 | Ocean Platform | Opens (part) | Untested | Mirrors, Balls, Robot, Wires, Train, Detonator Rods, Follow Sequence, Matching Pairs, Audio Pulse, Maze Chase |
+| 8 | Ocean Platform | Opens | Untested | Mirrors, Balls, Nodes, Robot, Train, Detonator Rods, Pulleys, Deflector, Moving Cups, Maze Chase |
+| 9 | Ocean Platform | Opens | Untested | Mirrors, Balls, Robot, Wires, Train, Detonator Rods, Follow Sequence, Matching Pairs, Audio Pulse, Maze Chase |
 | 10 | BDU Headquarters | Opens | Untested | Mirrors, Balls, Nodes, Robot, Wires, Detonator Rods, Pulleys, Deflector, Moving Cups, Audio Pulse |
 
-"Opens (part)": several modules completed, but the end was not reached. The automatic player moves at random and stopped with modules left; whether something is blocked there is not known. The puzzles are those found in memory with the bomb loaded; Challenge has the same ones in the bomb with the same number, compared for all ten.
+All ten were taken to the end. In Bombs 8 and 9 many modules say LOCKED until a neighbour is defused, and the detonator until everything else is: that is the game, not a fault. The puzzles are those found in memory with the bomb loaded; Challenge has the same ones in the bomb with the same number, compared for all ten.
 
 ## Movies
 
@@ -60,8 +60,8 @@ On Windows they need Media Foundation, which the "N" editions lack, and in the b
 | --- | --- | --- | --- |
 | Introduction, before Bomb 1 | Opens | Played | |
 | Before Bombs 2, 4, 6, 8 and 10 | Opens | Partly | Seen with their subtitles, up to the briefing. Web: Bomb 2 |
-| After Bombs 3, 5 and 7, then "Mission Complete" | Opens | Untested | After Bombs 1, 2, 4 and 6 the game goes straight to the next bomb |
-| After Bomb 9 | Untested | Untested | |
+| After Bombs 3, 5 and 7, then "Mission Complete" | Opens | Untested | After Bombs 1, 2, 4, 6 and 8 the game goes straight to the next bomb |
+| After Bomb 9, then "Mission Complete" | Opens | Untested | |
 | Ending, after Bomb 10 | Opens | Untested | Seen for about a minute, not to its last frame |
 | Failure in Bombs 2, 4, 6, 8 and 10 | Opens | Untested | Bomb 1 has its own, seen before. The game's list has one failure for 2 and 3, 4 and 5, 6 and 7, 8 and 9 |
 | Credits | Untested | Untested | |

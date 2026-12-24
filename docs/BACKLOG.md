@@ -17,7 +17,6 @@ Broad next steps and problems found along the way. One line each, with enough co
 - Decide whether to ship ANGLE with the Windows package, for computers without OpenGL 3.3 (software drawing covers them for now).
 - Ad hoc multiplayer: not now (owner, 2026-12-24). The wireless switch is reported as off.
 - Play the puzzles for real, above all the ones marked "Opens" in `COMPATIBILITY.md`, and listen to Audio Pulse. The browser has seen only Bombs 1 and 2.
-- Finish Bombs 8 and 9 of the story: the automatic player stopped with modules left, twice at 9,300 points in Bomb 9. Check that nothing is blocked.
 - Try a save copied from a real PSP: it may be encrypted.
 
 ## Known problems
