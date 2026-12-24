@@ -39,8 +39,12 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - All ten or so modules of "Story - Bomb 1" one after the other: mirrors and lasers, coloured wires, gears and belts, a memory game. "Mission Complete", then the cut scene of the second mission. Running out of time also works: explosion, game over, try again.
 - The sound had a wrong instrument: the counter of interruptions always said zero, because SDL keeps a few samples and its queue is never empty. Now it counts, and when the computer is too slow the sound slows down a little instead of crackling.
 
-### 02:40: 60 frames per second
+### 02:30: 60 frames per second
 - A profile of the game shows no hot spot: the time is spread over almost 4,000 small pieces of code. Nothing to optimise by hand, so I looked at how the game limits itself instead.
 - The engine computes its step as 3000 divided by a rate kept in memory, 30. With 60 there, the game really draws 60 different pictures a second, and its clock still runs at the right speed. One number.
 - It costs twice the processor time, so it is automatic: 60 while the computer keeps up, a steady 30 when it does not. This virtual machine stays at 30.
 
+
+### 02:45: a small gain in the interpreter
+- The interpreter decoded the less common instructions again every time they ran. Keeping the decoded form saves 5-9% of the processor time. I expected more; real gains need generated code (a JIT).
+- Next: the browser.
