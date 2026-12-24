@@ -71,6 +71,7 @@ struct Block {
     bool has_branch = false;
     Instruction branch;
     Instruction slot;
+    bool slot_stops = false;  // the slot is for the interpreter
     std::uint32_t branch_pc = 0;
     std::uint32_t next = 0;  // address after the block
 };
@@ -161,7 +162,9 @@ private:
             const Instruction d = psprecomp::decode_allegrex(e_.read_code(pc));
             if (d.has_delay_slot()) {
                 const Instruction slot = psprecomp::decode_allegrex(e_.read_code(pc + 4));
-                if (slot.is_control_flow() || stops_translation(slot)) return b;
+                const bool stops = slot.is_control_flow() || stops_translation(slot);
+                if (stops && (!is_likely(d.kind) || is_link(d.kind))) return b;
+                b.slot_stops = stops;  // it runs only when the branch is taken, as "break" after a division by zero
                 b.has_branch = true;
                 b.branch = d;
                 b.slot = slot;
@@ -358,8 +361,13 @@ private:
             code_.get(saved);
             code_.begin(If);
             ++nested_;
-            write(b.slot, b.branch_pc + 4);
-            finish(target);
+            if (b.slot_stops) {
+                code_.i32(b.branch_pc | kPrefixPending);  // the interpreter takes the branch again, with its slot
+                code_.op(Return);
+            } else {
+                write(b.slot, b.branch_pc + 4);
+                finish(target);
+            }
             --nested_;
             code_.op(End);
             valid_ = valid;

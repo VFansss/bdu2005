@@ -47,6 +47,7 @@ struct Options {
     bool simulated_clock = false;  // equal runs, see Session::Config
     std::optional<std::uint32_t> seed;  // the same for every bomb
     bool jit = regionjit::available();
+    bool jit_in_background = false;  // as in the app: a few regions at a time
     bool count = false;  // instructions that the translator leaves to the interpreter
     bdu2k5::InputScript script;
     std::filesystem::path remote;  // file with commands, see remote.hpp
@@ -72,6 +73,7 @@ bool parse(int argc, char** argv, Options& o) {
         else if (flag == "--seed") o.seed = static_cast<std::uint32_t>(std::stoul(value));
         else if (flag == "--count-helpers") o.count = value != "0";
         else if (flag == "--jit") o.jit = value != "0";
+        else if (flag == "--jit-background") o.jit_in_background = value != "0";
         else if (flag == "--remote") o.remote = value;
         else if (flag == "--press") {
             if (!o.script.add(value)) return false;
@@ -89,7 +91,7 @@ void write_ppm(const std::filesystem::path& path, const std::vector<std::uint8_t
 }
 
 int run(const Options& o) {
-    bdu2k5::Session session({.disc = o.disc, .memstick = o.memstick, .debug = o.debug, .jit = o.jit, .jit_in_background = false, .seed = o.seed, .simulated_clock = o.simulated_clock});
+    bdu2k5::Session session({.disc = o.disc, .memstick = o.memstick, .debug = o.debug, .jit = o.jit, .jit_in_background = o.jit_in_background, .seed = o.seed, .simulated_clock = o.simulated_clock});
     regionjit::count_helpers(o.count);
     auto& rt = session.runtime();
     auto& kernel = session.kernel();
@@ -114,6 +116,7 @@ int run(const Options& o) {
     auto window = began;
     double worst = 0;
     double ge_before = 0;
+    std::uint64_t worst_interpreted = 0;  // blocks that the interpreter ran in one frame
     int frame = 0;
     bool alive = true;
     while (alive && frame < o.frames && ms_since(began) < o.seconds * 1000.0) {
@@ -121,13 +124,15 @@ int run(const Options& o) {
         if (!o.remote.empty() && !remote.next(pad)) break;
         session.set_pad(pad);
         const auto frame_began = Clock::now();
+        const std::uint64_t interpreted_before = regionjit::stats().interpreted;
         alive = session.frame(50.0);
         bdu2k5::set_game_rate(rt.memory(), o.fps);
         worst = std::max(worst, ms_since(frame_began));
+        worst_interpreted = std::max(worst_interpreted, regionjit::stats().interpreted - interpreted_before);
         ++frame;
         if (frame % 60 == 0) {
             const auto& ge = kernel.ge().stats();
-            std::cout << "[frame " << frame << "] ms/frame=" << ms_since(window) / 60 << " worst=" << worst
+            std::cout << "[frame " << frame << "] ms/frame=" << ms_since(window) / 60 << " worst=" << worst << " interpreted=" << worst_interpreted
                       << " ge_ms/frame=" << (kernel.ge_worker().busy_ms() - ge_before) / 60 << " lists=" << ge.lists
                       << " tris=" << ge.triangles << " sprites=" << ge.sprites
                       << " fb=" << psprecomp::hex32(kernel.display().framebuffer)
@@ -136,6 +141,7 @@ int run(const Options& o) {
             ge_before = kernel.ge_worker().busy_ms();
             window = Clock::now();
             worst = 0;
+            worst_interpreted = 0;
         }
         if (!o.dump.empty() && (!alive || frame == o.frames || (o.dump_every > 0 && frame % o.dump_every == 0))) {
             take_picture(o.dump.string() + "." + std::to_string(frame) + ".ppm");
@@ -151,7 +157,7 @@ int run(const Options& o) {
               << " compile_ms=" << jit.compile_ms << std::endl;
     const auto regions = regionjit::stats();
     std::cout << "[regions] " << regions.regions << " with " << regions.blocks << " blocks in " << regions.modules << " modules, "
-              << regions.bytes / 1024 << " KB, " << regions.failed << " refused; calls=" << regions.calls
+              << regions.bytes / 1024 << " KB, " << regions.failed << " refused, " << regions.restarts << " restarts; calls=" << regions.calls
               << " interpreted=" << regions.interpreted << std::endl;
     std::vector<std::pair<std::uint64_t, int>> helpers;
     for (const auto& [kind, runs] : regions.helpers) helpers.emplace_back(runs, kind);
@@ -175,7 +181,7 @@ int main(int argc, char** argv) {
     try {
         if (!parse(argc, argv, options)) {
             std::cerr << "usage: --disc <folder> --ms <folder> [--frames n] [--seconds n] [--dump prefix]"
-                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--fps 30|60] [--seed n] [--simulated-clock 0|1] [--debug 0|1] [--jit 0|1] [--count-helpers 0|1]\n";
+                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--fps 30|60] [--seed n] [--simulated-clock 0|1] [--debug 0|1] [--jit 0|1] [--jit-background 0|1] [--count-helpers 0|1]\n";
             return 2;
         }
         return run(options);

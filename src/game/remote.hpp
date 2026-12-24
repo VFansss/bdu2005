@@ -29,13 +29,13 @@ namespace bdu2k5 {
 ///   run FRAMES | press HEX FRAMES [FRAMES AFTER] | stick X Y FRAMES | hold HEX (0 lets go)
 ///   touch X Y FRAMES [FRAMES AFTER] | drag X Y TO_X TO_Y FRAMES [FRAMES STILL] [FRAMES AFTER]   (pixels of 480x272)
 ///   shot FILE | peek HEX WORDS | poke HEX HEX | poke8 HEX HEX | freeze HEX HEX (at every frame) | save-ram FILE | say TEXT | quit | profile start | profile stop
-///   skip-module | draw 0 (go faster without pictures) | draw 1 (some frames before the next picture)
+///   skip-module | jit 0 | jit 1 | draw 0 (go faster without pictures) | draw 1 (some frames before the next picture)
 class Remote {
 public:
     /// `touch`: a window gets the finger of `touch` and `drag` here at every frame, to send it the way of a real one.
     Remote(std::filesystem::path file, Session& session, std::function<void(const std::filesystem::path&)> take_picture,
            std::function<void(const Pad&)> touch = {})
-        : file_(std::move(file)), memory_(session.runtime().memory()), ge_(session.kernel().ge()), profiler_(session.runtime()),
+        : file_(std::move(file)), memory_(session.runtime().memory()), ge_(session.kernel().ge()), session_(session), profiler_(session.runtime()),
           take_picture_(std::move(take_picture)), touch_(std::move(touch)) {}
 
     /// The input for the next frame, in place of `pad`. Waits for commands when there is nothing left to do. False: time to leave.
@@ -150,6 +150,10 @@ private:
             std::string file;
             words >> file;
             save_ram(file);
+        } else if (name == "jit") {
+            bool on = true;
+            words >> on;
+            session_.set_jit(on);
         } else if (name == "skip-module") {
             skip_module(memory_);
         } else if (name == "profile") {
@@ -172,6 +176,7 @@ private:
     std::filesystem::path file_;
     psprecomp::GuestMemory& memory_;
     pspweb::Ge& ge_;
+    Session& session_;
     Profiler profiler_;
     std::function<void(const std::filesystem::path&)> take_picture_;
     std::function<void(const Pad&)> touch_;

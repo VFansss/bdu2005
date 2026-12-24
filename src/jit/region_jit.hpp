@@ -18,6 +18,7 @@ struct Config {
     std::uint32_t code_start = 0;  // only code in this range is translated, and it must never change
     std::uint32_t code_end = 0;
     std::uint32_t threshold = 40;  // runs of a block in the interpreter before its region is translated
+    std::size_t code_memory = 64u << 20;  // ARM64: when it is full, everything is thrown away and translated again
     bool background = true;        // compile without stopping the game; false: at once (tests, Node)
 };
 
@@ -27,6 +28,7 @@ struct Stats {
     std::uint64_t modules = 0;
     std::uint64_t failed = 0;            // modules that WebAssembly refused, or regions that could not become ARM64 code
     std::uint64_t bytes = 0;             // of generated code
+    std::uint64_t restarts = 0;          // times that the memory for ARM64 code was full
     std::uint64_t calls = 0;             // of translated regions
     std::uint64_t interpreted = 0;       // blocks run by the interpreter
     std::map<int, std::uint64_t> helpers;  // psprecomp::OpcodeKind -> runs through the interpreter, if counted

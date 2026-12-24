@@ -143,8 +143,11 @@ void ready(int module, std::uint32_t first) {
 
 // ---- ARM64 ----
 
-constexpr std::size_t kCodeMemory = 32u << 20;
+constexpr std::size_t kCodeMemory = 64u << 20;  // of which Config::code_memory is used
 constexpr std::size_t kRegionsPerFrame = 24;  // each takes a fraction of a millisecond, and the game waits
+// A frame that loads a level can run millions of blocks. So one region is also translated every time the interpreter
+// has worked about as long as that takes.
+constexpr std::uint32_t kBlocksPerRegion = 2048;
 
 /// Memory for the generated code. Where the system does not allow writing and running at the same time, it switches.
 class CodeMemory {
@@ -216,6 +219,8 @@ struct Arm64 {
     arm64::Stubs stubs;
     arm64::Links links;
     std::vector<arm64::Entry> entries;
+    int running = 0;  // calls of generated code that have not returned yet: a system call may run the game again
+    bool full = false;
 };
 Arm64 a;
 
@@ -273,7 +278,11 @@ void start_arm64() {
 
 void add_region(const Region& region) {
     const auto made = arm64::compile(region.function.data, region.blocks.size(), g.runtime->memory().size(), a.stubs, static_cast<std::uint32_t>(a.used));
-    if (made.code.empty() || (a.used + made.code.size()) * 4 > kCodeMemory || !write_code(a.used, made.code)) {
+    if ((a.used + made.code.size()) * 4 > std::min(kCodeMemory, g.config.code_memory)) {
+        a.full = true;
+        return;
+    }
+    if (made.code.empty() || !write_code(a.used, made.code)) {
         ++g.stats.failed;
         return;
     }
@@ -286,17 +295,30 @@ void add_region(const Region& region) {
     g.stats.bytes += made.code.size() * 4;
 }
 
+/// Starts again with empty code memory. What the game uses now is soon back, what it used in other places is not.
+void throw_code_away() {
+    a.entries.assign(a.entries.size(), {});
+    for (Entry& e : g.entries) e.runs = 0;
+    g.wanted.clear();
+    g.kept.clear();
+    a.used = a.stubs.code.size();
+    a.full = false;
+    ++g.stats.restarts;
+}
+
 /// Runs translated code from `code` on. Returns as a region does; `left` is how many more may run.
 std::uint32_t enter(const void* code, std::uint32_t& left) {
     a.links.dispatches = left;
     const std::uint8_t* const function = a.code + a.stubs.enter * 4;
     std::uint32_t next = 0;
+    ++a.running;
     if (g_machine != nullptr) {
         next = g_machine->call(function, code, &a.links);
     } else {
         using Enter = std::uint32_t (*)(const void*, arm64::Links*);
         next = reinterpret_cast<Enter>(reinterpret_cast<std::uintptr_t>(function))(code, &a.links);
     }
+    --a.running;
     g.stats.calls += left - a.links.dispatches;
     left = a.links.dispatches;
     if (g.failure) std::rethrow_exception(std::exchange(g.failure, nullptr));
@@ -334,7 +356,10 @@ void start(psprecomp::Runtime& runtime, const Config& config) {
 #endif
 }
 
-void compile_pending() {
+namespace {
+
+/// Translates the regions that wait, at most `limit` of them on ARM64.
+void compile_wanted([[maybe_unused]] std::size_t limit) {
     Environment e;
     e.read_code = [](std::uint32_t pc) { return g.runtime->memory().aot_load32(pc); };
     e.is_code = is_code;
@@ -353,6 +378,7 @@ void compile_pending() {
         std::vector<Region> regions;
         std::vector<std::vector<std::uint32_t>> blocks;
         for (std::size_t i = from; i < std::min(from + kModuleRegions, g.wanted.size()); ++i) {
+            if (g.entries[index_of(g.wanted[i])].function != nullptr) continue;  // meanwhile part of another region
             Region region = translate(e, g.wanted[i]);
             if (region.function.data.empty()) continue;
             ++g.stats.regions;
@@ -373,17 +399,37 @@ void compile_pending() {
 #else
     e.context = arm64::kContextWindow;
     e.ram = arm64::kRamWindow;
-    const std::size_t count = g.config.background ? std::min(kRegionsPerFrame, g.wanted.size()) : g.wanted.size();
-    if (a.code != nullptr) {
-        for (std::size_t i = 0; i < count; ++i) {
-            const Region region = translate(e, g.wanted[i]);
-            if (region.function.data.empty()) continue;
-            ++g.stats.regions;
-            g.stats.blocks += region.blocks.size();
-            add_region(region);
-        }
+    if (a.code == nullptr) {
+        g.wanted.clear();
+        return;
     }
-    g.wanted.erase(g.wanted.begin(), g.wanted.begin() + static_cast<std::ptrdiff_t>(count));
+    if (a.full) {
+        if (a.running > 0) return;
+        throw_code_away();
+        return;
+    }
+    std::size_t done = 0;
+    for (std::size_t made = 0; done < g.wanted.size() && made < limit && !a.full; ++done) {
+        const std::uint32_t pc = g.wanted[done];
+        if (a.entries[index_of(pc)].code != nullptr) continue;  // meanwhile part of another region
+        const Region region = translate(e, pc);
+        if (region.function.data.empty()) continue;
+        ++made;
+        ++g.stats.regions;
+        g.stats.blocks += region.blocks.size();
+        add_region(region);
+    }
+    g.wanted.erase(g.wanted.begin(), g.wanted.begin() + static_cast<std::ptrdiff_t>(done));
+#endif
+}
+
+}  // namespace
+
+void compile_pending() {
+#ifdef __EMSCRIPTEN__
+    compile_wanted(g.wanted.size());
+#else
+    compile_wanted(g.config.background ? kRegionsPerFrame : g.wanted.size());
 #endif
 }
 
@@ -428,6 +474,9 @@ void run(psprecomp::Runtime& runtime, psprecomp::AllegrexContext& ctx) {
             return;  // the end of a thread, for example
         }
         ++g.stats.interpreted;
+#ifndef __EMSCRIPTEN__
+        if (!g.wanted.empty() && g.stats.interpreted % kBlocksPerRegion == 0) compile_wanted(1);
+#endif
         if (!psprecomp::interpret_one_block(runtime, ctx)) return;
         interpret = prefixes_wait();
     }

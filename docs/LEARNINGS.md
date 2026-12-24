@@ -73,6 +73,15 @@ In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran 
 - **Reusable.** C++ exceptions cannot cross generated code, which has no unwind tables. Helpers called by it keep the exception aside, and it is thrown again after the generated code has returned.
 - The comparison also found a mistake of the web version: saturation to 0..1 lost the sign of -0.
 
+### A translator that silently stops translating [Important] [Reusable]
+- Symptom: excellent speed on a phone, but 4 to 5 seconds of black when a puzzle loads.
+- Cause: the memory for ARM64 code (32 MB) was full after about 4,100 regions. From then on every new piece of code was refused, marked as "do not try again" and interpreted for ever. A frame that loads a level ran millions of blocks that way.
+- Two things filled it. The blocks of a loop become hot together and all wait in the queue: each got a region of its own, a copy of the same code. And nothing was ever thrown away.
+- Fix: skip an address that meanwhile became part of another region; when the memory is full, throw everything away and start again, never while translated code is waiting for a system call to return; and translate during a long frame too, one region every 2,048 interpreted blocks, instead of only between frames.
+- Also: a division by zero check is a likely branch with `break` in its delay slot. The translator refused it, so every 64-bit division left the translated code. Now only the taken branch leaves.
+- Measured in Unicorn with the real game: blocks interpreted in the worst loading frame at boot from 5,021,055 to 34,197; at the start of Detonator Lasers from 3,443,277 to 47,871. The seconds on the phone are for the owner to confirm.
+- Count what falls back to the interpreter, per frame, and look at it after a long run: a test that starts from zero cannot see a table that fills up. `--jit-background 1` of the headless runner translates as the app does.
+
 ### Android on a computer without virtualization
 - **Reusable.** This computer is itself a virtual machine, and the Android emulator normally refuses to start there. It does work, slowly, with software emulation (`ANDROID_I_WANT_MY_TCG=yes`, `-accel off`), under three conditions: emulator **32.1.15** instead of 37.3.10, which crashes as soon as the processor starts; `-qemu -cpu android64,-pclmulqdq,-aes`, or the kernel stops on an instruction that is announced but not emulated; `-feature -HostComposition,-Vulkan` and the start animation left on, or the image's composer crashes again and again. Android 10 x86_64 then starts in two minutes.
 - **Reusable.** It proves that things work, not how fast: a frame takes a good part of a second.
@@ -107,6 +116,9 @@ In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran 
 - **Reusable.** Let the buttons do the work. Writing the cursor's number turned the right tile but left the light on the old one. Writing a neighbour's number and pressing one direction moves light, sound and rules together.
 - **Reusable.** Something heavy that follows a finger overshoots. Count the way it needs to stop (speed squared times a constant measured once) as already done.
 - Here `a0` of the update function points `0x20` before the object whose class table identifies the puzzle; every offset is in `direct_touch.cpp`.
+- When a new button is pressed right after another, the game must first see both released. A direction held from leaving a detector swallowed the step that followed, and the cell beside was marked.
+- The game's own tutorial texts say which buttons each puzzle uses: in memory they are plain text, with `{`, `]`, `[`, `}` for Cross, Circle, Square, Triangle.
+- The tables of functions of the nineteen minigame classes stand in a row, `0x158` bytes apart, in the order of `src/game/minigames.hpp`.
 
 ### Repeatable runs and tests
 - **Reusable.** To find who uses a function of the game, register a host function at its address: the interpreter and the translated code both stop there. It reads the return addresses on the stack, repeats the one or two instructions it covers and jumps past them. This led from the random generator to the scripts of the bombs. Log only the calls that matter: with all of them the game became too slow to test.

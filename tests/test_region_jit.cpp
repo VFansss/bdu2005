@@ -34,6 +34,7 @@ using Ctx = psprecomp::AllegrexContext;
 
 constexpr std::uint32_t kCode = 0x08900000;
 constexpr std::uint32_t kCodeSize = 0x100000;
+constexpr std::size_t kCodeMemory = 1u << 17;    // little, so that it is full now and then
 constexpr std::uint32_t kEnd = 0x08800000;       // where every program returns
 constexpr std::uint32_t kWindow = 0x08B00000;    // memory that the programs use
 constexpr std::uint32_t kWindowSize = 0x20000;
@@ -98,7 +99,7 @@ public:
             for (int i = 0; i < single; ++i) check({pick(kind)}, false);
         for (int i = 0; i < programs; ++i) check({}, true);
         count();
-        std::cout << checked_ << " programs compared, " << skipped_ << " skipped, " << failures_ << " different; " << refused_ << " refused, " << calls_ << " calls of translated code\n";
+        std::cout << checked_ << " programs compared, " << skipped_ << " skipped, " << failures_ << " different; " << refused_ << " refused, " << calls_ << " calls of translated code, " << restarts_ << " times out of memory\n";
         return failures_ == 0 && refused_ == 0 && calls_ > static_cast<std::uint64_t>(checked_) && checked_ > (single * static_cast<int>(bodies_.size()) + programs) / 2;
     }
 
@@ -113,12 +114,13 @@ private:
     void count() {  // before the numbers are cleared
         refused_ += regionjit::stats().failed;
         calls_ += regionjit::stats().calls;
+        restarts_ += regionjit::stats().restarts;
     }
 
     void restart() {
         count();
         next_ = kCode;
-        regionjit::start(rt_, {.code_start = kCode, .code_end = kCode + kCodeSize, .threshold = 1, .background = false});
+        regionjit::start(rt_, {.code_start = kCode, .code_end = kCode + kCodeSize, .threshold = 1, .code_memory = kCodeMemory, .background = false});
     }
 
     std::vector<std::uint32_t> straight(std::vector<std::uint32_t> words) {
@@ -144,7 +146,8 @@ private:
             if (kind == K::Jr || kind == K::Jalr) kind = K::J;
             targets.emplace_back(program.size(), below(blocks + 1));
             program.push_back(pick(kind));
-            program.push_back(below(3) == 0 ? 0 : pick(bodies_[below(static_cast<std::uint32_t>(bodies_.size()))]));
+            if (program.back() >> 28 == 5 && below(4) == 0) program.push_back(0x0000000D);  // beql, bnel, blezl, bgtzl: break
+            else program.push_back(below(3) == 0 ? 0 : pick(bodies_[below(static_cast<std::uint32_t>(bodies_.size()))]));
         }
         starts.push_back(static_cast<std::uint32_t>(program.size()));
         program.push_back(kJrEnd);
@@ -334,6 +337,7 @@ private:
     int failures_ = 0;
     std::uint64_t refused_ = 0;
     std::uint64_t calls_ = 0;
+    std::uint64_t restarts_ = 0;
 };
 
 }  // namespace
