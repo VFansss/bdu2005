@@ -73,3 +73,5 @@ Edition, hashes, entry point, memory map. Move them to their own document when t
 - 184 imports. 162 have their NID in hell2k's host at `497445a`; that says they are present, not that they are right.
 - Game data: `GLOBAL.PSP` and `USA.PSP`, both starting with `01 00 00 10 "CLU" 00`. Format not studied. No sign of code overlays so far.
 - The game draws at 30 FPS and waits by calling `sceKernelGetSystemTime` in a loop.
+- Modules of the bomb are "BSComponentObject"s. `0x0881FABC` updates the one on screen, `0x0881B450` completes it (seven callers, one for each kind of puzzle); both get the object in `a0`, its state is at `+16592`. `src/game/cheats.cpp` uses them.
+- The levels of the story are 10 (`_STORY02` to `_STORY10`, `unlocked_story_*` in the executable), plus an arcade mode.

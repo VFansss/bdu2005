@@ -44,7 +44,7 @@ target_compile_definitions(bdu2005_core PRIVATE BDU2005_VERSION="${BDU2005_VERSI
 target_link_libraries(bdu2005_core PRIVATE bdu2005_warnings)
 
 # The game's own side of the runtime, shared by every program below.
-add_library(bdu2005_game STATIC src/game/session.cpp src/game/smart_bomb.cpp)
+add_library(bdu2005_game STATIC src/game/cheats.cpp src/game/session.cpp src/game/smart_bomb.cpp)
 target_include_directories(bdu2005_game PUBLIC src/game)
 target_link_libraries(bdu2005_game PUBLIC hell2k_host PRIVATE bdu2005_warnings)
 

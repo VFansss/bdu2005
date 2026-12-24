@@ -1,5 +1,6 @@
 // The game in a window: SDL3 for the window, input and sound, OpenGL for the picture.
 #include "audio.hpp"
+#include "cheats.hpp"
 #include "input_script.hpp"
 #include "player_files.hpp"
 #include "screen.hpp"
@@ -39,6 +40,7 @@ struct Options {
     int dump_every = 0;
     int frames = 0;      // 0: until the player leaves
     bdu2005::Screen::Options screen;
+    bool cheats = false; // F10 defuses the module on screen
     bool fast = false;   // tests: do not wait for the clock
     bdu2005::InputScript script;
 };
@@ -48,6 +50,7 @@ bool parse(int argc, char** argv, Options& o) {
         const std::string flag = argv[i];
         if (flag == "--hidden") { o.screen.hidden = true; continue; }
         if (flag == "--software") { o.screen.software = true; continue; }
+        if (flag == "--cheats") { o.cheats = true; continue; }
         if (flag == "--fast") { o.fast = true; continue; }
         if (flag[0] != '-') { o.iso = from_utf8(argv[i]); continue; }  // a file dropped on the program
         if (++i >= argc) return false;
@@ -196,7 +199,7 @@ fs::path find_game(SDL_Window* window, const Options& o, const fs::path& data) {
 bdu2005::Audio* g_audio = nullptr;  // the kernel's sink is a plain function
 
 int play(const Options& o, const fs::path& disc, const fs::path& data) {
-    bdu2005::Session session({disc, data / "ms0", false});
+    bdu2005::Session session({.disc = disc, .memstick = data / "ms0", .cheats = o.cheats});
     const auto screen = bdu2005::Screen::create(session, o.screen);
     SDL_Window* window = screen->window();
     bdu2005::Audio audio;
@@ -220,6 +223,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
                 const bool alt_enter = event.key.scancode == SDL_SCANCODE_RETURN && (event.key.mod & SDL_KMOD_ALT) != 0;
                 if (event.key.scancode == SDL_SCANCODE_F11 || alt_enter) SDL_SetWindowFullscreen(window, fullscreen = !fullscreen);
+                if (event.key.scancode == SDL_SCANCODE_F10 && o.cheats) bdu2005::skip_module(session.runtime().memory());
                 if (event.key.scancode == SDL_SCANCODE_ESCAPE) {
                     if (fullscreen) SDL_SetWindowFullscreen(window, fullscreen = false);
                     else running = false;
@@ -297,7 +301,7 @@ int main(int argc, char** argv) {
     std::cout << "bdu2005 " << bdu2005::version() << std::endl;
     Options options;
     if (!parse(argc, argv, options)) {
-        std::cerr << "usage: bdu2005 [game.iso] [--data folder] [--scale n] [--software]\n"
+        std::cerr << "usage: bdu2005 [game.iso] [--data folder] [--scale n] [--software] [--cheats]\n"
                      "tests: --frames n [--hidden] [--fast] [--disc folder] [--dump prefix] [--dump-every n] [--press frame:hex:length] [--threads 0]\n";
         return 2;
     }

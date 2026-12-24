@@ -35,6 +35,7 @@ struct Options {
     int frames = 600;
     int dump_every = 60;
     int seconds = 60;  // wall-clock limit, so that a stuck game never blocks a script
+    bool cheats = false;
     bool jit = false;
     bdu2005::InputScript script;
     std::filesystem::path remote;  // file with commands, see remote.hpp
@@ -54,6 +55,7 @@ bool parse(int argc, char** argv, Options& o) {
         else if (flag == "--frames") o.frames = std::stoi(value);
         else if (flag == "--dump-every") o.dump_every = std::stoi(value);
         else if (flag == "--seconds") o.seconds = std::stoi(value);
+        else if (flag == "--cheats") o.cheats = value != "0";
         else if (flag == "--jit") o.jit = value != "0";
         else if (flag == "--remote") o.remote = value;
         else if (flag == "--press") {
@@ -72,7 +74,7 @@ void write_ppm(const std::filesystem::path& path, const std::vector<std::uint8_t
 }
 
 int run(const Options& o) {
-    bdu2005::Session session({o.disc, o.memstick, o.jit});
+    bdu2005::Session session({.disc = o.disc, .memstick = o.memstick, .cheats = o.cheats, .jit = o.jit});
     auto& rt = session.runtime();
     auto& kernel = session.kernel();
 
@@ -142,7 +144,7 @@ int main(int argc, char** argv) {
     try {
         if (!parse(argc, argv, options)) {
             std::cerr << "usage: --disc <folder> --ms <folder> [--frames n] [--seconds n] [--dump prefix]"
-                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--jit 0|1]\n";
+                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--cheats 0|1] [--jit 0|1]\n";
             return 2;
         }
         return run(options);

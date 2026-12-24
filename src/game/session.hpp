@@ -19,6 +19,7 @@ public:
     struct Config {
         std::filesystem::path disc;      // folder with the content of the player's disc
         std::filesystem::path memstick;  // folder that acts as the Memory Stick
+        bool cheats = false;             // see cheats.hpp
         bool jit = false;                // WebAssembly and ARM64 only
     };
 

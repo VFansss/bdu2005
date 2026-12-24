@@ -1,5 +1,6 @@
 #pragma once
 
+#include "cheats.hpp"
 #include "input_script.hpp"
 
 #include "psprecomp/guest_memory.hpp"
@@ -22,6 +23,7 @@ namespace bdu2005 {
 /// frame, so a tester looks at a picture, decides, and sends the next command:
 ///   run FRAMES | press HEX FRAMES [FRAMES AFTER] | stick X Y FRAMES | hold HEX (0 lets go)
 ///   shot FILE | peek HEX WORDS | poke HEX HEX | poke8 HEX HEX | save-ram FILE | say TEXT | quit
+///   skip-module (with --cheats 1)
 class Remote {
 public:
     Remote(std::filesystem::path file, psprecomp::GuestMemory& memory,
@@ -113,6 +115,8 @@ private:
             std::string file;
             words >> file;
             save_ram(file);
+        } else if (name == "skip-module") {
+            skip_module(memory_);
         } else if (name == "say") {
             std::cout << line << std::endl;
         } else if (!name.empty()) {

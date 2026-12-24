@@ -1,4 +1,5 @@
 // The answers Smart Bomb gets from src/game/, on an empty machine: no game data.
+#include "cheats.hpp"
 #include "smart_bomb.hpp"
 
 #include "psprecomp/runtime.hpp"
@@ -104,5 +105,14 @@ int main() {
     check(slept > 2000 && read_from == 0 && ctx.pc == kStub, "a read takes time before anything is read");
     bdu2005::call_system(rt, io, 0x6A638D83, ctx);
     check(read_from == 7 && ctx.gpr[2] == 16384 && ctx.pc == kReturn, "then it reads and returns");
+
+    // The cheats touch nothing unless they recognise the code.
+    check(!bdu2005::install_cheats(memory) && memory.load32(0x0881FABC) == 0, "unknown code is left alone");
+    memory.store32(0x0881FABC, 0x27BDFF90);
+    memory.store32(0x0881FAC0, 0xAFB00044);
+    memory.store32(0x0881B450, 0x27BDFF90);
+    memory.store32(0x0881B454, 0xAFB00054);
+    check(bdu2005::install_cheats(memory), "known code is accepted");
+    check(memory.load32(0x0881FABC) == 0x0A200080, "the update goes through the cheat");  // j 0x08800200
     return failures == 0 ? 0 : 1;
 }

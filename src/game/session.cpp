@@ -1,6 +1,7 @@
 // Start sequence adapted from hell2k's src/host/main.cpp, without its Work Time Fun hooks.
 #include "session.hpp"
 
+#include "cheats.hpp"
 #include "smart_bomb.hpp"
 
 #include "jit_engine.hpp"
@@ -63,6 +64,10 @@ Session::Session(const Config& config) : runtime_(std::make_unique<psprecomp::Ru
     std::filesystem::create_directories(config.memstick);
     kernel_ = std::make_unique<pspweb::Kernel>(rt);
     kernel_->reserve(start, end - start, "module:" + module->name);
+    if (config.cheats) {
+        if (!install_cheats(rt.memory())) throw std::runtime_error("the cheats do not know this executable");
+        kernel_->reserve(kCheatMemory, kCheatMemorySize, "cheats");
+    }
     kernel_->set_roots(config.disc, config.memstick);
     kernel_->add_main_module(*module, start, end - start);
     kernel_->install(imports);
