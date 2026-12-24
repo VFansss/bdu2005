@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import functools
+import hashlib
 import http.server
 import json
 import mimetypes
@@ -22,6 +23,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Sequence
@@ -32,6 +34,7 @@ DIST_DIR = ROOT / "dist"  # finished, can be published: one folder per build com
 PRIVATE_DIR = ROOT / "private"  # finished, with game data or code made from it: never published
 WORK_DIR = ROOT / "work"  # extracted from the game: never published, safe to delete
 HELL2K_DIR = ROOT / "src" / "third_party" / "hell2k"  # submodule: Git pins the commit
+RUNTIME_STAMP = ".bdu2005-patches"
 NAME = "bdu2005"
 SERVE_PORT = 8080
 SYSTEM = {"Windows": "windows", "Darwin": "macos", "Linux": "linux"}.get(platform.system(), "unknown")
@@ -182,10 +185,32 @@ def preset_names() -> list[str]:
     return [p["name"] for p in presets["configurePresets"] if not p.get("hidden")]
 
 
+def runtime_patches() -> list[Path]:
+    return sorted((ROOT / "patches").glob("*.patch"))
+
+
+def runtime_stamp() -> str:
+    """Identifies the pinned commit of hell2k and our patches, whatever line endings Git gave them."""
+    digest = hashlib.sha256("".join(git_lines("rev-parse", f":{HELL2K_DIR.relative_to(ROOT).as_posix()}")).encode())
+    for patch in runtime_patches():
+        digest.update(patch.read_bytes().replace(b"\r\n", b"\n"))
+    return digest.hexdigest()
+
+
 def need_runtime() -> None:
-    """Check out hell2k, whose own build.py checks out and patches PSPRecomp. Quick when nothing changed."""
-    if not (HELL2K_DIR / "build.py").is_file():
-        run([tool("git"), "submodule", "update", "--init", str(HELL2K_DIR)])
+    """Check out hell2k and apply patches/ inside it, without committing there. Its own build.py then does
+    the same for PSPRecomp. Quick when nothing changed."""
+    git, stamp = tool("git"), HELL2K_DIR / RUNTIME_STAMP
+    if not stamp.is_file() or stamp.read_text().strip() != runtime_stamp():
+        print("[build.py] Preparing hell2k", flush=True)
+        if stamp.is_file():  # a stash, so that no hand-made edit is lost
+            stamp.unlink()
+            run([git, "-c", "user.name=bdu2005-setup", "-c", "user.email=setup@localhost",
+                 "stash", "push", "--include-untracked"], cwd=HELL2K_DIR)
+        run([git, "submodule", "update", "--init", "--force", str(HELL2K_DIR)])
+        if runtime_patches():
+            run([git, "apply", "--whitespace=nowarn", *map(str, runtime_patches())], cwd=HELL2K_DIR)
+        stamp.write_text(runtime_stamp() + "\n")
     run([sys.executable, "-c", "import build; build.need_framework()"], cwd=HELL2K_DIR)
 
 
@@ -203,6 +228,30 @@ def emscripten_env() -> dict[str, str]:
             env["PATH"] = os.pathsep.join([str(folder), str(sdk / "upstream" / "bin"), env.get("PATH", "")])
             return env
     raise ToolError("Emscripten not found: install emsdk (https://emscripten.org) or set EMSDK")
+
+
+def cmd_save_patch(args: argparse.Namespace) -> int:
+    """Turn what was edited by hand inside hell2k, after the patches already there, into the next patch."""
+    if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", args.name):
+        raise ToolError("the name must look like 'fix-async-polling'")
+    git = tool("git")
+    number = len(runtime_patches()) + 1
+    with tempfile.TemporaryDirectory() as temp:  # an index of its own: hell2k's stays as it was
+        env = os.environ | {"GIT_INDEX_FILE": str(Path(temp) / "index")}
+        run([git, "read-tree", "HEAD"], cwd=HELL2K_DIR, env=env)
+        if runtime_patches():
+            run([git, "apply", "--cached", "--whitespace=nowarn", *map(str, runtime_patches())], cwd=HELL2K_DIR, env=env)
+        run([git, "add", "--intent-to-add", "--", ".", f":!{RUNTIME_STAMP}"], cwd=HELL2K_DIR, env=env)
+        diff = subprocess.run([git, "diff", "--no-ext-diff", "--no-color", "--ignore-submodules=all", "--", ".", f":!{RUNTIME_STAMP}"],
+                              cwd=HELL2K_DIR, env=env, capture_output=True, check=True).stdout
+    if not diff:
+        raise ToolError("nothing was edited in hell2k since the last patch")
+    patch = ROOT / "patches" / f"{number:04}-{args.name}.patch"
+    patch.parent.mkdir(exist_ok=True)
+    patch.write_bytes(diff)
+    (HELL2K_DIR / RUNTIME_STAMP).write_text(runtime_stamp() + "\n")
+    print(f"[build.py] Wrote {patch}")
+    return 0
 
 
 def build_preset(preset: str, jobs: int = 0, target: str = "") -> Path:
@@ -540,6 +589,8 @@ COMMANDS: dict[str, list[Command]] = {
         Command("info", "Info", cmd_info),
         Command("bump-patch", "Version + fix", lambda _args: cmd_bump("patch")),
         Command("bump-minor", "Version + feature", lambda _args: cmd_bump("minor")),
+        Command("save-patch", "Save edits to hell2k as a patch", cmd_save_patch,
+                lambda p: p.add_argument("name"), internal=True),
         Command("check-version", "Tag matches VERSION, for the release workflow", cmd_check_version,
                 tag_argument, internal=True),
         Command("release-notes", "Changes without a pull request, for the release workflow",

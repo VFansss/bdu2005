@@ -1,14 +1,10 @@
 // Runs the game without a window: interpreter only, software rendering, frames dumped to PPM.
-// Start sequence adapted from hell2k's src/host/main.cpp, without its Work Time Fun hooks.
-#include "smart_bomb.hpp"
+#include "session.hpp"
 #include "version.hpp"
 
 #include "jit_engine.hpp"
-#include "kernel.hpp"
 
 #include "psprecomp/common.hpp"
-#include "psprecomp/elf32.hpp"
-#include "psprecomp/interpreter.hpp"
 #include "psprecomp/runtime.hpp"
 
 #include <algorithm>
@@ -19,18 +15,14 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <memory>
 #include <string>
 #include <thread>
-#include <unordered_map>
-#include <utility>
 #include <vector>
 
 namespace {
 
 constexpr std::uint32_t kWidth = 480;
 constexpr std::uint32_t kHeight = 272;
-constexpr const char* kGuestPath = "disc0:/PSP_GAME/SYSDIR/BOOT.BIN";
 
 using Clock = std::chrono::steady_clock;
 
@@ -50,16 +42,6 @@ struct Options {
     bool jit = false;
     std::vector<Press> presses;
 };
-
-std::unordered_map<std::uint32_t, std::pair<std::string, std::uint32_t>> g_imports;
-
-void dispatch_import(psprecomp::Runtime& rt, psprecomp::AllegrexContext& ctx) {
-    const auto it = g_imports.find(ctx.pc);
-    if (it != g_imports.end())
-        bdu2005::call_system(rt, it->second.first, it->second.second, ctx);
-    else
-        rt.stop("unknown import stub at " + psprecomp::hex32(ctx.pc));
-}
 
 double ms_since(Clock::time_point from) {
     return std::chrono::duration<double, std::milli>(Clock::now() - from).count();
@@ -96,43 +78,9 @@ void write_ppm(const std::filesystem::path& path, const std::vector<std::uint8_t
 }
 
 int run(const Options& o) {
-    psprecomp::Runtime rt;
-    const auto module_path = o.disc / "PSP_GAME" / "SYSDIR" / "BOOT.BIN";
-    const auto elf = psprecomp::Elf32Image::from_file(module_path.string());
-    const std::uint32_t base = psprecomp::kDefaultPspUserLoadBase;
-    const auto relocations = elf.load_and_relocate(rt.memory(), base);
-    const auto module = elf.find_module_info(rt.memory(), base);
-    if (!module) {
-        std::cerr << "no module info in " << module_path << '\n';
-        return 1;
-    }
-    const auto imports = elf.scan_imports(rt.memory(), *module);
-
-    std::uint32_t start = ~0u;
-    std::uint32_t end = 0;
-    for (std::size_t i = 0; i < elf.segments().size(); ++i) {
-        if (elf.segments()[i].type != 1) continue;
-        const std::uint32_t at = elf.segment_runtime_address(i, base);
-        start = std::min(start, at);
-        end = std::max(end, at + elf.segments()[i].memory_size);
-    }
-
-    for (const auto& import : imports) {
-        g_imports[import.stub_address] = {import.library, import.nid};
-        rt.register_function(import.stub_address, &dispatch_import, import.library + ":" + psprecomp::hex32(import.nid));
-    }
-    pspvjit::set_jit_enabled(o.jit);
-    psprecomp::set_runtime_missing_code_handler(&pspvjit::execute_jit_or_interpret);
-
-    auto kernel = std::make_unique<pspweb::Kernel>(rt);
-    kernel->reserve(start, end - start, "module:" + module->name);
-    kernel->set_roots(o.disc, o.memstick);
-    kernel->add_main_module(*module, start, end - start);
-    kernel->install(imports);
-    bdu2005::install_smart_bomb(rt);
-    kernel->boot(elf.runtime_entry(base), module->gp, kGuestPath);
-    std::cout << "[load] " << module->name << " at " << psprecomp::hex32(start) << '-' << psprecomp::hex32(end) << ", "
-              << imports.size() << " imports, " << relocations.total << " relocations" << std::endl;
+    bdu2005::Session session({o.disc, o.memstick, o.jit});
+    auto& rt = session.runtime();
+    auto& kernel = session.kernel();
 
     // A frame that never ends cannot be interrupted from inside: report where the guest is and leave.
     static std::atomic<bool> finished{false};
@@ -155,36 +103,36 @@ int run(const Options& o) {
         std::uint32_t buttons = 0;
         for (const auto& p : o.presses)
             if (frame >= p.frame && frame < p.frame + p.length) buttons |= p.buttons;
-        kernel->set_pad(buttons);
+        kernel.set_pad(buttons);
         const auto frame_began = Clock::now();
-        alive = kernel->frame(50.0);
+        alive = kernel.frame(50.0);
         worst = std::max(worst, ms_since(frame_began));
         ++frame;
         if (frame % 60 == 0) {
-            const auto& ge = kernel->ge().stats();
+            const auto& ge = kernel.ge().stats();
             std::cout << "[frame " << frame << "] ms/frame=" << ms_since(window) / 60 << " worst=" << worst
-                      << " ge_ms/frame=" << (kernel->ge_worker().busy_ms() - ge_before) / 60 << " lists=" << ge.lists
+                      << " ge_ms/frame=" << (kernel.ge_worker().busy_ms() - ge_before) / 60 << " lists=" << ge.lists
                       << " tris=" << ge.triangles << " sprites=" << ge.sprites
-                      << " fb=" << psprecomp::hex32(kernel->display().framebuffer)
-                      << " flips=" << kernel->display().flips << std::endl;
-            kernel->ge().reset_stats();
-            ge_before = kernel->ge_worker().busy_ms();
+                      << " fb=" << psprecomp::hex32(kernel.display().framebuffer)
+                      << " flips=" << kernel.display().flips << std::endl;
+            kernel.ge().reset_stats();
+            ge_before = kernel.ge_worker().busy_ms();
             window = Clock::now();
             worst = 0;
         }
         if (!o.dump.empty() && (!alive || frame == o.frames || (o.dump_every > 0 && frame % o.dump_every == 0))) {
-            kernel->read_framebuffer(rgba.data());
+            kernel.read_framebuffer(rgba.data());
             write_ppm(o.dump.string() + "." + std::to_string(frame) + ".ppm", rgba);
         }
     }
     finished = true;
     std::cout << "[end] " << frame << " frames in " << ms_since(began) << " ms"
-              << (alive ? "" : ", guest stopped: " + kernel->halt_reason()) << std::endl;
+              << (alive ? "" : ", guest stopped: " + kernel.halt_reason()) << std::endl;
     const auto jit = pspvjit::jit_stats();
     std::cout << "[jit] " << (pspvjit::jit_enabled() ? jit.backend_name : "off") << " blocks=" << jit.compiled_blocks
               << " rejected=" << jit.rejected_blocks << " hits=" << jit.jit_hits << " fallbacks=" << jit.interp_fallbacks
               << " compile_ms=" << jit.compile_ms << std::endl;
-    kernel->dump_threads();
+    kernel.dump_threads();
     return alive ? 0 : 1;
 }
 

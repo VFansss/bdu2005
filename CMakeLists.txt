@@ -26,10 +26,13 @@ if(NOT EXISTS "${HELL2K_DIR}/src/third_party/PSPRecomp/.hell2k-patches")
 endif()
 set(HELL2K_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(HELL2K_ZERO_PRELOAD ON CACHE BOOL "" FORCE)
+if(NOT EMSCRIPTEN)
+    set(HELL2K_ENABLE_SDL3 ON CACHE BOOL "" FORCE)  # fetches SDL3 unless the system has it
+endif()
 add_subdirectory("${HELL2K_DIR}" "${CMAKE_BINARY_DIR}/hell2k" EXCLUDE_FROM_ALL)
 
 # Our own targets build warning-free; vendored code is not held to this.
-add_library(bdu2005_warnings INTERFACE)
+add_library(bdu2005_warnings INTERFACE)  # hell2k's headers have warnings of their own
 target_compile_options(bdu2005_warnings INTERFACE
     $<$<CXX_COMPILER_ID:MSVC>:/W4 /utf-8>
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>)
@@ -40,21 +43,30 @@ target_include_directories(bdu2005_core PUBLIC src/core)
 target_compile_definitions(bdu2005_core PRIVATE BDU2005_VERSION="${BDU2005_VERSION}")
 target_link_libraries(bdu2005_core PRIVATE bdu2005_warnings)
 
-add_executable(bdu2005 src/app/main.cpp)
-target_link_libraries(bdu2005 PRIVATE bdu2005_core bdu2005_warnings)
-if(MINGW)
-    target_link_options(bdu2005 PRIVATE -static)  # no libstdc++/libgcc DLLs to ship
+# The game's own side of the runtime, shared by every program below.
+add_library(bdu2005_game STATIC src/game/session.cpp src/game/smart_bomb.cpp)
+target_include_directories(bdu2005_game PUBLIC src/game)
+target_link_libraries(bdu2005_game PUBLIC hell2k_host PRIVATE bdu2005_warnings)
+
+if(NOT EMSCRIPTEN)
+    add_executable(bdu2005 WIN32 src/app/main.cpp src/app/audio.cpp src/app/player_files.cpp src/app/screen.cpp)
+    target_include_directories(bdu2005 PRIVATE "${HELL2K_DIR}/src/platform")
+    target_link_libraries(bdu2005 PRIVATE bdu2005_core bdu2005_game SDL3::SDL3 bdu2005_warnings)
+    if(MINGW)
+        target_link_options(bdu2005 PRIVATE -static)  # no libstdc++/libgcc DLLs to ship
+    endif()
+    if(WIN32)
+        add_custom_command(TARGET bdu2005 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:bdu2005>")
+    endif()
 endif()
 
 # Development tool, not installed: the game without a window, reading files extracted into work/.
-add_executable(bdu2005_headless src/headless/main.cpp src/game/smart_bomb.cpp)
-target_include_directories(bdu2005_headless PRIVATE src/game)
-target_link_libraries(bdu2005_headless PRIVATE bdu2005_core hell2k_host)
-target_compile_options(bdu2005_headless PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra>)
+add_executable(bdu2005_headless src/headless/main.cpp)
+target_link_libraries(bdu2005_headless PRIVATE bdu2005_core bdu2005_game bdu2005_warnings)
 if(MINGW)
     target_link_options(bdu2005_headless PRIVATE -static)
 endif()
-
 if(EMSCRIPTEN)
     # Runs in Node, to measure WebAssembly on the same scenes without a browser.
     target_compile_options(bdu2005_headless PRIVATE -O3)
@@ -66,7 +78,13 @@ if(EMSCRIPTEN)
         -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2)
 endif()
 
-install(TARGETS bdu2005 RUNTIME DESTINATION .)
+if(NOT EMSCRIPTEN)
+    install(TARGETS bdu2005 RUNTIME DESTINATION .)
+    if(WIN32)
+        install(FILES "$<TARGET_FILE:SDL3::SDL3>" DESTINATION .)
+    endif()
+    install(FILES "${HELL2K_DIR}/THIRD_PARTY_LICENSES.md" DESTINATION . RENAME THIRD_PARTY_LICENSES-hell2k.md)
+endif()
 install(FILES THIRD_PARTY_LICENSES.md README.md DESTINATION .)
 install(FILES LICENSE DESTINATION . OPTIONAL)  # build.py makes no package without it
 
@@ -75,9 +93,8 @@ if(BDU2005_BUILD_TESTS)
     add_executable(bdu2005_tests tests/test_core.cpp)
     target_link_libraries(bdu2005_tests PRIVATE bdu2005_core bdu2005_warnings)
     add_test(NAME core COMMAND bdu2005_tests)
-    add_executable(bdu2005_game_tests tests/test_smart_bomb.cpp src/game/smart_bomb.cpp)
-    target_include_directories(bdu2005_game_tests PRIVATE src/game)
-    target_link_libraries(bdu2005_game_tests PRIVATE psprecomp_core bdu2005_warnings)
+    add_executable(bdu2005_game_tests tests/test_smart_bomb.cpp)
+    target_link_libraries(bdu2005_game_tests PRIVATE bdu2005_game bdu2005_warnings)
     if(MINGW)
         target_link_options(bdu2005_game_tests PRIVATE -static)
     endif()

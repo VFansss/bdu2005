@@ -1,0 +1,35 @@
+#pragma once
+
+#include <cstdint>
+
+struct SDL_AudioStream;
+
+namespace bdu2005 {
+
+/// Plays the game's sound (44.1 kHz stereo) with a small reserve. The game's clock and the sound card's
+/// never agree exactly: the playback speed follows the reserve by at most 0.5%, which nobody can hear.
+class Audio {
+public:
+    Audio();  // without a sound card the game runs silent
+    ~Audio();
+    Audio(const Audio&) = delete;
+    Audio& operator=(const Audio&) = delete;
+
+    void play(const std::int16_t* samples, std::uint32_t frames);
+    void set_paused(bool paused);
+
+    /// Times the reserve ran out while playing: each one could be heard.
+    [[nodiscard]] int gaps() const { return gaps_; }
+    /// Current reserve in milliseconds.
+    [[nodiscard]] double reserve_ms() const { return level_ms_; }
+
+private:
+    void refill();
+
+    SDL_AudioStream* stream_ = nullptr;
+    int gaps_ = 0;
+    double level_ms_ = 0;
+    bool primed_ = false;
+};
+
+}  // namespace bdu2005

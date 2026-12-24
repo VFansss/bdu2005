@@ -79,6 +79,7 @@ Commands of the categories above that people do not need. The menu lists them la
 
 | Command | Who uses it |
 | --- | --- |
+| `py build.py project save-patch <name>` | Developers: what was edited inside `src/third_party/hell2k` becomes the next file in `patches/` |
 | `py build.py project check-version <tag>` | Release workflow: the tag must match `VERSION` |
 | `py build.py project release-notes <tag>` | Release workflow: changes that reached `master` without a pull request |
 
@@ -86,7 +87,7 @@ No game data is needed to build or test. Only `run headless` needs your own copy
 
 ## The PSP runtime
 
-`src/third_party/hell2k` is a submodule, and has PSPRecomp as a submodule of its own. `build.py` checks both out and applies hell2k's patches to PSPRecomp before compiling, so a plain `git clone` is enough.
+`src/third_party/hell2k` is a submodule, and has PSPRecomp as a submodule of its own. `build.py` checks both out, applies our `patches/` to hell2k and hell2k's own to PSPRecomp before compiling, so a plain `git clone` is enough. When the pinned commit or a patch changes, the next build prepares them again; edits made by hand inside the submodule are kept in a Git stash there.
 
 ## Looking at a headless run
 

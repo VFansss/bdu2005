@@ -50,6 +50,11 @@ Measured on 2026-12-24 on one Windows PC, WebAssembly in Node 26, one run each, 
 - Not measured yet: a real level, a browser, a phone.
 - The first WebAssembly numbers showed no graphics time at all: `Ge::stats().nanoseconds` is not filled there. `GeWorker::busy_ms()` works everywhere.
 
+- **Reusable.** Remote desktops and virtual machines on Windows offer only OpenGL 1.1, and context creation may succeed anyway: check for a modern function (`glGenVertexArrays`) before trusting it. Fallback order here: OpenGL 3.3, OpenGL ES 3 through ANGLE, software drawing.
+- **Reusable.** ANGLE from Chromium does not export the standard `egl*` functions, so SDL cannot use it; Firefox's does. It runs on Direct3D's software device, which lets a machine without a GPU test the GPU renderer.
+- **Reusable.** OpenGL ES refuses `glReadPixels` with `GL_RGB` and leaves the buffer untouched: black screenshots, correct picture. Read `GL_RGBA`.
+- **Reusable.** On Windows, `git diff` with `core.autocrlf=false` on a CRLF checkout marks every file as changed. When generating patches keep the user's setting.
+
 ## Decisions
 
 Date, decision, reason. Include deliberate differences from the usual method.

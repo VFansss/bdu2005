@@ -1,0 +1,25 @@
+# Diary
+
+What was done, what worked, what did not, and how it went. Newest day last, times are local. Technical lessons that others can reuse are in [docs/LEARNINGS.md](docs/LEARNINGS.md).
+
+## 2026-12-24
+
+### 01:18 to 01:30: from nothing to the first menu
+- The disc is the USA edition, and its executable is not encrypted: no decryption step for players.
+- hell2k became a submodule used as a library instead of a copy. The game started at the first serious attempt.
+- Four stumbles, each with a small cause: Sony libraries mistaken for the game's code, a Memory Stick reported as missing, a waiting loop that ate the time of every other frame, and file reads reported as finished over and over, which stopped the music thread and then the game.
+- The interpreter alone keeps up in WebAssembly too, but with little room. hell2k's JIT makes this game slower, for reasons still unknown.
+
+### 01:30: the plan for the night
+The owner went to sleep and asked for: a reliable window on Windows, a bomb loaded and some puzzles solved, a stable base to work on, then the web version. Steady 30 FPS, or 60 if possible, without glitches or crackles.
+
+### 01:41: the window
+- The start of the game moved into one `Session`, shared by the test runner, the window and later the browser.
+- Wrote the window: OpenGL picture on its own thread, sound with a small reserve that follows the sound card, keyboard and gamepad, import of the player's ISO by dropping it on the window.
+- First build in progress; it also compiles SDL3, so it takes minutes. Nothing tried yet.
+
+### 01:55: the window shows the game
+- This computer is a virtual machine without a graphics driver, so the OpenGL window refused to start. Useful bad luck: the program now tries OpenGL 3.3, then OpenGL ES through ANGLE, then draws in software. All players get a picture.
+- Software: title screen at 30 FPS without sound gaps, close to the limit of this machine. ANGLE: same picture, cleaner edges, higher resolutions possible. Tried with Firefox's own ANGLE copied to an ignored folder; nothing of it is distributed.
+- Stumble: the GPU pictures came out black while the speed looked perfect. Only my screenshot was wrong (ES does not read back `GL_RGB`). Lesson: a good frame rate says nothing about the picture.
+- Changes to hell2k are now ordered patches, saved and applied by `build.py`.

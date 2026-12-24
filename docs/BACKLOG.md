@@ -6,8 +6,8 @@ Broad next steps and problems found along the way. One line each, with enough co
 
 - Reach a real level (a bomb) in the headless runner and measure it, native and in WebAssembly.
 - Find out why PSP-V-JIT is slower than the interpreter here: phones will probably need it.
-- Window, sound and input on Windows (SDL3), then the web portal.
-- Ship hell2k's license notices in the package once the main program links the runtime.
+- Web portal.
+- Decide whether to ship ANGLE with the Windows package, for computers without OpenGL 3.3 (software drawing covers them for now).
 - Ad hoc multiplayer: not now (owner, 2026-12-24). The wireless switch is reported as off.
 
 ## Known problems

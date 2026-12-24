@@ -21,6 +21,7 @@ Rules for contributors and coding agents.
 
 ## 3. Knowledge base
 - Read `docs/LEARNINGS.md` before investigating a problem. Add significant challenges and decisions in the commit that settles them, written so that other projects can use them.
+- Keep `DIARY.md` current during long work, about every 15 minutes: progress, stumbles and how it went, in plain words.
 - Put next steps and problems you notice but do not fix in `docs/BACKLOG.md`. Delete finished items.
 - When known, document the save format in `docs/SAVEDATA.md` and the status of each part of the game in `docs/COMPATIBILITY.md`.
 - Documents live in `docs/` or in the root.
@@ -59,5 +60,5 @@ Agents often run with the owner's GitHub account, so GitHub will not stop them. 
 - Files meant for an upstream project carry their own MIT header, are written without consulting GPL sources, and never receive code from the AGPL part.
 
 ## Architecture
-- The PSP runtime is the `src/third_party/hell2k` submodule, linked as the library `hell2k_host`. Do not copy or edit its files here: a fix useful to both games goes into hell2k first, then the pinned commit moves.
+- The PSP runtime is the `src/third_party/hell2k` submodule, linked as the library `hell2k_host`. Do not copy its files here. A change it needs is an ordered file in `patches/`: edit inside the submodule, then `build.py project save-patch <name>`. Propose patches useful to both games to hell2k, and drop them here when the pinned commit moves.
 - What only Smart Bomb needs is in `src/game/`, installed over the shared host at start.
