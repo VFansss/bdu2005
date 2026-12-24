@@ -370,6 +370,11 @@ int main() {
     check(play(600, 9.0) == 60, "and stays there while there is time");
     check(play(60, 20.0) == 30, "it goes back to 30 when late");
     check(play(600, 3.0) == 30, "without trying again at once");
+    bdu2k5::RateGovernor capped;
+    for (int i = 0; i < 300; ++i) capped.update(RateMode::kAutomatic, 3.0, static_cast<std::uint64_t>(i));
+    check(capped.rate() == 60, "a second governor goes to 60 too");
+    for (int i = 0; i < 60; ++i) capped.update(RateMode::kAutomatic, bdu2k5::kFrameBudgetMs, 300 + static_cast<std::uint64_t>(i));
+    check(capped.rate() == 30, "frames that use up their budget count as late");
     check(play(60 * 60, 3.0) == 60, "but it does try again later");
     check(play(600, 3.0, 0.2) == 60, "a scene that stands still is not a slow one");
     check(play(600, 3.0, 0.75) == 30, "45 pictures a second are worse than 30");

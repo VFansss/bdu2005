@@ -1,0 +1,39 @@
+diff --git a/src/host/kernel.cpp b/src/host/kernel.cpp
+index 881c95e..e3145fc 100644
+--- a/src/host/kernel.cpp
++++ b/src/host/kernel.cpp
+@@ -34,7 +34,8 @@ using Clock = std::chrono::steady_clock;
+ #endif
+ 
+ constexpr std::uint64_t kFrameUs = 16683u; // 59.94 Hz
+-constexpr std::uint32_t kHeartbeatInterval = 1024u;
++constexpr std::uint32_t kHeartbeatInterval = 1u;     // a dispatch may last a millisecond: look at the clock after each
++constexpr std::uint32_t kDispatchesPerTick = 1024u;  // of the simulated clock
+ 
+ constexpr std::uint32_t kErrorNoMemory = 0x80020190u;
+ constexpr std::uint32_t kErrorUnknownUid = 0x800200CBu;
+@@ -64,8 +65,8 @@ constexpr std::uint32_t kEventWaitClear = 0x20u;
+ Kernel *g_kernel = nullptr;
+ psprecomp::Runtime *g_runtime = nullptr;
+ 
+-// The simulated clock counts the guest's work instead of reading a real one: a tick for every heartbeat of
+-// the interpreter, and one for every few turns of the scheduler, whose threads may run for less than that.
++// The simulated clock counts the guest's work instead of reading a real one: a tick for every kDispatchesPerTick
++// of the interpreter, and one for every few turns of the scheduler, whose threads may run for less than that.
+ bool g_simulated_clock = false;
+ std::uint32_t g_ticks = 0u; // since the frame started
+ std::uint32_t g_turns = 0u;
+@@ -89,8 +90,11 @@ void count_turn() {
+     if (g_simulated_clock && ++g_turns % kTurnsPerTick == 0u) ++g_ticks;
+ }
+ 
+-void slice_heartbeat(std::uint64_t, std::uint32_t) {
+-    ++g_ticks;
++void slice_heartbeat(std::uint64_t dispatches, std::uint32_t) {
++    if (g_simulated_clock) {
++        if (dispatches % kDispatchesPerTick != 0u) return;
++        ++g_ticks;
++    }
+     if (g_slice_deadline.passed()) g_runtime->stop("slice");
+     else if (g_kernel->interrupt_pending()) g_runtime->stop("interrupt");
+ }

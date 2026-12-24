@@ -33,5 +33,4 @@ Broad next steps and problems found along the way. One line each, with enough co
 - `sceUmdRegisterUMDCallBack` is not answered. No effect seen: the disc is never taken out.
 - The library in the game has a second, simpler random generator (`0x0893C7B4`, used by a middleware at `0x08933C44` to `0x08934364`). `--seed` does not touch it: no effect on puzzles seen.
 - F10 (cheats) pressed outside a module is remembered and defuses the next one entered.
-- About five short sound gaps in 100 seconds, at scene changes and when a movie starts: one frame takes 100-185 ms there, and the sound reserve is 60 ms.
 - Software drawing in browsers without WebGL 2 uses one processor: `RasterThreads` gives no threads to Emscripten.

@@ -6,6 +6,10 @@
 
 namespace bdu2k5 {
 
+/// The time the game may work for one vblank. What is left of the 16.7 ms goes to the picture and the sound; a scene
+/// that loads continues in the next vblank, and the threads of the sound get their turn in between.
+constexpr double kFrameBudgetMs = 14.0;
+
 enum class RateMode { kAutomatic, k30, k60 };
 
 /// Chooses between 60 pictures a second and the 30 of the PSP. A steady 30 looks better than a 60 that
@@ -22,7 +26,7 @@ private:
 
     int rate_ = 30;
     int frames_ = 0;       // in the current window
-    int late_ = 0;         // of those, longer than a vblank
+    int late_ = 0;         // of those, without time to spare
     double busy_ = 0;
     std::uint64_t pictures_ = 0;    // the last count received
     std::uint64_t first_ = 0;       // and the one at the start of the window

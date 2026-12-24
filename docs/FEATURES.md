@@ -14,7 +14,7 @@ How it is made and what is missing:
 - One program on the PSP runtime of hell2k. Windows runs the interpreter; the web page and Android translate the game while it runs, see "JIT".
 - Without a graphics card Windows draws with the processor, on every core.
 - What was played and what was only opened is in `COMPATIBILITY.md`.
-- Still open: a few short sound gaps at scene changes, and tests by us on a computer with a graphics card and on phones. See `docs/BACKLOG.md`.
+- Still open: tests by us on a computer with a graphics card and on phones. See `docs/BACKLOG.md`.
 
 ## Options menu
 **Status: done.** Not tried on a computer with a graphics card: there the resolution can change, here only x1 is possible.

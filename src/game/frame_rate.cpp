@@ -7,7 +7,6 @@ namespace bdu2k5 {
 namespace {
 
 constexpr int kWindow = 120;             // two seconds of vblanks
-constexpr double kVblankMs = 16.68;
 constexpr double kSpareFor60Ms = 6.5;    // average work at 30 that leaves room for twice as much
 constexpr int kTooManyLate = 12;         // in a window at 60
 constexpr int kTooManyUneven = 2;        // windows in a row: one may be a loading screen
@@ -37,7 +36,7 @@ int RateGovernor::update(RateMode mode, double busy_ms, std::uint64_t pictures) 
     if (wait_ > 0) --wait_;
     ++frames_;
     busy_ += busy_ms;
-    if (busy_ms > kVblankMs) ++late_;
+    if (busy_ms >= kFrameBudgetMs) ++late_;  // the work was cut short, or took longer than it may
     if (rate_ == 60 && frames_ >= kWindow) {
         // Between 30 and 60 pictures a second the movement is not smooth, whatever the reason: a browser may hold
         // the graphics back without any measured work taking long. Fewer than 30 are a scene that stands still.

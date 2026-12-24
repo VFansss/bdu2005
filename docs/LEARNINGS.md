@@ -105,6 +105,7 @@ In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran 
 ### Sound and disc timing
 - **Reusable.** `SDL_GetAudioStreamQueued` hardly ever returns 0, even when the sound is interrupted all the time. Count a gap below about 2 ms. Use `SDL_AUDIO_DRIVER=dummy` to test timing on a machine without a sound card.
 - **Reusable.** Before trusting "no sound gaps", check that a sound device was open. A computer without one also reports zero.
+- **Reusable.** Sound gaps only at scene changes: the time limit of a frame was checked every 1024 calls of the interpreter, but one call can last a millisecond when a scene loads, so a frame allowed 40 ms took up to 340 and the sound thread waited. Look at the clock after every call (it costs nothing measurable) and allow the game less than a vblank, 14 ms: loading continues in the next frame. From 8 gaps to none in 5,000 frames. The automatic frame rate must then count a frame that used all its time as late, because no frame looks long any more.
 - **Reusable.** Instant file reads break games that free memory while a thread of theirs is still finishing: the disc's slowness was the protection. Symptom: a crash on overwritten objects right after a scene change, always in a sound thread. Let each synchronous read put its thread to sleep for a time proportional to its size; 8 MB/s is enough here and still much faster than a UMD.
 
 ### Changing the game's menus

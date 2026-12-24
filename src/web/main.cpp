@@ -97,7 +97,7 @@ bool run_vblank(double pause_ms) {
     auto& kernel = g.session->kernel();
     const double began = emscripten_get_now();
     g.session->set_pad(g.pad);
-    const bool alive = g.session->frame(14.0);
+    const bool alive = g.session->frame(bdu2k5::kFrameBudgetMs);
     const double all = emscripten_get_now() - began;
     if (g.picture.empty())
         kernel.ge_worker().post([] { if (g.drawing) g.renderer->next_frame(); });

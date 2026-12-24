@@ -537,7 +537,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         session.set_pad(pad);
 
         const auto began = Clock::now();
-        const bool alive = session.frame(o.fast ? 1000.0 : 40.0);
+        const bool alive = session.frame(o.fast ? 1000.0 : bdu2k5::kFrameBudgetMs);
         const auto rate = o.rate.value_or(settings.rate);
         bdu2k5::set_game_rate(session.runtime().memory(),
                                governor.update(rate, o.simulated_clock ? 0 : std::chrono::duration<double, std::milli>(Clock::now() - began).count(),

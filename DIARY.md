@@ -145,3 +145,6 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - The Memory Card shows the three profiles, makes ZIP copies, and can pass the save to another device through a relay that cannot read it.
 - Trying everything with two browsers found three mistakes that looking at the page did not: the menu for touch closed when the finger that opened it was lifted, a received save appeared only after reloading by hand, and pages opened together lost files, because our small test server accepted only five connections in its queue.
 - Then the same for the Android app: same colours, parts and words. I cannot see a phone from here, but a tool that draws Android screens on the computer gave me pictures without the emulator, and the app exchanged a save with the web page in both directions.
+
+### While the owner is at dinner
+- The last sound gaps are gone: 8 in 5,000 frames before, none now. The game was allowed 40 ms for each frame, but nobody looked at the clock often enough, and loading a scene could hold everything for a third of a second.
