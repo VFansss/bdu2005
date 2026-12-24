@@ -138,3 +138,9 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - But a puzzle started after 4 or 5 seconds of black. My first idea, that the translator works only between frames, was true and not enough: at the start of a bomb the numbers did not move. Counting which code was still interpreted showed the real cause: the memory for translated code was full, and nobody said so.
 - The detectors of Detonator Lasers follow the finger too. Trying it in the real game showed a mistake that the unit test had not: the first cell touched afterwards was the wrong one.
 - The buttons on the screen now depend on the minigame, hide with real buttons, and fade away when the player keeps touching the picture. The last one is the owner's idea, with a small hand to bring them back.
+
+### 19:30 onwards: a page worth opening
+- The web page was a sketch. Now it has the structure of hell2k's: the same places for the same things, because the owner said that there is nothing to invent there.
+- The theme was the hard part. Three proposals, all rejected: two too aggressive, one lifeless. Three more, made from the game's own screens: the owner could not choose between two of them, so I joined them. That one they like very much, except for some green, now amber.
+- The Memory Card shows the three profiles, makes ZIP copies, and can pass the save to another device through a relay that cannot read it.
+- Trying everything with two browsers found three mistakes that looking at the page did not: the menu for touch closed when the finger that opened it was lifted, a received save appeared only after reloading by hand, and pages opened together lost files, because our small test server accepted only five connections in its queue.

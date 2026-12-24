@@ -1,0 +1,51 @@
+/* What this game adds to the layout of portal.css: the buttons over the picture, and the profiles of a save. */
+#stage { container-type: inline-size; }
+#stage select, .opt-item select { min-height: 38px; padding: 0 8px; font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+#canvas { touch-action: manipulation; }
+[data-state="running"] #canvas { touch-action: none; }
+#ended-title { margin: 0; }
+#debug-message:empty { display: none; }
+.stage[data-state="setup"] #canvas, .stage[data-state="ended"] #canvas { display: none; }
+
+.mc-profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 26px; margin-top: 4px; }
+.mc-profile { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mc-player { overflow: hidden; text-overflow: ellipsis; }
+.mc-money { font-size: 0.8rem; }
+.mc-empty { justify-content: center; min-height: 80px; padding: 10px; border: 1px dashed var(--border); border-radius: var(--radius-sm); color: var(--muted); font-size: 0.86rem; text-align: center; }
+.mc-bar-story { background: var(--bar-story); }
+.mc-bar-challenges { background: var(--bar-challenges); }
+.mc-bar-arcade { background: var(--bar-arcade); }
+.mc-bar-records { background: var(--bar-records); }
+
+#readout, #menu-button { display: none; }
+body.touch-running #readout { display: block; position: absolute; z-index: 3; top: 6px; left: 50%; translate: -50%; margin: 0; padding: 3px 12px; border-radius: 99px; background: #101218b0; color: #fff; font: 600 12px var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
+body.touch-running #menu-button { display: block; position: absolute; z-index: 3; top: 6px; right: max(8px, env(safe-area-inset-right)); overflow: hidden; min-height: 32px; padding: 0 12px; border: 1px solid #fff6; border-radius: 99px; background: #0006; color: #fff; font: 600 11px var(--font); touch-action: none; user-select: none; -webkit-user-select: none; }
+#menu-button span { position: relative; }
+#menu-button i { position: absolute; inset: 0; background: #ffffff80; transform: scaleX(0); transform-origin: left; }
+#menu-button.held i { transform: none; transition: transform 650ms linear; }
+
+#touch { position: absolute; z-index: 2; inset: 0; container-type: size; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#touch button { pointer-events: auto; touch-action: none; display: grid; place-items: center; min-height: 0; padding: 0; background: #0006; border: 1px solid #fff6; border-radius: 6px; color: #fffc; font: inherit; }
+#touch .unused { visibility: hidden; pointer-events: none; }
+#touch [data-name] { transition: opacity .35s; }
+#touch.away [data-name]:not([data-name="start"]) { opacity: 0; }
+#touch.away [data-name]:not([data-name="start"]), #touch.away [data-name="dpad"] button { pointer-events: none; }
+#touch #hand { position: absolute; left: max(8px, env(safe-area-inset-left)); top: 6px; width: 38px; height: 38px; border-radius: 50%; }
+#touch #hand .icon { width: 22px; height: 22px; }
+#touch:not(.away) #hand { display: none; }
+#touch button.held { background: #fff5; }
+.cross { position: absolute; left: 2%; top: 22%; width: min(34cqh, 24cqw); aspect-ratio: 1; }
+.cross.faces { left: auto; right: 2%; top: auto; bottom: 8%; width: min(50cqh, 28cqw); }
+#touch .cross button { position: absolute; width: 36%; height: 36%; border-radius: 50%; }
+.cross .up { left: 32%; top: 0; } .cross .down { left: 32%; bottom: 0; }
+.cross .left { left: 0; top: 32%; } .cross .right { right: 0; top: 32%; }
+.shoulder { position: absolute; top: 48px; width: 13%; height: 11%; }
+.shoulder.left { left: 2%; } .shoulder.right { right: 2%; }
+.middle { position: absolute; bottom: 2%; left: 50%; translate: -50%; display: flex; gap: 8px; }
+#touch .middle button { min-height: 32px; min-width: 76px; padding: 0 10px; border-radius: 99px; font-size: 12px; }
+#stick { position: absolute; left: 5%; bottom: 5%; width: min(32cqh, 22cqw); aspect-ratio: 1; border: 1px solid #fff6; border-radius: 50%; background: #0004; pointer-events: auto; touch-action: none; }
+#stick i { position: absolute; inset: 30%; border-radius: 50%; background: #fff6; }
+
+/* While playing on a touch screen the buttons use the whole screen, also beside the picture. */
+body.touch.touch-running .stage { width: 100vw; height: 100vh; height: 100dvh; place-items: center; }
+body.touch.touch-running #canvas { width: min(100vw, calc(100dvh * 480 / 272)); }

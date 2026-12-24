@@ -13,6 +13,7 @@ import argparse
 import datetime
 import functools
 import hashlib
+import html
 import http.server
 import json
 import mimetypes
@@ -316,18 +317,37 @@ def cmd_build_native(args: argparse.Namespace, preset: str = "native") -> int:
     return 0
 
 
-# Page files that come from hell2k: name in the site -> name there.
-WEB_FROM_HELL2K = {"video.js": "webcodecs_video.js", "coi-serviceworker.js": "coi-serviceworker.js"}
+# Page files that come from hell2k: name in the site -> name there. patches/ prepares some of them for this game.
+WEB_FROM_HELL2K = {"video.js": "scripts/webcodecs_video.js", "coi-serviceworker.js": "scripts/coi-serviceworker.js",
+                   "memory_card.js": "scripts/memory_card.js", "portal.css": "styles/portal.css"}
+
+
+def stage_page(folder: Path) -> None:
+    """The page without the program: config/web-portal.json fills in the names and picks the theme."""
+    config = json.loads((ROOT / "config" / "web-portal.json").read_text(encoding="utf-8"))
+    config["memoryCardSync"] = bool(config["relayUrl"])
+    theme = (ROOT / "web" / "themes" / f"{config['theme']}.css").read_text(encoding="utf-8")
+    config["themeColor"] = re.search(r"--bg: (#\w+)", theme).group(1)
+    page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    values = {key: str(value).lower() if isinstance(value, bool) else html.escape(str(value)) for key, value in config.items()}
+    page = re.sub(r"@(\w+)@", lambda match: values[match[1]], page)
+    folder.mkdir(parents=True, exist_ok=True)
+    for path in (ROOT / "web").iterdir():
+        if path.is_file():
+            shutil.copy2(path, folder)
+    (folder / "index.html").write_text(page, encoding="utf-8", newline="\n")
+    (folder / "theme.css").write_text(theme, encoding="utf-8", newline="\n")
+    for name, source in WEB_FROM_HELL2K.items():
+        shutil.copy2(HELL2K_DIR / "web" / source, folder / name)
+    shutil.copy2(ROOT / "config" / "controls.json", folder)
 
 
 def cmd_build_web(args: argparse.Namespace) -> int:
     """The site: the program, the page and the licenses. The player's copy of the game stays on their device."""
     built = build_preset("web", args.jobs, target="bdu2k5_web")
     folder = new_output(args.entry)
-    shutil.copytree(ROOT / "web", folder, dirs_exist_ok=True)
-    for name, source in WEB_FROM_HELL2K.items():
-        shutil.copy2(HELL2K_DIR / "web" / "scripts" / source, folder / name)
-    for path in (built / "bdu2k5.js", built / "bdu2k5.wasm", ROOT / "config" / "controls.json", ROOT / "LICENSE", ROOT / "THIRD_PARTY_LICENSES.md"):
+    stage_page(folder)
+    for path in (built / "bdu2k5.js", built / "bdu2k5.wasm", ROOT / "LICENSE", ROOT / "THIRD_PARTY_LICENSES.md"):
         shutil.copy2(path, folder)
     shutil.copy2(HELL2K_DIR / "THIRD_PARTY_LICENSES.md", folder / "THIRD_PARTY_LICENSES-hell2k.md")
     if publish_check.main([str(folder)]) != 0:
@@ -540,6 +560,7 @@ class CoiRangeHandler(http.server.SimpleHTTPRequestHandler):
 class ExclusiveServer(http.server.ThreadingHTTPServer):
     # On Windows, address reuse would let two servers share a port and answer at random.
     allow_reuse_address = os.name != "nt"
+    request_queue_size = 64  # with the usual 5, two pages that open together lose some of their files
 
 
 def lan_addresses() -> list[str]:
@@ -572,6 +593,18 @@ def cmd_run_web(args: argparse.Namespace) -> int:
         except KeyboardInterrupt:
             pass
     return 0
+
+
+def cmd_run_relay(args: argparse.Namespace) -> int:
+    """hell2k's relay for Memory Card Sync on this computer. Try it with ?relay=http://127.0.0.1:8787 in the page's address."""
+    need_runtime()
+    database = ROOT / "work" / "relay-monitor.sqlite"
+    database.parent.mkdir(exist_ok=True)
+    env = os.environ | {"PORT": str(args.port), "HELL2K_DB": str(database)}
+    try:
+        return subprocess.run([tool("bun"), str(HELL2K_DIR / "server" / "src" / "bun" / "main.ts")], env=env).returncode
+    except KeyboardInterrupt:
+        return 0
 
 
 # ---- install & project ---------------------------------------------------------------------
@@ -622,6 +655,10 @@ def abis_option(p: argparse.ArgumentParser) -> None:
 
 def program_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("args", nargs="*", help="Passed to the program; put -- before options")
+
+
+def relay_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--port", type=int, default=8787)
 
 
 def web_options(p: argparse.ArgumentParser) -> None:
@@ -687,6 +724,7 @@ COMMANDS: dict[str, list[Command]] = {
         Command("headless-web", "Headless boot in WebAssembly (Node)",
                 functools.partial(cmd_run_headless, web=True), program_args),
         Command("web", "Web", cmd_run_web, web_options),
+        Command("relay", "Memory Card Sync relay (Bun)", cmd_run_relay, relay_options),
     ],
     "install": [
         Command("tools", "Find missing tools", cmd_install_tools),

@@ -107,6 +107,38 @@ How it is made:
 - A tap outside the board does nothing.
 - To test it without a touch screen, the text commands `touch` and `drag` of `--remote` send SDL's touch events to the Windows program.
 
+## Web portal
+**Status: done.** The relay for the sync is not published yet, so the page hides it.
+
+Criteria:
+- The same structure and level of detail as the pages of hell2k and smashset-forever. The user experience is not invented here: it follows hell2k's `docs/WEB_PORTAL.md`.
+- On top: Memory Card, Download, GitHub. Then the game with its bar, the Memory Card, controls and general information, native downloads, and a footer with the donation link.
+- A first visit in two steps: choose the ISO, play. Later only a large Play. The rare options stay in Extra Options.
+- Notices for Firefox and for phones, which can be closed for good.
+- A theme of its own, chosen by the owner, without pictures of the game.
+
+Details:
+- Theme "lab": the page is the bronze laboratory of the main menu, the window of the game is the violet dusk inside the bomb framed by its petrol-blue tubes, and buttons and states are the amber display of the modules.
+- Full screen with F or F11: the bar with the options stays on top. On a touch screen, HOLD MENU opens a menu with everything the bar has.
+- The Memory Card shows the three profiles of the save with their progress, and exports and imports it as a ZIP. Before replacing a save the page says what would be lost.
+
+How it is made:
+- `web/index.html` is a template; `stage_page` in `build.py` fills it from `config/web-portal.json` and adds the style and the sync of hell2k from the submodule.
+- `web/saves.js` reads the save as `SAVEDATA.md` describes it. It is one object that works also in Node, where the tests try it.
+
+## Memory Card Sync
+**Status: ready, waiting for the relay to be published** (`server/README.md`).
+
+Criteria:
+- Two devices exchange the save with a code of six characters, then find each other again by themselves.
+- The save is encrypted from device to device. The relay cannot read it and does not store it.
+- Without a published relay nothing about it is visible.
+- Never the saves of debug mode.
+
+How it is made:
+- hell2k's own script and server. `patches/0011` lets another game say where its save is, how to read it and how to draw it; the encryption labels have the name of the project, so two games never mix.
+- Checked with two browsers and the relay on one computer: the same check code on both, the save received, kept after the reload, and loaded by the game.
+
 ## Debug mode
 **Status: done** on Windows and web.
 

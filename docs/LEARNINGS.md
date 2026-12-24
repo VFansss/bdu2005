@@ -153,6 +153,8 @@ Date, decision, reason. Include deliberate differences from the usual method.
 - 2026-12-24: the owner wants the JIT on web and Android, and finds one for Windows excessive: the interpreter is fast enough there.
 - 2026-12-24: hell2k is a submodule used as a library, instead of a copy of its host. Copies drift apart; a separate shared repository would have meant changing hell2k before seeing anything run.
 - 2026-12-24: Windows first, then Web. No online feature for now. The public title is `bdu2k5`; until later that day it was `bdu2005`.
+- 2026-12-24: the web page takes its user experience from hell2k's portal specification, and only the theme is ours. **Reusable:** the first themes, built on ideas ("a red case", "a warning label"), were all rejected; the one that worked takes its colours from the screens of the game itself, and joins two of them.
+- 2026-12-24: Memory Card Sync uses hell2k's script and server through a small configuration object, instead of a copy. The relay is published by the owner; without its address the page hides the feature.
 - 2026-12-24: no more tests in the Android emulator: without virtualization the title alone takes four minutes. The owner tests on real phones. Touch is tested on Windows, with the same SDL events.
 
 ## Confirmed facts

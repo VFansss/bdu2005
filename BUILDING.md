@@ -43,6 +43,7 @@ To sign the Android release, put `signing.properties` in `~/.bdu2k5-signing/`, o
 | `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--fps 60`, `--seed n`, `--simulated-clock 1`, `--debug 1`, `--jit 0` or `1` (translate the game while it runs: on in WebAssembly and on ARM64, not available elsewhere), `--count-helpers 1` (what the translator leaves to the interpreter) |
 | `py build.py run headless-web [-- <options>]` | The same in WebAssembly, in Node: it measures the web build without a browser. Needs Emscripten and Node |
 | `py build.py run web [--dir <folder>]` | Serve the web build on `http://localhost` (`--port`, `--lan` for other devices). Options in the address: `?threads=0`, `?video=software`, `?rate=60`, `?scale=1`, `?debug`, `?seed=1234` (every bomb the same), `?counter`, `?jit=0` (interpreter only), `?test` (measures in the console) |
+| `py build.py run relay` | The server of Memory Card Sync on this computer, on port 8787 (`--port`). Needs [Bun](https://bun.sh). To use it add `?relay=http://127.0.0.1:8787` to the address of the page. How to publish it: [server/README.md](server/README.md) |
 
 ### Install
 
@@ -92,6 +93,20 @@ Commands of the categories above that people do not need. The menu lists them la
 | `py build.py project release-notes <tag>` | Release workflow: changes that reached `master` without a pull request |
 
 No game data is needed to build or test. Only `run headless` needs your own copy of the game.
+
+## The web page
+
+`build web` puts the page together from `web/`, hell2k's `portal.css` and `memory_card.js`, and `config/web-portal.json`:
+
+| Setting | Meaning |
+| --- | --- |
+| `projectName`, `gameTitle`, `discId`, `isoLabel`, `repository` | Texts and links |
+| `donationUrl` | Empty: no donation link |
+| `theme` | A file in `web/themes/` |
+| `relayUrl` | The published relay. Empty: Memory Card Sync is hidden |
+| `nativeDownloads`, `firefoxNotice`, `mobileNotice` | Show that part or not |
+
+The Android app reads the same links and the same `relayUrl`. To see a notice without its browser, add `?notice=firefox`, `firefox-mobile` or `mobile` to the address.
 
 ## The PSP runtime
 

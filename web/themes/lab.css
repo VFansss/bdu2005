@@ -1,0 +1,105 @@
+/* Smart Bomb's two places: the bronze laboratory of the main menu is the page, the violet dusk inside the bomb is the
+   window where the game runs, framed by its petrol-blue tubes. The amber display and the wires come from the modules. */
+:root {
+  color-scheme: dark;
+  --bg: #443a30; --panel: #1f1f20; --panel-alt: #302f2e; --well: #171717; --tab: #322a22; --stage-bg: #1f1f20;
+  --text: #f6f1ea; --text-2: #e2d6c8; --muted: #bfb4a8; --border: #6d6055; --rule: #85745f; --kbd: #1f1f20;
+  --accent: #ff9350; --accent-hover: #ffb283; --accent-btn: #ff9350; --accent-btn-hover: #ffb283; --accent-ink: #2b1204;
+  --ring: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200' fill='none' stroke='%23fff'%3E%3Ccircle cx='100' cy='100' r='78' stroke-width='3' stroke-dasharray='1.5 3'/%3E%3Cg stroke-width='4'%3E%3Cpath d='M12 78A91 91 0 0 1 60 18M84 10a91 91 0 0 1 60 10M168 40a91 91 0 0 1 22 72M184 134a91 91 0 0 1-60 54M100 191a91 91 0 0 1-74-38'/%3E%3C/g%3E%3Cg stroke-width='9'%3E%3Cpath d='M58 23a87 87 0 0 1 24-9M186 114a87 87 0 0 1-7 21M28 149a87 87 0 0 1-10-18'/%3E%3C/g%3E%3C/svg%3E");
+  --dusk: linear-gradient(170deg, #6a4a60, #493f5c 48%, #35405e); --glass: #171c28d9; --tube: #28585d; --tube-dark: #173539; --tube-light: #3f7d80;
+  --play: var(--lcd); --play-hover: #f4c04a; --lcd: #e6ab27; --lcd-ink: #2a1c04; --bezel: #0d0e0f;
+  --ok: #8fdc9a; --ok-tint: #1f3b2a; --err: #ffab9c; --err-tint: #4c2320;
+  --ctl: #ffffff17; --radius: 10px; --radius-sm: 5px;
+  --red: #e2402f; --blue: #4a8df0; --green: #7cc243; --striped: repeating-linear-gradient(90deg, #efb52c 0 9px, #201b10 9px 15px);
+  --bar-story: var(--red); --bar-challenges: var(--blue); --bar-arcade: var(--green); --bar-records: var(--striped);
+}
+body { background: linear-gradient(90deg, #352d25, #4d4236 30% 70%, #352d25), var(--bg); }
+.site-header { max-width: 900px; margin-inline: auto; padding: 20px 0; }
+.logo { width: 56px; height: 56px; border-radius: 0; }
+.brand-name { font-size: 2.1rem; font-weight: 850; line-height: 1; letter-spacing: -.035em; }
+.brand-tag { color: var(--text-2); font-weight: 600; }
+.nav-link, #repo-link { min-height: 44px; }
+.btn:not(.btn-play) { background: var(--panel-alt); }
+.btn:not(.btn-play):hover:not(:disabled) { background: var(--border); }
+#repo-link, #fullscreen { background: var(--panel-alt); border-color: var(--border); color: var(--text); }
+.btn-accent:not(#repo-link, #fullscreen), .btn-accent:not(#repo-link, #fullscreen):hover:not(:disabled) { background: var(--accent); }
+.btn-accent, .mc-panel button.primary { color: var(--accent-ink); }
+.btn-accent:hover:not(:disabled) { color: var(--accent-ink); }
+#repo-link:hover, #fullscreen:hover { background: var(--border); }
+
+.stage, .stage-bar, .tab-panel, .native-box, .portal-notice { border: 1px solid var(--border); }
+.stage { border-radius: var(--radius) var(--radius) 0 0; box-shadow: none; }
+.stage-panel { min-height: 340px; background: var(--panel); }
+.panel-setup { padding: 32px; gap: 26px; }
+.steps { column-gap: 72px; align-items: stretch; }
+.step h3 { font-size: 1.25rem; text-transform: none; letter-spacing: -.01em; }
+.step-mark, .step.is-done .step-mark { width: 34px; height: 34px; border: 4px solid var(--blue); border-radius: 9px; background: #7e868a; color: #0d0e0f; }
+.step.is-done .step-mark { border-color: var(--lcd); }
+#step-play .step-mark { border-color: #6c7376; }
+.steps:has(.is-done) #step-play .step-mark { border-color: var(--lcd); }
+/* the wire between the two steps: current flows once the ISO is there */
+.step + .step::before { left: -62px; top: 12px; bottom: auto; width: 52px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #6c7376 0 32%, transparent 32% 68%, #6c7376 68%); }
+.steps:has(.is-done) .step + .step::before { background: var(--lcd); }
+.dropzone { min-height: 128px; background: var(--well); border-color: #8b9794; }
+.dropzone:hover, .dropzone.drag-over { border-color: var(--accent); background: var(--panel-alt); }
+.dropzone.has-file { border-color: var(--lcd); background: var(--well); }
+.privacy { padding: 0; border: 0; }
+
+/* the game's amber display: Play, the status, what is finished */
+.btn-play { border: 5px solid var(--bezel); border-radius: 9px; color: var(--lcd-ink); font-size: 1.45rem; font-weight: 850; letter-spacing: 0; text-transform: none; min-height: 66px; box-shadow: 0 0 0 1px var(--border); }
+.btn-play:hover:not(:disabled) { transform: none; }
+.btn-play:disabled { opacity: 1; background: #4b4630; color: #d8cfa9; box-shadow: 0 0 0 1px var(--border); }
+.step .btn-play { width: 100%; }
+.panel-ready { aspect-ratio: 480 / 272; }
+.panel-ready .btn-play { min-width: 290px; min-height: 86px; font-size: 1.9rem; }
+.stage-bar { padding: 10px; background: var(--panel-alt); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
+.status-line { min-height: 38px; padding: 0 12px; border: 3px solid var(--bezel); border-radius: 6px; background: var(--lcd); }
+.status-line .status, .status-line .meta { color: var(--lcd-ink); }
+.status-line:has(.err) { background: #f0b4a4; } .status-line .status.err { color: #5e0f08; }
+.stage-actions .btn, .stage-actions select { background: var(--panel); border-color: var(--border); color: var(--text); }
+.panel-loading strong { padding: 8px 16px; border: 4px solid var(--bezel); border-radius: 7px; background: var(--lcd); color: var(--lcd-ink); }
+
+.saves-head h2, .details h2, .native-head h2 { font-size: 1.65rem; font-weight: 850; text-transform: none; letter-spacing: -.025em; line-height: 1.1; }
+.saves-head p, .site-footer, .dev-tools summary, .version-line { color: var(--text-2); }
+.tab { min-height: 44px; background: var(--tab); color: var(--text-2); }
+.tab-panel { padding: 24px 26px; }
+#mc-inline-status { padding: 0; border: 0; background: none; }
+.mc-card-head b { color: var(--text-2); }
+.mc-money { padding: 1px 9px; border: 2px solid var(--bezel); border-radius: 5px; background: var(--lcd); color: var(--lcd-ink); }
+.mc-bar-track { height: 8px; background: #ffffff24; }
+.mc-bar-records { background: var(--bar-records); }
+.controls > div { grid-template-columns: 9.6rem minmax(0, 1fr); padding-bottom: 7px; border-bottom: 1px solid var(--rule); }
+.dev-tools, .site-footer { border-color: var(--rule); }
+.native-benefits { max-width: 74ch; }
+.native-cta { font-size: 1.05rem; min-height: 56px; }
+.btn-platforms { border-color: #2a1c0466; }
+.opt-item input[type="checkbox"], .check input { accent-color: var(--lcd); }
+.opt-hero { align-items: flex-start; text-align: left; } .opt-hero-icon { display: none; } .opt-hero h2 { font-size: 1.35rem; }
+.opt-list legend { color: var(--text-2); }
+.opt-item, .mc-card, .mc-code-box, .mc-verify-box, .mc-peer-row, .mc-backup-bar { background: var(--well); }
+.touch-menu-card { background: var(--panel); border-color: var(--border); border-radius: var(--radius); } .touch-menu-label { color: var(--text-2); }
+.touch-menu-card button, .touch-menu-card select { background: var(--panel-alt); border-color: var(--border); border-radius: var(--radius-sm); }
+.touch-menu-card button.primary { background: var(--lcd); color: var(--lcd-ink); border-color: var(--bezel); } .touch-menu-card button.accent { background: var(--panel-alt); border-color: var(--accent); }
+@media (max-width: 780px) { .step + .step::before { left: 12px; top: -22px; width: 10px; height: 20px; background: #6c7376; } .panel-setup { padding: 22px 18px; } .steps { row-gap: 30px; } }
+@media (max-width: 560px) { .site-header { padding: 12px 0; } .brand-name { font-size: 1.55rem; } .logo { width: 42px; height: 42px; } .header-nav { gap: 2px; } .header-nav a { min-width: 44px; } .stage-bar { align-items: stretch; } }
+
+/* the window on the inside of the bomb */
+.stage { --border: #7f7391; --well: var(--glass); --muted: #d5cbdc; --text-2: #ebe3ee; border: 12px solid var(--tube-dark); border-bottom-width: 12px; border-radius: 16px 16px 0 0;
+  border-image: repeating-linear-gradient(105deg, var(--tube-dark) 0 3px, var(--tube) 5px 11px, var(--tube-light) 13px, var(--tube) 15px 18px, var(--tube-dark) 20px) 12; }
+.stage-panel { background: var(--dusk); }
+.stage[data-state="running"] { border: 0; border-radius: var(--radius) var(--radius) 0 0; }
+.stage .btn-quiet { color: var(--text-2); }
+
+/* the ring of the main menu closes around Play when everything is ready */
+.panel-ready { overflow: hidden; isolation: isolate; }
+.panel-ready::before { content: ""; position: absolute; z-index: -1; inset: 50% auto auto 50%; width: 430px; aspect-ratio: 1; translate: -50% -50%; background: var(--ring) center / contain no-repeat; opacity: .42; }
+#ended-overlay::before { content: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .panel-ready::before { animation: ring 900ms cubic-bezier(.16, 1, .3, 1); }
+  @keyframes ring { from { rotate: -70deg; scale: 1.25; opacity: 0; } }
+}
+@media (max-width: 560px) { .stage { border-width: 8px; } .panel-ready { aspect-ratio: auto; min-height: 320px; } .panel-ready::before { width: 300px; } }
+/* In full screen the bar floats over the game: one row, same materials, no page frame. */
+body.immersive .stage-bar { width: max-content; max-width: 100vw; padding: 6px; border: 1px solid var(--border); border-top: 0; background: var(--panel-alt); }
+body.immersive .stage-bar .meta { text-shadow: none; color: #241a08; }
+body.immersive .stage-bar * { flex-wrap: nowrap; }

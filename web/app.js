@@ -1,13 +1,14 @@
 // The page around the game: the player's disc image, input, sound and saves.
+// Its structure and texts follow the web portal of hell2k (AGPL-3.0-only, https://github.com/VFansss/hell2k).
 "use strict";
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
-const DISC_ID = "ULUS-10016";
 const SAVES = "/bdu2k5/ms0";                   // also the name of the browser's database: sites of one owner share storage
 const DEBUG_SAVES = "/bdu2k5/ms0_debug";
 const ISO_COPY = "bdu2k5-disc.iso";
 const SETTINGS = "bdu2k5-settings";
+const portal = document.documentElement.dataset;  // config/web-portal.json
 const testing = query.has("test");
 
 let settings = {};
@@ -17,9 +18,34 @@ function remember(key, value) {
   try { localStorage.setItem(SETTINGS, JSON.stringify(settings)); } catch { /* the same */ }
 }
 
+// ---- the states of the page: loading, setup, ready, running, ended ------------------------------------
+
+let state = "loading";
+const touchScreen = matchMedia("(pointer: coarse)").matches || query.has("touch");
+document.body.classList.toggle("touch", touchScreen);
+const PANELS = { loading: "loading-overlay", setup: "onboarding-overlay", ready: "ready-overlay", ended: "ended-overlay" };
+function setState(next) {
+  state = next;
+  document.body.dataset.state = $("stage").dataset.state = next;
+  for (const [name, id] of Object.entries(PANELS)) $(id).hidden = name !== next;
+  document.querySelector(`.play-row[data-slot="${next}"]`)?.append($("play-control"));  // one Play for two panels
+  document.body.classList.toggle("touch-running", touchScreen && next === "running");
+  $("menu-button").hidden = !(touchScreen && next === "running");
+  updateSaveSync();
+}
 function show(text, wrong = false) {
-  $("message").textContent = text;
-  $("message").classList.toggle("wrong", wrong);
+  $("status").textContent = text;
+  $("status").className = `status${wrong ? " err" : ""}`;
+}
+let noteTimer = 0;
+function note(text) {
+  $("note").textContent = text;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { $("note").textContent = ""; }, 8000);
+}
+function log(text) {
+  $("log").textContent = ($("log").textContent + text + "\n").slice(-150000);
+  $("log").scrollTop = $("log").scrollHeight;
 }
 
 // ---- the disc image ---------------------------------------------------------------------------
@@ -73,7 +99,7 @@ async function mountDisc(file) {
   const id = files.get("umd_data.bin");
   const program = files.get("psp_game/sysdir/boot.bin");
   const found = id ? String.fromCharCode(...await slice(file, id.start, 10)) : "";
-  if (found !== DISC_ID) throw new Error(`This is ${found || "another disc"}. bdu2k5 needs Smart Bomb, USA edition (${DISC_ID}).`);
+  if (found !== portal.discId) throw new Error(`This is ${found || "another disc"}. bdu2k5 needs Smart Bomb, USA edition (${portal.discId}).`);
   if (!program) throw new Error("The disc image has no BOOT.BIN.");
   FS.mkdirTree("/disc/PSP_GAME/SYSDIR");
   FS.writeFile("/disc/PSP_GAME/SYSDIR/BOOT.BIN", await slice(file, program.start, program.size));
@@ -96,32 +122,35 @@ async function findCopy() {
   } catch { return null; }
 }
 
+const megabytes = (file) => `${Math.round(file.size / (1 << 20))} MB`;
 function choose(file, copy = false) {
-  if (!file || document.body.dataset.state !== "ready") return;
+  if (state !== "setup" && state !== "ready") return;
   chosen = file;
   fromCopy = copy;
-  $("file-name").textContent = copy ? "Your copy is ready" : file.name;
-  $("forget").hidden = !copy;
-  $("remember").closest("label").hidden = copy;
-  $("play").disabled = false;
-  show("Press Play.");
+  setState(copy ? "ready" : "setup");
+  $("btn-start").disabled = !file;
+  $("play-reason").textContent = file ? "" : "Choose your legal ISO file first.";
+  $("step-drop").classList.toggle("is-done", !!file);
+  $("dropzone").classList.toggle("has-file", !!file);
+  $("iso-status").textContent = file ? `${file.name} (${megabytes(file)})` : "Nothing selected yet.";
+  $("ready-archive").textContent = copy ? `Your ISO (${megabytes(file)}) is kept in this browser` : "";
+  show(copy ? "Ready to play" : file ? "ISO selected. Press Play." : "Select your ISO to play");
 }
-$("file").addEventListener("change", (e) => choose(e.target.files[0]));
+$("dropzone").addEventListener("click", () => $("file").click());
+$("file").addEventListener("click", (e) => e.stopPropagation());  // it is inside the box, whose click opens it
+$("dropzone").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } });
+$("file").addEventListener("change", (e) => { if (e.target.files[0]) choose(e.target.files[0]); });
 for (const type of ["dragenter", "dragover", "dragleave", "drop"]) {
   $("stage").addEventListener(type, (e) => {
     e.preventDefault();
-    $("drop").classList.toggle("over", type === "dragover" || type === "dragenter");
-    if (type === "drop") choose(e.dataTransfer.files[0]);
+    $("dropzone").classList.toggle("drag-over", type === "dragover" || type === "dragenter");
+    if (type === "drop" && e.dataTransfer.files[0]) choose(e.dataTransfer.files[0]);
   });
 }
-$("forget").addEventListener("click", async () => {
+$("btn-clear-iso").addEventListener("click", async () => {
   try { await (await storage()).removeEntry(ISO_COPY); } catch { /* already gone */ }
-  chosen = null;
-  $("file-name").textContent = "Choose or drop your ISO";
-  $("forget").hidden = true;
-  $("remember").closest("label").hidden = false;
-  $("play").disabled = true;
-  show("The copy was removed. Your saves are still here.");
+  choose(null);
+  note("The ISO was removed. Your saves are still here.");
 });
 
 // ?seed=1234 makes every bomb the same one.
@@ -130,31 +159,37 @@ function fixedSeed() {
   return /^\d{1,10}$/.test(text) && Number(text) <= 0xFFFFFFFF ? Number(text) : -1;
 }
 
-$("play").addEventListener("click", async () => {
+$("btn-start").addEventListener("click", async () => {
+  if (!chosen) return;
   startSound();  // browsers allow sound only after a click
-  $("play").disabled = true;
-  show("Starting...");
+  if ($("start-fullscreen").checked && !fullScreen) toggleFullScreen();
+  $("btn-start").disabled = $("btn-clear-iso").disabled = true;
+  $("play-reason").textContent = "Starting…";
+  show("Starting…");
   try {
     await mountDisc(chosen);
   } catch (e) {
-    show(e.message, true);
-    $("play").disabled = false;
+    $("play-reason").textContent = e.message;
+    show("The ISO cannot be used", true);
+    $("btn-start").disabled = $("btn-clear-iso").disabled = false;
     return;
   }
   if (!fromCopy && $("remember").checked)
-    keepCopy(chosen).catch((e) => console.warn("no copy of the disc kept:", e));
-  document.body.dataset.state = "running";
-  touchScreen = matchMedia("(pointer: coarse)").matches;
+    keepCopy(chosen).catch((e) => log(`[page] no copy of the ISO kept: ${e.message}`));
+  debugging = $("debug").checked;
+  setState("running");
+  show("Running");
   showButtons(false);
+  showDebug();
   // Firefox slows down pictures drawn by a thread, so there the drawing stays on the page's own.
   const threads = query.has("threads") ? query.get("threads") !== "0" : !navigator.userAgent.includes("Firefox/");
   const offscreen = typeof OffscreenCanvas !== "undefined" && !!new OffscreenCanvas(1, 1).getContext("webgl2");
   const webgl = query.get("video") !== "software" && (offscreen || !!document.createElement("canvas").getContext("webgl2"));
-  debugging = $("debug").checked;
   Module._bdu_rate(Number($("rate").value));
   applyScale();
   if (Module._bdu_start(webgl, threads && offscreen, debugging, $("jit").checked, fixedSeed())) $("canvas").focus({ preventScroll: true });
 });
+$("play-again").addEventListener("click", () => location.reload());
 
 // ---- what the program tells the page ------------------------------------------------------------
 
@@ -163,6 +198,8 @@ let software = null;
 
 var Module = {
   canvas: $("canvas"),
+  print: (text) => { console.log(text); log(text); },
+  printErr: (text) => { console.warn(text); log(text); },
   preRun: [() => {
     for (const folder of [SAVES, DEBUG_SAVES]) {
       FS.mkdirTree(folder);
@@ -171,22 +208,25 @@ var Module = {
     addRunDependency("saves");
     FS.syncfs(true, (error) => {
       if (error) console.warn("saves: the browser's storage does not open", error);
+      showSave();
       removeRunDependency("saves");
     });
   }],
   onAbort: (why) => Module.onGameStopped(String(why)),
   async onProgramReady(version) {
-    $("version").textContent = `Version ${version}.`;
+    $("version-badge").textContent = version;
+    Module.calledRun = true;  // the sync dialog reloads the page after a received save only when it sees this
     const copy = await findCopy();
-    document.body.dataset.state = "ready";
-    show("You need your own copy of the game.");
-    if (copy) choose(copy, true);
+    setState("setup");
+    choose(copy, !!copy);
   },
   onGameStopped(why) {
-    document.body.dataset.state = "stopped";
-    $("panel-title").textContent = "The game stopped";
-    $("setup").hidden = true;
-    show(`${why} Reload the page to start again. Your saves are kept.`, true);
+    if (state === "ended") return;
+    if (fullScreen) toggleFullScreen();
+    $("ended-reason").textContent = why;
+    setState("ended");
+    show("Stopped", true);
+    log(`[page] stopped: ${why}`);
   },
   onVblank(processor, graphics, flips, rate) {
     meter.vblanks++;
@@ -202,13 +242,13 @@ var Module = {
       worst: Math.round(meter.worst), gaps: sound.gaps, reserve: sound.reserve,
     };
     if (meter.from > 0) {
-      $("readout").textContent = `${report.fps} FPS  ${report.speed}%`;
+      $("fps").textContent = $("readout").textContent = `${report.fps} FPS · ${report.speed}%`;
       if (testing) console.log("[meter] " + JSON.stringify(report));
     }
     Object.assign(meter, { vblanks: 0, processor: 0, graphics: 0, worst: 0, flips, from: now });
   },
   onBomb(seed) {
-    $("seed").textContent = `Seed of this bomb: ${seed}`;
+    $("seed").textContent = `Seed ${seed}`;
     if (testing) console.log(`[seed] ${seed}`);
   },
   onPicture(pixels) {
@@ -242,16 +282,13 @@ async function startSound() {
     sound.node.connect(sound.volume).connect(sound.context.destination);
   } catch (e) { console.warn("no sound:", e); }
 }
-function showMute() {
-  $("mute").textContent = settings.muted ? "Sound off" : "Sound on";
-  $("mute").setAttribute("aria-pressed", String(!!settings.muted));
-}
-$("mute").addEventListener("click", () => {
+function toggleSound() {
   remember("muted", !settings.muted);
   if (sound.volume) sound.volume.gain.value = settings.muted ? 0 : 1;
   showMute();
-  $("canvas").focus({ preventScroll: true });
-});
+}
+function showMute() { $("sound").textContent = $("tm-mute").textContent = settings.muted ? "Unmute" : "Mute"; }
+$("sound").addEventListener("click", () => { toggleSound(); backToGame(); });
 showMute();
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) sound.context?.suspend();
@@ -260,12 +297,14 @@ document.addEventListener("visibilitychange", () => {
 
 // ---- picture --------------------------------------------------------------------------------------
 
+function backToGame() { if (state === "running") $("canvas").focus({ preventScroll: true }); }
 function applyScale() {
   const fixed = Number($("scale").value);
   const box = $("canvas").getBoundingClientRect();
   const fit = Math.ceil(Math.max(box.width / 480, box.height / 272) * devicePixelRatio - 0.05);
   const scale = fixed || Math.max(1, Math.min(4, fit));
-  $("scale").options[0].textContent = `Fit the screen (${480 * Math.max(1, Math.min(4, fit))} x ${272 * Math.max(1, Math.min(4, fit))})`;
+  const fitting = Math.max(1, Math.min(4, fit));
+  for (const list of [$("scale"), $("tm-scale")]) list.options[0].textContent = `Fit the screen (${480 * fitting}×${272 * fitting})`;
   Module._bdu_scale?.(scale);
 }
 function setting(id, apply) {
@@ -274,7 +313,6 @@ function setting(id, apply) {
   $(id).addEventListener("change", () => {
     remember(id, $(id).value);
     apply();
-    $("canvas").focus({ preventScroll: true });
   });
 }
 /** The same for a checkbox. In the address, ?name=0 turns it off and ?name or ?name=1 on. */
@@ -283,33 +321,176 @@ function option(id, otherwise, apply) {
   $(id).addEventListener("change", () => {
     remember(id, $(id).checked);
     apply();
-    $("canvas").focus({ preventScroll: true });
   });
   apply();
 }
 let debugging = false;  // the game is running in debug mode, which lasts until the page is reloaded
-option("counter", false, () => { $("readout").hidden = !$("counter").checked; });
+function showCounter() {
+  $("fps").hidden = !$("counter").checked;
+  $("readout").hidden = !$("counter").checked;
+  $("tm-fps").textContent = $("counter").checked ? "Hide FPS" : "Show FPS";
+}
+function showDebug() {
+  $("skip").hidden = !(state === "running" && debugging);
+  $("seed").hidden = !(state === "running" ? debugging : $("debug").checked);
+  $("debug-message").textContent = debugging && !$("debug").checked ? "Reload the page to leave debug mode." : "";
+  updateSaveSync();
+}
+option("counter", true, showCounter);
 option("jit", true, () => Module._bdu_jit?.($("jit").checked));
 option("debug", false, () => {
-  const running = document.body.dataset.state === "running";
-  if (running && $("debug").checked && !debugging) {
+  if (state === "running" && $("debug").checked && !debugging) {
     debugging = true;
     Module._bdu_debug();
   }
-  $("skip").hidden = $("seed").hidden = !(running ? debugging : $("debug").checked);
-  $("debug-message").textContent = debugging && !$("debug").checked ? "Reload the page to leave debug mode." : "";
+  showDebug();
+  showSave();
 });
+option("start-fullscreen", false, () => { $("opt-start-fs").checked = $("start-fullscreen").checked; });
+$("opt-start-fs").addEventListener("change", () => { if ($("opt-start-fs").checked !== $("start-fullscreen").checked) $("start-fullscreen").click(); });
 setting("scale", applyScale);
 applyScale();
 setting("rate", () => Module._bdu_rate?.(Number($("rate").value)));
-new ResizeObserver(() => { if (document.body.dataset.state === "running") applyScale(); }).observe($("stage"));
+new ResizeObserver(() => { if (state === "running") applyScale(); }).observe($("canvas"));
 
-function toggleFullScreen() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else $("stage").requestFullscreen?.().then(() => navigator.keyboard?.lock?.(["Escape"])).catch(() => {});
-  $("canvas").focus({ preventScroll: true });
+let fullScreen = false;
+function showFullScreen() {
+  document.body.classList.toggle("immersive", fullScreen && !touchScreen);
+  $("fullscreen").lastElementChild.textContent = $("tm-fullscreen").textContent = fullScreen ? "Exit fullscreen" : "Fullscreen";
 }
-$("full").addEventListener("click", toggleFullScreen);
+/** The whole page goes full screen, so that the bar with the options stays reachable. Without the browser's help (iPhone) it still fills the window. */
+function toggleFullScreen() {
+  fullScreen = !fullScreen;
+  if (!fullScreen) { if (document.fullscreenElement) document.exitFullscreen(); }
+  else document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).then(() => {
+    navigator.keyboard?.lock?.(["Escape"]).catch?.(() => {});
+    if (touchScreen) screen.orientation?.lock?.("landscape").catch(() => {});
+  }).catch(() => {});
+  showFullScreen();
+  backToGame();
+}
+document.addEventListener("fullscreenchange", () => {
+  if (document.fullscreenElement || !fullScreen) return;
+  fullScreen = false;
+  showFullScreen();
+});
+$("fullscreen").addEventListener("click", toggleFullScreen);
+
+// ---- options, menu of the touch screen, tabs, notices ---------------------------------------------
+
+/** While one of these is open the game receives no input. */
+const DIALOGS = { "options-modal": "opt-close", "touch-menu": "tm-resume" };
+const dialogOpen = () => window.hell2kMemoryCardOpen || Object.keys(DIALOGS).some((id) => !$(id).hidden);
+let opener = null;
+function openDialog(id) {
+  opener = document.activeElement;
+  release();
+  $(id).hidden = false;
+  $(DIALOGS[id]).focus({ preventScroll: true });
+}
+function closeDialog(id) {
+  $(id).hidden = true;
+  if (state === "running") backToGame();
+  else opener?.focus?.();
+}
+for (const [id, close] of Object.entries(DIALOGS)) {
+  // Only a press that began on the backdrop closes: lifting the finger after HOLD MENU also ends there.
+  let pressed = false;
+  $(id).addEventListener("pointerdown", (e) => { pressed = e.target === $(id); });
+  $(id).addEventListener("click", (e) => { if (pressed && e.target === $(id)) closeDialog(id); pressed = false; });
+  $(close).addEventListener("click", () => closeDialog(id));
+  $(id).addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.stopPropagation(); closeDialog(id); }
+    if (e.key !== "Tab") return;
+    const inside = [...$(id).querySelectorAll("button, input, select")].filter((x) => !x.disabled && x.offsetParent);
+    const last = e.shiftKey ? inside[0] : inside.at(-1);
+    if (document.activeElement === last) { e.preventDefault(); (e.shiftKey ? inside.at(-1) : inside[0]).focus(); }
+  });
+}
+$("options-btn").addEventListener("click", () => openDialog("options-modal"));
+
+/** On a phone the menu opens by holding its button, as in the Android app, so that no tap opens it by mistake. */
+let menuTimer = 0;
+$("menu-button").addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  $("menu-button").classList.add("held");
+  menuTimer = setTimeout(() => { $("menu-button").classList.remove("held"); $("tm-scale").value = $("scale").value; openDialog("touch-menu"); }, 650);
+});
+for (const type of ["pointerup", "pointercancel", "pointerleave"])
+  $("menu-button").addEventListener(type, () => { clearTimeout(menuTimer); $("menu-button").classList.remove("held"); });
+$("menu-button").addEventListener("contextmenu", (e) => e.preventDefault());
+$("menu-button").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDialog("touch-menu"); } });
+$("tm-scale").addEventListener("change", () => { $("scale").value = $("tm-scale").value; $("scale").dispatchEvent(new Event("change")); });
+$("tm-mute").addEventListener("click", toggleSound);
+$("tm-fps").addEventListener("click", () => $("counter").click());
+for (const [id, action] of Object.entries({
+  "tm-mc": () => window.hell2kOpenMemoryCard?.(), "tm-options": () => openDialog("options-modal"), "tm-fullscreen": toggleFullScreen,
+  "tm-diag": () => $("copy-diag").click(), "tm-export": () => $("export-saves").click(), "tm-import": () => $("import-saves").click(),
+})) $(id).addEventListener("click", () => { closeDialog("touch-menu"); action(); });
+
+const tabs = [...document.querySelectorAll('.tabs [role="tab"]')];
+function selectTab(tab) {
+  for (const each of tabs) {
+    each.setAttribute("aria-selected", String(each === tab));
+    each.tabIndex = each === tab ? 0 : -1;
+    $(each.getAttribute("aria-controls")).hidden = each !== tab;
+  }
+}
+for (const tab of tabs) {
+  tab.addEventListener("click", () => selectTab(tab));
+  tab.addEventListener("keydown", (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    const shown = tabs.filter((t) => t.offsetParent);
+    const next = shown[(shown.indexOf(tab) + step + shown.length) % shown.length];
+    selectTab(next);
+    next.focus();
+  });
+}
+
+/** On a phone the Memory Card comes first. The elements really move, so that the keyboard and screen readers follow what is seen. */
+const compact = matchMedia("(max-width: 680px), (hover: none) and (pointer: coarse)");
+function orderSections() {
+  if (compact.matches) $("portal-notice").before($("saves-section"), $("mobile-play"));
+  else { $("portal-notice").after($("mobile-play")); $("player").after($("saves-section")); }
+}
+orderSections();
+compact.addEventListener("change", orderSections);
+
+/** ?notice=firefox, firefox-mobile or mobile shows that one on any browser. */
+(function showNotice() {
+  try { if (sessionStorage.getItem("bdu2k5-notice-dismissed")) return; } catch { /* storage is off */ }
+  const forced = query.get("notice");
+  const firefox = forced ? forced.startsWith("firefox") : /Firefox\//.test(navigator.userAgent);
+  const mobile = forced ? forced.endsWith("mobile") : matchMedia("(pointer: coarse)").matches;
+  const native = portal.nativeDownloads === "true";
+  const link = Object.assign(document.createElement("a"), { href: "#download-native" });
+  if (firefox && portal.firefoxNotice === "true") {
+    const praise = document.createElement("strong");
+    praise.textContent = "We love Firefox, but…";
+    $("portal-notice-text").append(praise, " here the game draws on the page's own thread, which can lower the frame rate. For smoother play, try a Chromium-based browser");
+    if (native) { link.textContent = "try the native build"; $("portal-notice-text").append(" or ", link); }
+    $("portal-notice-text").append(". Thanks for helping keep the web open and independent.");
+  } else if (mobile && native && portal.mobileNotice === "true") {
+    link.textContent = "Get the native build";
+    $("portal-notice-text").append("On mobile, the native build can run faster and use less battery. ", link, ".");
+  } else return;
+  $("portal-notice").hidden = false;
+  $("portal-notice-close").addEventListener("click", () => {
+    $("portal-notice").hidden = true;
+    try { sessionStorage.setItem("bdu2k5-notice-dismissed", "1"); } catch { /* the same */ }
+  });
+})();
+
+$("copy-diag").addEventListener("click", async () => {
+  const report = [
+    "=== bdu2k5 diagnostics ===", `Version: ${$("version-badge").textContent}`, `Browser: ${navigator.userAgent}`,
+    `Isolated: ${window.crossOriginIsolated}`, `Status: ${$("status").textContent}`, `Speed: ${$("fps").textContent}`,
+    `Options: ${JSON.stringify(settings)}`, "--- recent log ---", ...$("log").textContent.trim().split("\n").slice(-80),
+  ].join("\n");
+  try { await navigator.clipboard.writeText(report); note("Diagnostics copied to the clipboard."); }
+  catch { window.prompt("Copy the diagnostics:", report); }
+});
 
 // ---- input ---------------------------------------------------------------------------------------
 
@@ -322,7 +503,6 @@ const GAMEPAD = [0x4000, 0x2000, 0x8000, 0x1000, 0x100, 0x200, 0, 0, 0x1, 0x8, 0
 const held = new Set();
 const touches = new Map();  // pointer -> button
 let touchStick = [0, 0];
-let touchScreen = false;
 let taps = 0;  // on the picture, without using a button in between
 const TAPS_TO_HIDE = 4;
 let controls = null;  // config/controls.json
@@ -365,9 +545,9 @@ function chooseButtons() {
 }
 
 function onKey(event, down) {
-  if (document.body.dataset.state !== "running" || event.ctrlKey || event.altKey || event.metaKey) return;
-  if (/^(SELECT|INPUT|BUTTON|SUMMARY)$/.test(event.target.tagName)) return;
-  if (down && !event.repeat && event.code === "F11") { event.preventDefault(); toggleFullScreen(); return; }
+  if (state !== "running" || dialogOpen() || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (/^(SELECT|INPUT|BUTTON|SUMMARY|A)$/.test(event.target.tagName)) return;
+  if (down && !event.repeat && (event.code === "F11" || event.code === "KeyF")) { event.preventDefault(); toggleFullScreen(); return; }
   if (down && !event.repeat && event.code === "F10" && debugging) { event.preventDefault(); Module._bdu_skip_module(); return; }
   if (!(event.code in KEYS) && !(event.code in STICK)) return;
   event.preventDefault();
@@ -378,10 +558,12 @@ function onKey(event, down) {
 }
 addEventListener("keydown", (e) => onKey(e, true));
 addEventListener("keyup", (e) => onKey(e, false));
-addEventListener("blur", () => { held.clear(); touches.clear(); finger = null; });
+function release() { held.clear(); touches.clear(); finger = null; centreStick(); }
+addEventListener("blur", release);
 
 function sendInput() {
-  let buttons = 0;
+  if (dialogOpen()) { Module._bdu_pad?.(0, 128, 128, 0, 0, 0); return; }
+  let buttons = 0, connected = false;
   let [x, y] = touchStick;
   for (const code of held) {
     buttons |= KEYS[code] || 0;
@@ -390,16 +572,18 @@ function sendInput() {
   for (const button of touches.values()) buttons |= button;
   for (const pad of navigator.getGamepads?.() ?? []) {
     if (!pad || pad.mapping !== "standard") continue;
+    connected = true;
     const moved = Math.hypot(pad.axes[0], pad.axes[1]) > 0.15;
     if (!$("touch").hidden && (moved || pad.buttons.some((b) => b.pressed))) showButtons(true);
     pad.buttons.forEach((b, i) => { if (b.pressed) buttons |= GAMEPAD[i] || 0; });
     if (moved) { x += pad.axes[0]; y += pad.axes[1]; }
   }
+  if (connected !== !!$("gamepad-pill").textContent) $("gamepad-pill").textContent = connected ? "Gamepad connected" : "";
   const axis = (v) => Math.round(Math.max(-1, Math.min(1, v)) * 127) + 128;
   Module._bdu_pad?.(buttons, axis(x), axis(y), finger ? 1 : 0, finger?.x ?? 0, finger?.y ?? 0);
 }
 (function poll() {  // gamepads have no events
-  if (document.body.dataset.state === "running") { sendInput(); chooseButtons(); }
+  if (state === "running") { sendInput(); chooseButtons(); }
   requestAnimationFrame(poll);
 })();
 
@@ -436,62 +620,68 @@ $("stick").addEventListener("pointermove", (e) => { if ($("stick").hasPointerCap
 for (const type of ["pointerup", "pointercancel"])
   $("stick").addEventListener(type, centreStick);
 
-$("skip").addEventListener("click", () => { Module._bdu_skip_module?.(); $("canvas").focus({ preventScroll: true }); });
+$("skip").addEventListener("click", () => { Module._bdu_skip_module(); backToGame(); });
 
 // ---- saves ---------------------------------------------------------------------------------------
 
-/** Debug mode has its own saves: the panel shows those of the game that runs, or is about to. */
-const savesFolder = () => ((document.body.dataset.state === "ready" ? $("debug").checked : debugging) ? DEBUG_SAVES : SAVES);
+/** Debug mode has its own saves: the card shows those of the game that runs, or is about to. */
+const savesFolder = () => `${(state === "running" ? debugging : $("debug").checked) ? DEBUG_SAVES : SAVES}/PSP/SAVEDATA/${Saves.FOLDER}`;
 
+function readSave(folder) {
+  try {
+    const path = `${folder}/${Saves.FILE}`;
+    return Saves.summarizeSave(FS.readFile(path), FS.stat(path).mtime);
+  } catch { return null; }
+}
+function showSave() {
+  if (typeof FS === "undefined") return;
+  const folder = savesFolder();
+  Saves.renderCard($("mc-inline-status"), folder.startsWith(DEBUG_SAVES) ? "Debug mode Memory Card" : "Browser Memory Card", readSave(folder));
+}
 function storeSaves() {
+  showSave();
   return new Promise((done) => FS.syncfs(false, (error) => {
-    if (error) $("save-message").textContent = "The browser could not store your save. Export it now.";
+    if (error) note("The browser could not store your save. Export it now.");
     done(!error);
   }));
 }
-function listFiles(folder) {
-  return FS.readdir(folder).filter((n) => n !== "." && n !== "..").flatMap((name) => {
-    const path = `${folder}/${name}`;
-    return FS.isDir(FS.stat(path).mode) ? listFiles(path) : [path];
-  });
-}
-$("export").addEventListener("click", () => {
-  if (document.body.dataset.state === "loading") return;
+$("export-saves").addEventListener("click", () => {
   const folder = savesFolder();
-  const files = Object.fromEntries(listFiles(folder).map((path) => {
-    let text = "";
-    for (const byte of FS.readFile(path)) text += String.fromCharCode(byte);
-    return [path.slice(folder.length + 1), btoa(text)];
-  }));
-  if (Object.keys(files).length === 0) { $("save-message").textContent = "There are no saves yet."; return; }
+  if (typeof FS === "undefined" || !FS.analyzePath(folder).exists) { note("No saves yet."); return; }
+  const files = FS.readdir(folder).filter((n) => n !== "." && n !== ".." && !n.endsWith(".bak"))
+    .map((name) => ({ name: `${Saves.FOLDER}/${name}`, data: FS.readFile(`${folder}/${name}`) }));
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([JSON.stringify({ format: "bdu2k5-saves-1", files })], { type: "application/json" }));
-  link.download = `bdu2k5-${folder === DEBUG_SAVES ? "debug-" : ""}saves-${new Date().toISOString().slice(0, 10)}.json`;
+  link.href = URL.createObjectURL(Saves.makeZip(files));
+  link.download = `bdu2k5-${folder.startsWith(DEBUG_SAVES) ? "debug-" : ""}saves-${new Date().toISOString().slice(0, 10)}.zip`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 });
-$("import").addEventListener("click", () => {
-  if (document.body.dataset.state !== "ready") { $("save-message").textContent = "Reload the page and import before pressing Play."; return; }
-  $("import-file").click();
-});
+$("import-saves").addEventListener("click", () => { if (typeof FS !== "undefined") $("import-file").click(); });
 $("import-file").addEventListener("change", async (event) => {
   try {
-    const data = JSON.parse(await event.target.files[0].text());
-    const files = Object.entries(data.files ?? {});
-    const valid = ([path, text]) => /^PSP\/SAVEDATA\/ULUS10016[A-Z0-9]*\/[A-Z0-9_]+\.[A-Z0-9]+$/.test(path) && typeof text === "string";
-    if (data.format !== "bdu2k5-saves-1" || files.length === 0 || !files.every(valid)) throw new Error("not a bdu2k5 save file");
-    const decoded = files.map(([path, text]) => [path, Uint8Array.from(atob(text), (c) => c.charCodeAt(0))]);
-    const folder = savesFolder();
-    if (listFiles(folder).length > 0 && !confirm("Replace the saves in this browser with the imported ones?")) return;
-    for (const [path, bytes] of decoded) {
-      FS.mkdirTree(`${folder}/${path.slice(0, path.lastIndexOf("/"))}`);
-      FS.writeFile(`${folder}/${path}`, bytes);
-    }
-    if (await storeSaves()) $("save-message").textContent = "Saves imported.";
+    const files = await Saves.filesOfSave(await event.target.files[0].arrayBuffer());
+    const folder = savesFolder(), before = readSave(folder);
+    const after = Saves.summarizeSave(files.get(Saves.FILE), Date.now());
+    const lost = Saves.computeDelta(before, after).regressions;
+    if (before && !confirm(`Replace your save?\n\nNow: ${Saves.describe(before)}\nImported: ${Saves.describe(after)}${lost.length ? `\n\nYou lose ${lost.join(", ")}.` : ""}`)) return;
+    FS.mkdirTree(folder);
+    for (const [name, bytes] of files) FS.writeFile(`${folder}/${name}`, bytes);
+    if (!await storeSaves()) return;
+    if (state === "running") location.reload();  // the running game would write its own save over this one
+    else note("Saves imported.");
   } catch (e) {
-    $("save-message").textContent = `Nothing imported: ${e.message}.`;
+    note(`Nothing imported: ${e.message}.`);
   } finally { event.target.value = ""; }
 });
+
+// Sync between devices, by hell2k's memory_card.js: it never touches the saves of debug mode.
+function updateSaveSync() {
+  const blocked = debugging || $("debug").checked;
+  $("memory-card-btn").disabled = $("tm-mc").disabled = blocked;
+  $("save-sync-debug-note").hidden = !blocked;
+  $("save-sync-debug-note").textContent = $("debug").checked ? "Sync is not available in debug mode." : "Reload the page to sync after using debug mode.";
+}
+window.hell2kSaveSyncAllowed = () => !debugging && !$("debug").checked;
 
 // ---- start ---------------------------------------------------------------------------------------
 

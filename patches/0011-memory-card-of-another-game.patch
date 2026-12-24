@@ -1,0 +1,161 @@
+diff --git a/web/scripts/memory_card.js b/web/scripts/memory_card.js
+index 3151bbd..74a1f32 100644
+--- a/web/scripts/memory_card.js
++++ b/web/scripts/memory_card.js
+@@ -4,15 +4,22 @@
+ (function (root) {
+   "use strict";
+ 
+-  var SAVE_ROOT = "/game/ms0/PSP/SAVEDATA";
+-  var SLOT_DIR = SAVE_ROOT + "/ULUS10172DATA00";
+-  var SAVE_PATH = SLOT_DIR + "/BH2000.BIN";
+-  var BACKUP_PATH = SLOT_DIR + "/BH2000.BIN.bak";
++  // Another game sets this object before the script loads. Without it, everything stays as for hell2k.
++  // name: prefix of stored keys and of the encryption labels; saveDir, saveFile, relayUrl;
++  // parser: { summarizeSave, sha256Hex }; computeDelta(local, remote) -> { isPureUpgrade, regressions };
++  // renderCard(element, title, summary, delta); describeBackup(summary) -> text.
++  var CONFIG = root.Hell2kMemoryCardConfig || {};
++  var NAME = CONFIG.name || "hell2k";
++  var SLOT_DIR = CONFIG.saveDir || "/game/ms0/PSP/SAVEDATA/ULUS10172DATA00";
++  var SAVE_PATH = SLOT_DIR + "/" + (CONFIG.saveFile || "BH2000.BIN");
++  var BACKUP_PATH = SAVE_PATH + ".bak";
+   var RELAY_VERSION = 1;
+   var CHUNK_CHARS = 44000;
+-  var PEERS_KEY = "hell2k-mc-peers-v1";
+-  var DEVICE_NAME_KEY = "hell2k-mc-device-name";
+-  var DEFAULT_RELAY_URL = root.HELL2K_RELAY_URL || "https://hell2k-server.sss-net.workers.dev";
++  var PEERS_KEY = NAME + "-mc-peers-v1";
++  var DEVICE_NAME_KEY = NAME + "-mc-device-name";
++  var DEFAULT_RELAY_URL = CONFIG.relayUrl || root.HELL2K_RELAY_URL || "https://hell2k-server.sss-net.workers.dev";
++
++  function saveParser() { return CONFIG.parser || root.Hell2kSaveParser; }
+ 
+   var encoder = new TextEncoder();
+   var decoder = new TextDecoder();
+@@ -71,6 +78,7 @@
+   }
+ 
+   function computeSaveDelta(localSum, remoteSum) {
++    if (CONFIG.computeDelta) return CONFIG.computeDelta(localSum, remoteSum);
+     if (!remoteSum) return null;
+     if (!localSum) {
+       return {
+@@ -208,9 +216,9 @@
+     );
+     var sorted = [nonceA, nonceB].sort().join(":");
+     var salt = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(sorted)));
+-    var rawAes = await hkdfBytes(sharedBits, salt, "hell2k-mc-enc-v1", 32);
+-    var pairIdBytes = await hkdfBytes(sharedBits, salt, "hell2k-mc-room-v1", 16);
+-    var sasBytes = await hkdfBytes(sharedBits, salt, "hell2k-mc-sas-v1", 4);
++    var rawAes = await hkdfBytes(sharedBits, salt, NAME + "-mc-enc-v1", 32);
++    var pairIdBytes = await hkdfBytes(sharedBits, salt, NAME + "-mc-room-v1", 16);
++    var sasBytes = await hkdfBytes(sharedBits, salt, NAME + "-mc-sas-v1", 4);
+     var sasVal =
+       (((sasBytes[0] << 24) | (sasBytes[1] << 16) | (sasBytes[2] << 8) | sasBytes[3]) >>> 0) % 10000;
+     return {
+@@ -225,7 +233,7 @@
+     var baseKey = b64ToU8(rawAesB64);
+     var sorted = [nonceA, nonceB].sort().join(":");
+     var salt = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(sorted)));
+-    var sessionRaw = await hkdfBytes(baseKey, salt, "hell2k-mc-session-v1", 32);
++    var sessionRaw = await hkdfBytes(baseKey, salt, NAME + "-mc-session-v1", 32);
+     return importAesKey(sessionRaw);
+   }
+ 
+@@ -293,8 +301,8 @@
+       var st = root.FS.stat(SAVE_PATH);
+       var bytes = root.FS.readFile(SAVE_PATH);
+       var mtimeMs = st && st.mtime ? new Date(st.mtime).getTime() : Date.now();
+-      var summary = root.Hell2kSaveParser.summarizeSave(bytes, mtimeMs);
+-      summary.sha256 = await root.Hell2kSaveParser.sha256Hex(bytes);
++      var summary = saveParser().summarizeSave(bytes, mtimeMs);
++      summary.sha256 = await saveParser().sha256Hex(bytes);
+       return { bytes: bytes, mtimeMs: mtimeMs, summary: summary };
+     } catch (e) {
+       return null;
+@@ -307,7 +315,7 @@
+       var st = root.FS.stat(BACKUP_PATH);
+       var bytes = root.FS.readFile(BACKUP_PATH);
+       var mtimeMs = st && st.mtime ? new Date(st.mtime).getTime() : Date.now();
+-      var summary = root.Hell2kSaveParser.summarizeSave(bytes, mtimeMs);
++      var summary = saveParser().summarizeSave(bytes, mtimeMs);
+       return { bytes: bytes, mtimeMs: mtimeMs, summary: summary };
+     } catch (e) {
+       return null;
+@@ -316,8 +324,8 @@
+ 
+   async function writeLocalSave(bytes) {
+     if (!fsReady()) throw new Error("Browser storage is not ready yet");
+-    var summary = root.Hell2kSaveParser.summarizeSave(bytes, Date.now());
+-    summary.sha256 = await root.Hell2kSaveParser.sha256Hex(bytes);
++    var summary = saveParser().summarizeSave(bytes, Date.now());
++    summary.sha256 = await saveParser().sha256Hex(bytes);
+     root.FS.mkdirTree(SLOT_DIR);
+     try {
+       var prev = root.FS.readFile(SAVE_PATH);
+@@ -334,8 +342,8 @@
+     if (!bak || bak.length < 32) throw new Error("No backup found");
+     root.FS.writeFile(SAVE_PATH, bak);
+     await flushFsToIdb();
+-    var summary = root.Hell2kSaveParser.summarizeSave(bak, Date.now());
+-    summary.sha256 = await root.Hell2kSaveParser.sha256Hex(bak);
++    var summary = saveParser().summarizeSave(bak, Date.now());
++    summary.sha256 = await saveParser().sha256Hex(bak);
+     return summary;
+   }
+ 
+@@ -682,7 +690,7 @@
+   MemoryCardSession.prototype.handleIncomingPackedSave = async function (dataB64, encoding, expectedSha) {
+     var packed = b64ToU8(dataB64);
+     var raw = await decompressSave(packed, encoding);
+-    var actualSha = await root.Hell2kSaveParser.sha256Hex(raw);
++    var actualSha = await saveParser().sha256Hex(raw);
+     if (expectedSha && actualSha !== expectedSha) throw new Error("Save integrity check failed (SHA-256 mismatch)");
+     var summary = await writeLocalSave(raw);
+     await this.sendEncrypted({ kind: "save_ack", ok: true, sha256: summary.sha256 });
+@@ -752,6 +760,16 @@
+     window.hell2kRenderSaveCardHtml = renderSaveCardHtml;
+   }
+ 
++  function showSaveCard(element, title, summary, delta) {
++    if (CONFIG.renderCard) CONFIG.renderCard(element, title, summary, delta);
++    else element.innerHTML = renderSaveCardHtml(title, summary, delta);
++  }
++
++  function describeBackup(summary) {
++    if (CONFIG.describeBackup) return CONFIG.describeBackup(summary);
++    return summary.playerName + " (" + formatMoney(summary.money) + ", " + summary.jobsUnlocked + " jobs)";
++  }
++
+   function initMemoryCardUi() {
+     var modal = document.getElementById("mc-modal");
+     if (!modal || document.documentElement.dataset.memoryCardSync === "false") return;
+@@ -851,7 +869,8 @@
+     async function refreshLocal() {
+       await syncFsFromIdb();
+       localData = await readLocalSave();
+-      localCard.innerHTML = renderSaveCardHtml(
++      showSaveCard(
++        localCard,
+         "Your savegame (" + getDeviceName() + ")",
+         localData ? localData.summary : null,
+         null,
+@@ -860,8 +879,7 @@
+       if (bak) {
+         backupBar.hidden = false;
+         backupBar.innerHTML =
+-          '<span>Local safety backup: <b>' + esc(bak.summary.playerName) + "</b> (" +
+-          esc(formatMoney(bak.summary.money)) + ", " + bak.summary.jobsUnlocked + " jobs)</span>" +
++          "<span>Local safety backup: <b>" + esc(describeBackup(bak.summary)) + "</b></span>" +
+           '<button id="mc-restore-bak" type="button">Restore backup</button>';
+         document.getElementById("mc-restore-bak").addEventListener("click", async function () {
+           if (!window.confirm("Restore previous local safety backup?")) return;
+@@ -891,7 +909,7 @@
+       var localSum = localData ? localData.summary : null;
+       var remSum = remoteMeta.hasSave ? remoteMeta.summary : null;
+       var delta = computeSaveDelta(localSum, remSum);
+-      remoteCard.innerHTML = renderSaveCardHtml(remoteMeta.device || "Remote device", remSum, delta);
++      showSaveCard(remoteCard, remoteMeta.device || "Remote device", remSum, delta);
+ 
+       var same = !!(localSum && remSum && localSum.sha256 && localSum.sha256 === remSum.sha256);
+       recvBtn.disabled = !remSum || same;

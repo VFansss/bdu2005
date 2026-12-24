@@ -1,0 +1,15 @@
+// The relay for Memory Card Sync on Cloudflare Workers. The program is hell2k's (submodule), only the name is ours.
+// How to publish it: server/README.md. MONITOR_TOKEN is a secret and never goes in this file.
+{
+  "name": "bdu2k5-server",
+  "main": "../src/third_party/hell2k/server/src/cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [
+      { "name": "HUB", "class_name": "HubObject" },
+      { "name": "ROOMS", "class_name": "RoomObject" }
+    ]
+  },
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HubObject", "RoomObject"] }]
+}

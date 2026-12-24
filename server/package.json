@@ -1,0 +1,12 @@
+{
+  "name": "bdu2k5-server",
+  "private": true,
+  "description": "Publishes hell2k's relay under the name of this project, for Memory Card Sync.",
+  "scripts": {
+    "check": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.169.0"
+  }
+}
