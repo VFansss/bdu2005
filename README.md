@@ -2,9 +2,25 @@
 
 Cross-platform recompilation for *Smart Bomb*, the 2005 PSP game.
 
-**Early work in progress:** the game runs through its menus into the introduction of a new game, but only in a test program without a window. There is nothing to play yet.
+**Work in progress:** it runs on Windows and in the browser. The first bomb can be played from start to end; the rest of the game is mostly untested. There is no public release yet.
 
 bdu2005 contains no game files. It needs your own copy of the game, USA edition (`ULUS-10016`).
+
+## Playing
+
+On Windows start `bdu2005.exe` and drop your ISO on the window. In the browser choose the ISO on the page. The copy and the saves stay on your computer.
+
+| PSP | Keyboard |
+| --- | --- |
+| Directional buttons | Arrows |
+| Cross, Circle, Square, Triangle | Z, X, A, S |
+| L, R | Q, W |
+| Start, Select | Enter, Backspace |
+| Stick | I, J, K, L |
+
+Gamepads work too. On Windows, F11 switches to full screen and Esc leaves.
+
+## More
 
 - [How to build it](BUILDING.md)
 - [Third-party licenses](THIRD_PARTY_LICENSES.md)

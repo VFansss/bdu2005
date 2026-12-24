@@ -23,3 +23,5 @@ Broad next steps and problems found along the way. One line each, with enough co
 - F10 (cheats) pressed outside a module is remembered and defuses the next one entered.
 
 ## Ideas
+- About five short sound gaps in 100 seconds, at scene changes and when a movie starts: one frame takes 100-185 ms there, and the sound reserve is 60 ms.
+- Software drawing in browsers without WebGL 2 uses one processor: `RasterThreads` gives no threads to Emscripten.

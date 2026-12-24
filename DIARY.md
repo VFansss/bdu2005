@@ -78,3 +78,11 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - An automatic player has been moving at random and skipping modules for more than 25,000 frames (7 minutes of play): Bomb 1 finished, most of Bomb 2 done, no crash and no error. Bomb 2 also has other puzzles and another room, and they look right.
 - "New game" opens the PSP's system keyboard to ask for a name, and nobody answered. Now it closes by itself with the name "Player", which ends up in the save. Typing your own name is for later.
 - A suspect cleared: I thought that saves carried the title of another game. They do not; the right one was there already.
+
+### 05:50: the package tried as a player would, and faster drawing
+- I tried the finished Windows package instead of my working copy, and it was slower than I believed: 68-95% speed in the bomb and in the pause menu, with 74 sound gaps in 100 seconds. Without a graphics card the processor draws everything, and only one of the six was doing it.
+- Now all six share the picture, in horizontal bands. Same places, same machine: 98-100% speed and 5 gaps, at scene changes. I drew 6,000 groups of triangles in both ways and compared the memory: no difference.
+- The explosions were made of squares: software drawing did not smooth textures as the PSP does. Now it does.
+- One of my measures was empty: "no sound gaps" on a machine that at that moment had no sound device. The earlier ones used a simulated device and still hold.
+- The automatic player reached 51,000 frames (14 minutes) without a crash: Bomb 1 finished, then Bomb 2 many times, with explosions, bonus games and game over. I have not seen it finish Bomb 2.
+- The README still said that there was nothing to play. Corrected.

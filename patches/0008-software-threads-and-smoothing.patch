@@ -1,0 +1,522 @@
+diff --git a/src/host/ge.cpp b/src/host/ge.cpp
+index 8d0ad1d..211f545 100644
+--- a/src/host/ge.cpp
++++ b/src/host/ge.cpp
+@@ -41,7 +41,7 @@ enum : std::uint32_t {
+     kTexAddr0 = 0xA0, kTexBufWidth0 = 0xA8, kClutAddr = 0xB0, kClutAddrUpper = 0xB1,
+     kTransferSrc = 0xB2, kTransferSrcW = 0xB3, kTransferDst = 0xB4, kTransferDstW = 0xB5,
+     kTexSize0 = 0xB8, kTexMapMode = 0xC0, kTexMode = 0xC2, kTexFormat = 0xC3, kLoadClut = 0xC4,
+-    kClutFormat = 0xC5, kTexWrap = 0xC7, kTexFunc = 0xC9, kTexEnvColor = 0xCA, kTexFlush = 0xCB,
++    kClutFormat = 0xC5, kTexFilter = 0xC6, kTexWrap = 0xC7, kTexFunc = 0xC9, kTexEnvColor = 0xCA, kTexFlush = 0xCB,
+     kFrameBufPixFormat = 0xD2, kClearMode = 0xD3, kScissor1 = 0xD4, kScissor2 = 0xD5,
+     kAlphaTest = 0xDB, kZTest = 0xDE, kBlendMode = 0xDF, kBlendFixA = 0xE0, kBlendFixB = 0xE1,
+     kZWriteDisable = 0xE7, kMaskRgb = 0xE8, kMaskAlpha = 0xE9, kTransferStart = 0xEA,
+@@ -201,6 +201,10 @@ bool Ge::run_list(std::uint32_t start, std::uint32_t stall) {
+             if (g_list_timing) stats.nanoseconds += static_cast<std::uint64_t>((now_ms() - start) * 1e6);
+         }
+     } timer{stats_, started};
++    struct Finish {
++        Ge &ge;
++        ~Finish() { ge.draw_queue(); }
++    } finish{*this};
+     ++stats_.lists;
+     tex_flushed_this_list_ = false;
+     pc_ = start & 0x0FFFFFFFu;
+@@ -221,6 +225,7 @@ bool Ge::run_list(std::uint32_t start, std::uint32_t stall) {
+         else op = memory_.load32(pc_);
+         pc_ += 4u;
+         if ((op >> 24u) == kEnd) {
++            draw_queue(); // before the game hears about it
+             if ((previous >> 24u) == kSignal) {
+                 const std::uint32_t behaviour = (previous >> 16u) & 0xFFu;
+                 if (behaviour == 8u) sync_barrier_ = true;
+@@ -751,6 +756,7 @@ void Ge::draw_primitive(std::uint32_t type, std::uint32_t count) {
+     if (gl_ == nullptr) {
+         prepare_pixel_state();
+         bind_texture();
++        queue_state();
+     } else if (state_dirty_ || layout_.through != submitted_through_) {
+         // Through mode decides fog, so switching it needs fresh state too.
+         prepare_pixel_state();
+@@ -830,6 +836,7 @@ void Ge::draw_primitive(std::uint32_t type, std::uint32_t count) {
+         const std::vector<ClipVertex> &vertices;
+         ~HeavyDrawReport() {
+             if (!g_profile_targets || ge.frame_ < 900u) return;
++            ge.draw_queue();
+             const std::uint64_t drawn = ge.stats_.pixels - before;
+             if (drawn < 100000u) return;
+             std::cerr << "[ge-heavy] frame=" << ge.frame_ << " type=" << type << " count=" << count << " pixels=" << drawn
+@@ -1000,25 +1007,22 @@ void Ge::draw_triangle(const ClipVertex &a, const ClipVertex &b, const ClipVerte
+     for (std::size_t i = 1; i + 1u < out_count; ++i) emit_triangle(first, to_screen(out[i]), to_screen(out[i + 1u]));
+ }
+ 
+-void Ge::raster_triangle(const Vertex &a, const Vertex &b, const Vertex &c) {
++std::uint64_t Ge::raster_triangle(const PixelState &p, const Vertex &a, const Vertex &b, const Vertex &c, int first_row,
++                                  int last_row) const {
+     const float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+-    if (area == 0.0f || !std::isfinite(area)) return;
+-    ++stats_.triangles;
++    if (area == 0.0f || !std::isfinite(area)) return 0u;
+ 
+-    const int sx1 = ps_.sx1, sy1 = ps_.sy1, sx2 = ps_.sx2, sy2 = ps_.sy2;
+     int min_x = static_cast<int>(std::floor(std::min({a.x, b.x, c.x})));
+     int max_x = static_cast<int>(std::ceil(std::max({a.x, b.x, c.x})));
+     int min_y = static_cast<int>(std::floor(std::min({a.y, b.y, c.y})));
+     int max_y = static_cast<int>(std::ceil(std::max({a.y, b.y, c.y})));
+-    min_x = std::max(min_x, sx1);
+-    min_y = std::max(min_y, sy1);
+-    max_x = std::min(max_x, sx2);
+-    max_y = std::min(max_y, sy2);
+-    if (min_x > max_x || min_y > max_y) return;
++    min_x = std::max(min_x, p.sx1);
++    min_y = std::max(min_y, first_row);
++    max_x = std::min(max_x, p.sx2);
++    max_y = std::min(max_y, last_row);
++    if (min_x > max_x || min_y > max_y) return 0u;
+ 
+     const float inv_area = 1.0f / area;
+-    const bool flat = (regs_[kShadeMode] & 1u) == 0u;
+-    const bool perspective = !layout_.through;
+     const float iwa = 1.0f / a.w, iwb = 1.0f / b.w, iwc = 1.0f / c.w;
+ 
+     // Which pixels: whole numbers, on the PSP's grid of 1/16 of a pixel, so that
+@@ -1039,6 +1043,7 @@ void Ge::raster_triangle(const Vertex &a, const Vertex &b, const Vertex &c) {
+         edges[i] = {dx * (min_y * 16 + 8 - fy) - dy * (min_x * 16 + 8 - fx) - (top_left ? 0 : 1), -dy * 16, dx * 16};
+     }
+ 
++    std::uint64_t pixels = 0;
+     for (int y = min_y; y <= max_y; ++y) {
+         const float py = static_cast<float>(y) + 0.5f;
+         std::int64_t e0 = edges[0].row, e1 = edges[1].row, e2 = edges[2].row;
+@@ -1049,13 +1054,14 @@ void Ge::raster_triangle(const Vertex &a, const Vertex &b, const Vertex &c) {
+             e1 += edges[1].step_x;
+             e2 += edges[2].step_x;
+             if (!inside) continue;
++            ++pixels;
+             const float px = static_cast<float>(x) + 0.5f;
+             const float w0 = std::clamp(((b.x - px) * (c.y - py) - (b.y - py) * (c.x - px)) * inv_area, 0.0f, 1.0f);
+             const float w1 = std::clamp(((c.x - px) * (a.y - py) - (c.y - py) * (a.x - px)) * inv_area, 0.0f, 1.0f - w0);
+             const float w2 = 1.0f - w0 - w1;
+             const float z = w0 * a.z + w1 * b.z + w2 * c.z;
+             float u, v;
+-            if (perspective) {
++            if (p.perspective) {
+                 const float q = w0 * iwa + w1 * iwb + w2 * iwc;
+                 u = (w0 * a.u * iwa + w1 * b.u * iwb + w2 * c.u * iwc) / q;
+                 v = (w0 * a.v * iwa + w1 * b.v * iwb + w2 * c.v * iwc) / q;
+@@ -1063,32 +1069,111 @@ void Ge::raster_triangle(const Vertex &a, const Vertex &b, const Vertex &c) {
+                 u = w0 * a.u + w1 * b.u + w2 * c.u;
+                 v = w0 * a.v + w1 * b.v + w2 * c.v;
+             }
+-            if (flat) shade_pixel(x, y, z, u, v, c.r, c.g, c.b, c.a);
++            if (p.flat) shade_pixel(p, x, y, z, u, v, c.r, c.g, c.b, c.a);
+             else
+-                shade_pixel(x, y, z, u, v, w0 * a.r + w1 * b.r + w2 * c.r, w0 * a.g + w1 * b.g + w2 * c.g,
++                shade_pixel(p, x, y, z, u, v, w0 * a.r + w1 * b.r + w2 * c.r, w0 * a.g + w1 * b.g + w2 * c.g,
+                             w0 * a.b + w1 * b.b + w2 * c.b, w0 * a.a + w1 * b.a + w2 * c.a);
+         }
+     }
++    return pixels;
+ }
+ 
+-void Ge::draw_sprite(const Vertex &a, const Vertex &b) {
+-    ++stats_.sprites;
+-    const int sx1 = ps_.sx1, sy1 = ps_.sy1, sx2 = ps_.sx2, sy2 = ps_.sy2;
++std::uint64_t Ge::raster_sprite(const PixelState &p, const Vertex &a, const Vertex &b, int first_row, int last_row) const {
+     const float x0 = std::min(a.x, b.x), x1 = std::max(a.x, b.x);
+     const float y0 = std::min(a.y, b.y), y1 = std::max(a.y, b.y);
+-    const int ix0 = std::max(static_cast<int>(std::floor(x0)), sx1);
+-    const int iy0 = std::max(static_cast<int>(std::floor(y0)), sy1);
+-    const int ix1 = std::min(static_cast<int>(std::ceil(x1)) - 1, sx2);
+-    const int iy1 = std::min(static_cast<int>(std::ceil(y1)) - 1, sy2);
++    const int ix0 = std::max(static_cast<int>(std::floor(x0)), p.sx1);
++    const int iy0 = std::max(static_cast<int>(std::floor(y0)), first_row);
++    const int ix1 = std::min(static_cast<int>(std::ceil(x1)) - 1, p.sx2);
++    const int iy1 = std::min(static_cast<int>(std::ceil(y1)) - 1, last_row);
+     const float dx = b.x - a.x, dy = b.y - a.y;
+     for (int y = iy0; y <= iy1; ++y) {
+         const float ty = dy != 0.0f ? (static_cast<float>(y) + 0.5f - a.y) / dy : 0.0f;
+         const float v = a.v + (b.v - a.v) * ty;
+         for (int x = ix0; x <= ix1; ++x) {
+             const float tx = dx != 0.0f ? (static_cast<float>(x) + 0.5f - a.x) / dx : 0.0f;
+-            shade_pixel(x, y, b.z, a.u + (b.u - a.u) * tx, v, b.r, b.g, b.b, b.a);
++            shade_pixel(p, x, y, b.z, a.u + (b.u - a.u) * tx, v, b.r, b.g, b.b, b.a);
++        }
++    }
++    return ix0 <= ix1 && iy0 <= iy1 ? static_cast<std::uint64_t>(ix1 - ix0 + 1) * static_cast<std::uint64_t>(iy1 - iy0 + 1) : 0u;
++}
++
++void Ge::queue_state() {
++    // Two targets in one queue could share memory across bands.
++    if (!queued_states_.empty()) {
++        const PixelState &last = queued_states_.back();
++        if (last.fb_offset != ps_.fb_offset || last.fb_stride != ps_.fb_stride || last.fb_format != ps_.fb_format ||
++            last.z_offset != ps_.z_offset || last.z_stride != ps_.z_stride)
++            draw_queue();
++    }
++    ps_.flat = (regs_[kShadeMode] & 1u) == 0u;
++    ps_.perspective = !layout_.through;
++    ps_.tex_width = 1 << std::min(regs_[kTexSize0] & 0xFu, 9u);
++    ps_.tex_height = 1 << std::min((regs_[kTexSize0] >> 8u) & 0xFu, 9u);
++    ps_.clamp_u = (regs_[kTexWrap] & 1u) != 0u;
++    ps_.clamp_v = (regs_[kTexWrap] & 0x100u) != 0u;
++    ps_.smooth = (regs_[kTexFilter] & 0x100u) != 0u; // the magnification filter, as in the GL backend
++    ps_.texels = texture_ != nullptr ? texture_->texels.data() : nullptr;
++    queued_states_.push_back(ps_);
++}
++
++void Ge::queue_drawing(const Vertex &a, const Vertex &b, const Vertex &c, bool sprite) {
++    ++(sprite ? stats_.sprites : stats_.triangles);
++    if (queued_states_.empty()) queued_states_.push_back(ps_);
++    static constexpr float kFar = 4096.0f; // beyond any target, and safe to convert
++    const auto low = [](float v) { return static_cast<int>(std::floor(std::clamp(v, -kFar, kFar))); };
++    const auto high = [](float v) { return static_cast<int>(std::ceil(std::clamp(v, -kFar, kFar))); };
++    Drawing d{a, b, c, static_cast<std::uint32_t>(queued_states_.size() - 1u), 0, 0, sprite};
++    d.first_row = std::max(low(std::min({a.y, b.y, c.y})), ps_.sy1);
++    d.last_row = std::min(high(std::max({a.y, b.y, c.y})), ps_.sy2);
++    const int left = std::max(low(std::min({a.x, b.x, c.x})), ps_.sx1);
++    const int right = std::min(high(std::max({a.x, b.x, c.x})), ps_.sx2);
++    if (d.first_row > d.last_row || left > right) return;
++    queued_.push_back(d);
++    queued_area_ += static_cast<std::uint64_t>(right - left + 1) * static_cast<std::uint64_t>(d.last_row - d.first_row + 1);
++    // Texels read from guest memory depend on the registers of this moment.
++    const bool reads_guest = ps_.texture && !ps_.clear && ps_.texels == nullptr;
++    constexpr std::size_t kLongest = 16384u;
++    if (reads_guest || queued_.size() >= kLongest) {
++        draw_queue();
++        queued_states_.push_back(ps_);
++    }
++}
++
++void Ge::draw_queue() {
++    if (!queued_.empty()) {
++        if (raster_threads_ == nullptr)
++            raster_threads_ = std::make_unique<RasterThreads>(g_profile_targets ? 1 : RasterThreads::default_count());
++        int first = queued_.front().first_row, last = queued_.front().last_row;
++        for (const Drawing &d : queued_) {
++            first = std::min(first, d.first_row);
++            last = std::max(last, d.last_row);
++        }
++        const auto draw_rows = [this](int from, int to) {
++            std::uint64_t pixels = 0;
++            for (const Drawing &d : queued_) {
++                if (d.first_row > to || d.last_row < from) continue;
++                const PixelState &p = queued_states_[d.state];
++                const int top = std::max(from, p.sy1), bottom = std::min(to, p.sy2);
++                pixels += d.sprite ? raster_sprite(p, d.a, d.b, top, bottom) : raster_triangle(p, d.a, d.b, d.c, top, bottom);
++            }
++            return pixels;
++        };
++        constexpr int kBandRows = 16;
++        constexpr std::uint64_t kWorthSharing = 8192u; // pixels; waking threads takes tens of microseconds
++        if (raster_threads_->alone() || queued_area_ < kWorthSharing) {
++            stats_.pixels += draw_rows(first, last);
++        } else {
++            std::atomic<std::uint64_t> pixels{0};
++            raster_threads_->run((last - first) / kBandRows + 1, [&](int band) {
++                const int from = first + band * kBandRows;
++                pixels += draw_rows(from, std::min(from + kBandRows - 1, last));
++            });
++            stats_.pixels += pixels;
+         }
++        queued_.clear();
++        queued_area_ = 0u;
+     }
++    queued_states_.clear();
+ }
+ 
+ // ---------------------------------------------------------------------------
+@@ -1118,13 +1203,11 @@ void Ge::report_targets() {
+     g_target_pixels.clear();
+ }
+ 
+-void Ge::shade_pixel(int x, int y, float z, float u, float v, float r, float g, float b, float a) {
+-    const PixelState &p = ps_;
++void Ge::shade_pixel(const PixelState &p, int x, int y, float z, float u, float v, float r, float g, float b, float a) const {
+     if (p.vram == nullptr || x < 0 || y < 0 || x >= 1024 || y >= 1024) return;
+-    ++stats_.pixels;
+     if (g_profile_targets) {
+-        const std::uint64_t key = (static_cast<std::uint64_t>(regs_[kFrameBufPtr] & 0xFFFFFFu) << 32u) |
+-                                  (static_cast<std::uint64_t>(p.fb_stride) << 16u) | (layout_.through ? 1u : 0u) |
++        const std::uint64_t key = (static_cast<std::uint64_t>(p.fb_offset) << 32u) |
++                                  (static_cast<std::uint64_t>(p.fb_stride) << 16u) | (p.perspective ? 0u : 1u) |
+                                   (p.texture ? 2u : 0u) | (p.blend ? 4u : 0u);
+         ++g_target_pixels[key];
+     }
+@@ -1178,7 +1261,7 @@ void Ge::shade_pixel(int x, int y, float z, float u, float v, float r, float g,
+     float color[4] = {r, g, b, a};
+     if (p.texture) {
+         float tex[4];
+-        sample_texture(u, v, tex);
++        sample_texture(p, u, v, tex);
+         switch (p.tex_func) {
+         case 0: // modulate
+             for (int k = 0; k < 3; ++k) color[k] = color[k] * tex[k] * (1.0f / 255.0f);
+@@ -1282,6 +1365,7 @@ void Ge::write_pixel(std::uint32_t address, std::uint32_t rgba, std::uint32_t ol
+ void Ge::load_clut() {
+     const std::uint32_t address = ((regs_[kClutAddr] & 0xFFFFF0u) | ((regs_[kClutAddrUpper] & 0x0F0000u) << 8u));
+     const std::uint32_t bytes = std::min<std::uint32_t>((regs_[kLoadClut] & 0x3Fu) * 32u, static_cast<std::uint32_t>(clut_.size()));
++    if ((address & 0x0F000000u) == kVramBase) draw_queue(); // the palette may be a drawing
+     const std::uint8_t *src = memory_.raw_pointer(address, bytes);
+     if (src != nullptr) std::memcpy(clut_.data(), src, bytes);
+     clut_hash_ = hash_bytes(clut_.data(), clut_.size());
+@@ -1346,6 +1430,7 @@ void Ge::bind_texture() {
+         texture_ = &found->second;
+         return;
+     }
++    if (in_vram) draw_queue(); // the texture may be a drawing
+     const std::uint64_t hash = hash_bytes(source, avail_bytes);
+     if (found != textures_.end() && found->second.source_hash == hash) {
+         found->second.frame = texture_epoch_;
+@@ -1360,6 +1445,7 @@ void Ge::bind_texture() {
+     }
+     CachedTexture &cached = found->second;
+     if (gl_ != nullptr) gl_->flush(); // pending GPU draws must not see the new contents
++    draw_queue();                     // nor pending software ones
+     cached.texels.assign(static_cast<std::size_t>(width) * height, 0u);
+     // Compute how many rows are safely readable when clamped at the end of RAM.
+     std::uint32_t max_rows = height;
+@@ -1378,6 +1464,7 @@ void Ge::bind_texture() {
+ 
+ void Ge::evict_textures(std::uint64_t need) {
+     if (gl_ != nullptr) gl_->flush();
++    draw_queue();
+     std::vector<std::pair<std::uint32_t, TextureKey>> order;
+     order.reserve(textures_.size());
+     for (const auto &[key, texture] : textures_) order.emplace_back(texture.frame, key);
+@@ -1574,18 +1661,32 @@ std::uint32_t Ge::fetch_texel(int x, int y) const {
+     }
+ }
+ 
+-void Ge::sample_texture(float u, float v, float rgba[4]) const {
+-    const int width = 1 << std::min(regs_[kTexSize0] & 0xFu, 9u);
+-    const int height = 1 << std::min((regs_[kTexSize0] >> 8u) & 0xFu, 9u);
+-    int x = static_cast<int>(std::floor(u));
+-    int y = static_cast<int>(std::floor(v));
+-    if ((regs_[kTexWrap] & 1u) != 0u) x = std::clamp(x, 0, width - 1);
+-    else x &= width - 1;
+-    if ((regs_[kTexWrap] & 0x100u) != 0u) y = std::clamp(y, 0, height - 1);
+-    else y &= height - 1;
+-    const std::uint32_t texel = texture_ != nullptr
+-        ? texture_->texels[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)]
+-        : fetch_texel(x, y);
++void Ge::sample_texture(const PixelState &p, float u, float v, float rgba[4]) const {
++    const int width = p.tex_width, height = p.tex_height;
++    const auto fetch = [&](int x, int y) {
++        x = p.clamp_u ? std::clamp(x, 0, width - 1) : x & (width - 1);
++        y = p.clamp_v ? std::clamp(y, 0, height - 1) : y & (height - 1);
++        return p.texels != nullptr
++            ? p.texels[static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x)]
++            : fetch_texel(x, y);
++    };
++    std::uint32_t texel;
++    if (p.smooth) {
++        // The four nearest texels, weighted in 1/256.  Rounding keeps pictures drawn at their own size exact.
++        const int fu = static_cast<int>(std::floor(u * 256.0f - 127.5f)), fv = static_cast<int>(std::floor(v * 256.0f - 127.5f));
++        const int x = fu >> 8, y = fv >> 8;
++        const auto wx = static_cast<std::uint32_t>(fu & 255), wy = static_cast<std::uint32_t>(fv & 255);
++        const auto mix = [](std::uint32_t from, std::uint32_t to, std::uint32_t weight) {
++            constexpr std::uint32_t kPairs = 0x00FF00FFu; // two channels at a time
++            const std::uint32_t low = ((from & kPairs) * (256u - weight) + (to & kPairs) * weight) >> 8u;
++            const std::uint32_t high = ((from >> 8u) & kPairs) * (256u - weight) + ((to >> 8u) & kPairs) * weight;
++            return (low & kPairs) | (high & ~kPairs);
++        };
++        texel = wx == 0u ? fetch(x, y) : mix(fetch(x, y), fetch(x + 1, y), wx);
++        if (wy != 0u) texel = mix(texel, wx == 0u ? fetch(x, y + 1) : mix(fetch(x, y + 1), fetch(x + 1, y + 1), wx), wy);
++    } else {
++        texel = fetch(static_cast<int>(std::floor(u)), static_cast<int>(std::floor(v)));
++    }
+     rgba[0] = static_cast<float>(texel & 0xFFu);
+     rgba[1] = static_cast<float>((texel >> 8u) & 0xFFu);
+     rgba[2] = static_cast<float>((texel >> 16u) & 0xFFu);
+@@ -1597,6 +1698,7 @@ void Ge::sample_texture(float u, float v, float rgba[4]) const {
+ 
+ void Ge::block_transfer() {
+     SectionTimer timer{3};
++    draw_queue();
+     ++stats_.transfers;
+     tex_flushed_this_list_ = false;
+     const std::uint32_t src = (regs_[kTransferSrc] & 0xFFFFF0u) | ((regs_[kTransferSrcW] & 0xFF0000u) << 8u);
+@@ -1772,7 +1874,7 @@ void Ge::submit_gl_state() {
+ 
+ void Ge::emit_triangle(const Vertex &a, const Vertex &b, const Vertex &c) {
+     if (gl_ == nullptr) {
+-        raster_triangle(a, b, c);
++        queue_drawing(a, b, c, false);
+         return;
+     }
+     ++stats_.triangles;
+@@ -1788,7 +1890,7 @@ void Ge::emit_triangle(const Vertex &a, const Vertex &b, const Vertex &c) {
+ 
+ void Ge::emit_sprite(const Vertex &a, const Vertex &b) {
+     if (gl_ == nullptr) {
+-        draw_sprite(a, b);
++        queue_drawing(a, b, a, true);
+         return;
+     }
+     ++stats_.sprites;
+diff --git a/src/host/ge.hpp b/src/host/ge.hpp
+index 955d08f..87981a6 100644
+--- a/src/host/ge.hpp
++++ b/src/host/ge.hpp
+@@ -7,10 +7,12 @@
+ 
+ #include "ge_gl.hpp"
+ #include "psprecomp/guest_memory.hpp"
++#include "raster_threads.hpp"
+ 
+ #include <array>
+ #include <cstdint>
+ #include <functional>
++#include <memory>
+ #include <unordered_map>
+ #include <vector>
+ 
+@@ -103,14 +105,9 @@ private:
+     void light_vertex(const float pos[3], const float normal[3], float color[4]) const;
+ 
+     void draw_triangle(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c);
+-    void raster_triangle(const Vertex &a, const Vertex &b, const Vertex &c);
+-    void draw_sprite(const Vertex &a, const Vertex &b);
+     void emit_triangle(const Vertex &a, const Vertex &b, const Vertex &c);
+     void emit_sprite(const Vertex &a, const Vertex &b);
+     void submit_gl_state();
+-    void shade_pixel(int x, int y, float z, float u, float v, float r, float g, float b, float a);
+-
+-    void sample_texture(float u, float v, float rgba[4]) const;
+     [[nodiscard]] std::uint32_t fetch_texel(int x, int y) const;
+     [[nodiscard]] std::uint32_t clut_lookup(std::uint32_t index) const;
+     [[nodiscard]] std::uint32_t read_pixel(std::uint32_t address) const;
+@@ -136,9 +133,37 @@ private:
+         float fix_a[3]{}, fix_b[3]{};
+         std::uint32_t write_mask{};
+         int sx1{}, sy1{}, sx2{}, sy2{};
++        bool flat{}, perspective{};
++        // Texture: decoded texels, or null to read guest memory texel by texel.
++        const std::uint32_t *texels{};
++        int tex_width{1}, tex_height{1};
++        bool clamp_u{}, clamp_v{}, smooth{};
+     };
+     void prepare_pixel_state();
+ 
++    // Software drawing.  Triangles and sprites wait in a queue, then are drawn in
++    // horizontal bands shared among threads.  Each band draws all of them in
++    // order, so the picture is the same as with one thread.
++    struct Drawing {
++        Vertex a, b, c;
++        std::uint32_t state{};
++        int first_row{}, last_row{};
++        bool sprite{};
++    };
++    void queue_state();
++    void queue_drawing(const Vertex &a, const Vertex &b, const Vertex &c, bool sprite);
++    void draw_queue();
++    // Draws the rows of one band and returns how many pixels it tried.
++    std::uint64_t raster_triangle(const PixelState &p, const Vertex &a, const Vertex &b, const Vertex &c, int first_row,
++                                  int last_row) const;
++    std::uint64_t raster_sprite(const PixelState &p, const Vertex &a, const Vertex &b, int first_row, int last_row) const;
++    void shade_pixel(const PixelState &p, int x, int y, float z, float u, float v, float r, float g, float b, float a) const;
++    void sample_texture(const PixelState &p, float u, float v, float rgba[4]) const;
++    std::vector<PixelState> queued_states_;
++    std::vector<Drawing> queued_;
++    std::uint64_t queued_area_{};
++    std::unique_ptr<RasterThreads> raster_threads_;
++
+     // Decoded level-0 textures.
+     struct TextureKey {
+         std::uint32_t address, format, width, height, buf_width, swizzle, clut_mode;
+diff --git a/src/host/raster_threads.hpp b/src/host/raster_threads.hpp
+new file mode 100644
+index 0000000..050317f
+--- /dev/null
++++ b/src/host/raster_threads.hpp
+@@ -0,0 +1,89 @@
++#pragma once
++
++// Threads that share the work of the software rasterizer.  run(n, f) calls
++// f(0) .. f(n - 1), each once and in no particular order, on these threads and
++// on the caller, and returns when all are done.
++
++#include <algorithm>
++#include <atomic>
++#include <condition_variable>
++#include <cstdlib>
++#include <functional>
++#include <mutex>
++#include <thread>
++#include <vector>
++
++namespace pspweb {
++
++class RasterThreads {
++public:
++    // One thread per processor, up to 8, counting the caller.  Browsers have
++    // few threads to give, so there the caller works alone.
++    static int default_count() {
++        if (const char *v = std::getenv("PSPWEB_RASTER_THREADS")) return std::clamp(std::atoi(v), 1, 64);
++#ifdef __EMSCRIPTEN__
++        return 1;
++#else
++        return std::clamp(static_cast<int>(std::thread::hardware_concurrency()), 1, 8);
++#endif
++    }
++
++    explicit RasterThreads(int count) {
++        for (int i = 1; i < count; ++i) threads_.emplace_back([this] { work(); });
++    }
++    RasterThreads(const RasterThreads &) = delete;
++    RasterThreads &operator=(const RasterThreads &) = delete;
++    ~RasterThreads() {
++        {
++            const std::lock_guard lock(mutex_);
++            stop_ = true;
++        }
++        start_.notify_all();
++        for (std::thread &thread : threads_) thread.join();
++    }
++
++    [[nodiscard]] bool alone() const noexcept { return threads_.empty(); }
++
++    void run(int count, const std::function<void(int)> &job) {
++        {
++            const std::lock_guard lock(mutex_);
++            job_ = &job;
++            count_ = count;
++            next_ = 0;
++            busy_ = static_cast<int>(threads_.size());
++            ++round_;
++        }
++        start_.notify_all();
++        for (int i; (i = next_++) < count;) job(i);
++        std::unique_lock lock(mutex_);
++        finished_.wait(lock, [this] { return busy_ == 0; });
++    }
++
++private:
++    void work() {
++        unsigned seen = 0;
++        std::unique_lock lock(mutex_);
++        for (;;) {
++            start_.wait(lock, [&] { return stop_ || round_ != seen; });
++            if (stop_) return;
++            seen = round_;
++            const std::function<void(int)> &job = *job_;
++            const int count = count_;
++            lock.unlock();
++            for (int i; (i = next_++) < count;) job(i);
++            lock.lock();
++            if (--busy_ == 0) finished_.notify_one();
++        }
++    }
++
++    std::mutex mutex_;
++    std::condition_variable start_, finished_;
++    const std::function<void(int)> *job_{};
++    std::atomic<int> next_{0};
++    int count_{}, busy_{};
++    unsigned round_{};
++    bool stop_{};
++    std::vector<std::thread> threads_;
++};
++
++} // namespace pspweb
