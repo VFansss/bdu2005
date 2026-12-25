@@ -410,7 +410,17 @@ void test_board_touch(psprecomp::Runtime& rt) {
         else if (button == 0x20 || button == 0x80) memory.store32(at + 4, memory.load32(at + 4) + (button == 0x20 ? 1 : ~0u));
         else memory.store32(at + 8, memory.load32(at + 8) + (button == 0x40 ? 1 : ~0u));
     };
-    check(tap(0, 0, pulleys) == Buttons{0x20, 0x4000} && memory.load32(kData + 0x5BC) == 1, "pulleys: a gear is taken");
+    check(memory.load32(kData + 0x5BC) == 0 && memory.load8(kData + 0x5C0) == 0, "pulleys: the crank is selected and not taken");
+    check(tap(-5, 2, pulleys) == Buttons{0x4000} && memory.load8(kData + 0x5C0) == 1, "a finger anywhere takes it");
+    (void)frame(true, -5, 2);
+    check(frame(true, -4, 2).x > 200 && boards.stick(), "and turns it");
+    (void)frame(false);
+    boards.leave(memory);
+    memory.store8(kData + 0x5C0, 0);
+    check(tap(0, 0, pulleys) == Buttons{0x20, 0x4000} && memory.load32(kData + 0x5BC) == 1, "a gear is taken");
+    memory.store8(kData + 0x5C0, 0);
+    check(tap(1, 0, pulleys) == Buttons{0x4000, 0x20} && memory.load32(kData + 0xCC + 4) == 8, "one that is only selected goes too");
+    memory.store32(kData + 0xCC + 4, 7);
     check(tap(2, -1, pulleys).size() == 3 && memory.load32(kData + 0xCC + 4) == 9 && memory.load32(kData + 0xCC + 8) == 2, "and goes to the cell that is touched");
     check(tap(-3, 0, pulleys).empty(), "a fixed one stays where it is");
     check(tap(3, 3, pulleys) == Buttons{0x4000, 0x20, 0x4000} && memory.load32(kData + 0x5BC) == 0, "then the crank");

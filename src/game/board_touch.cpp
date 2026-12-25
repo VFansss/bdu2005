@@ -488,8 +488,16 @@ void BoardTouch::pulleys(GuestMemory& memory, Pad& pad, std::uint32_t data, bool
                 if (gear->number != selected) select(memory, data + kGearSelected, gear->number, memory.load32(at(gear->number)));
                 presses_.push_back({button::kCross, is_taken});
             }
-        } else if (taken && !cranking && !gear) {
-            goal_ = cell_under(memory, pad, kBoardColumns, kBoardRows);
+        } else if (!cranking && (!gear || selected == kCrank)) {
+            // Arrows go round the selected gear before it is taken, and round the crank from the start: for the player it is
+            // already in hand.
+            if (!taken) {
+                forget(memory);
+                presses_.push_back({button::kCross, is_taken});
+            }
+            took_ = selected == kCrank;
+            centre_ = from_;
+            if (selected != kCrank) goal_ = cell_under(memory, pad, kBoardColumns, kBoardRows);
         }
         tries_ = 0;
     }
@@ -498,7 +506,7 @@ void BoardTouch::pulleys(GuestMemory& memory, Pad& pad, std::uint32_t data, bool
         const auto cell = cell_under(memory, pad, kBoardColumns, kBoardRows);
         if (cell && cell != goal_) goal_ = cell, tries_ = 0;
     }
-    if (!taken) goal_.reset();
+    if (!taken && presses_.empty()) goal_.reset();
     walk(memory, pad, data + kGearBoard, {load_int(memory, at(selected) + kGearColumn), load_int(memory, at(selected) + kGearRow)});
 }
 
