@@ -1,4 +1,5 @@
 // The answers Smart Bomb gets from src/game/, on an empty machine: no game data.
+#include "board_touch.hpp"
 #include "bomb_seed.hpp"
 #include "cheats.hpp"
 #include "debug_mode.hpp"
@@ -6,6 +7,7 @@
 #include "frame_rate.hpp"
 #include "menu_touch.hpp"
 #include "options_menu.hpp"
+#include "piece_choice.hpp"
 #include "player_name.hpp"
 #include "quick_loading.hpp"
 #include "smart_bomb.hpp"
@@ -131,6 +133,190 @@ void test_quick_loading(psprecomp::Runtime& rt) {
     check(load(2, {0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 0}) == std::pair(0u, 9u), "loading: all the steps at once");
     check(load(2, {0, 1, 3, 4, 5, 5}) == std::pair(5u, 4u), "loading: a step that waits ends it");
     check(load(2, {0, 1, 0x15}) == std::pair(0x15u, 1u), "loading: so does a failure");
+}
+
+void test_piece_choice(psprecomp::Runtime& rt) {
+    auto& memory = rt.memory();
+    constexpr std::uint32_t kFind = 0x0881F5A0, kPiece = 0x08C00000, kNode = 0x08C02000, kAnswer = 0x08C04000;
+    check(!bomb2k5::install_piece_choice(memory), "choice: unknown code is left alone");
+    std::uint32_t at = kFind;
+    for (const std::uint32_t word : {0x27BDFC80u, 0xE7B4034Cu, 0xE7B60350u, 0xE7B80354u}) memory.store32(at, word), at += 4;
+    check(bomb2k5::install_piece_choice(memory), "choice: known code is accepted");
+    memory.store32(kFind + 8, 0x03E00008);  // in place of the rest of the function: jr ra, sp back
+    memory.store32(kFind + 12, 0x27BD0380);
+    memory.store32(kPiece + 0x14D0, kNode);
+    memory.store32(kNode + 0x104, 0x1234);
+    const auto ask = [&] {
+        memory.store32(kAnswer, 0);
+        auto& ctx = rt.cpu();
+        ctx.set_gpr(4, kAnswer);
+        ctx.set_gpr(29, 0x09F00000);
+        ctx.set_gpr(31, kReturn);
+        ctx.pc = kFind;
+        for (int blocks = 0; blocks < 20 && ctx.pc != kReturn; ++blocks) (void)psprecomp::interpret_one_block(rt, ctx);
+        check(ctx.pc == kReturn && ctx.gpr[29] == 0x09F00000 && ctx.gpr[2] == kAnswer, "choice: it returns");
+        return memory.load32(kAnswer);
+    };
+    check(ask() == 0, "choice: without one the game's function answers");
+    bomb2k5::choose_piece(memory, kPiece);
+    check(ask() == 0x1234 && ask() == 0, "choice: the name of the piece, once");
+    bomb2k5::choose_piece(memory, kPiece);
+    bomb2k5::choose_piece(memory, 0);
+    check(ask() == 0, "choice: it can be taken back");
+}
+
+/// The puzzles of BoardTouch, on small boards seen straight from above: 32.8 pixels for a unit, z down.
+void test_board_touch(psprecomp::Runtime& rt) {
+    auto& memory = rt.memory();
+    constexpr std::uint32_t kPuzzle = 0x08C20000, kData = kPuzzle + 0x1230, kPieces = 0x08C30000, kNodes = 0x08C50000;
+    const auto put = [&](std::uint32_t address, float value) { memory.store32(address, std::bit_cast<std::uint32_t>(value)); };
+    const auto open = [&](std::size_t kind) {
+        for (std::uint32_t at = kPuzzle; at < kPuzzle + 0x3000; at += 4) memory.store32(at, 0);
+        memory.store32(kPuzzle, 0x08986C30 + static_cast<std::uint32_t>(kind) * 0x158);
+        const std::uint32_t camera = kind == 1 ? kData : kPuzzle + 0x580;  // Balls has one of its own
+        put(camera + 4, 10.005F);
+        put(camera + 20, 0.70711F);  // it looks down, with the top of the picture towards -z
+        put(camera + 24, -0.70711F);
+    };
+    const auto piece = [&](std::uint32_t number, float x, float z) {
+        const std::uint32_t at = kPieces + number * 0x2000;
+        put(at + 0x30, x);
+        put(at + 0x38, z);
+        memory.store32(at + 0x14D0, kNodes + number * 0x1000);
+        memory.store32(kNodes + number * 0x1000 + 0x104, 100 + number);
+        memory.store8(kNodes + number * 0x1000 + 0x4AD, 1);
+        return at;
+    };
+    bomb2k5::BoardTouch boards;
+    bool before = false;
+    const auto frame = [&](bool finger, float x = 0, float z = 0) {
+        bomb2k5::Pad pad;
+        pad.finger = finger, pad.finger_x = 240 + x * 32.8F, pad.finger_y = 136 + z * 32.8F;
+        boards.apply(memory, pad, kPuzzle, finger && !before);
+        before = finger;
+        return pad;
+    };
+    using Buttons = std::vector<std::uint32_t>;
+    // The buttons a tap presses, one after the other. `answer` is what the game does with each.
+    const auto tap = [&](float x, float z, const auto& answer) {
+        Buttons buttons;
+        std::uint32_t last = 0;
+        for (int i = 0; i < 150; ++i) {
+            const std::uint32_t now = frame(i < 4, x, z).buttons;
+            if (now != 0 && last == 0) {
+                buttons.push_back(now);
+                answer(now);
+            }
+            last = now;
+        }
+        return buttons;
+    };
+    const auto nothing = [](std::uint32_t) {};
+    const auto chosen = [&] { return memory.load32(0x088005BC) - 100; };
+
+    open(7);
+    memory.store32(kData + 0x40, 4);
+    memory.store32(kData, piece(0, 0, -2));
+    memory.store32(kData + 8, piece(1, 2, 0));
+    memory.store32(kData + 0x10, piece(2, 0, 2));
+    memory.store32(kData + 0x18, piece(3, -2, 0));
+    check(tap(0, -2, nothing) == Buttons{0x1000} && tap(2, 0, nothing) == Buttons{0x2000} && tap(0, 2, nothing) == Buttons{0x4000} && tap(-2, 0, nothing) == Buttons{0x8000},
+          "the lamps of the sequence are its buttons");
+    check(tap(4, 3, nothing).empty(), "and nothing beside them");
+
+    open(14);
+    check(frame(true, 1, 1).x == 128 && frame(true, 1.5F, 1).x > 170 && frame(true, 1.5F, 1).y == 128, "evasion: a stick begins under the finger");
+    check(frame(true, 5, 1).x == 255 && frame(true, 4.5F, 1).x < 210, "its middle follows a finger that goes too far");
+    check(frame(false).x == 128, "and it is let go with the finger");
+
+    open(5);
+    memory.store32(kData + 4, 2);
+    for (std::uint32_t i = 0; i < 2; ++i) memory.store32(kData + 0xC + i * 0x14, piece(i, static_cast<float>(i) * 3, 0));
+    const auto train = [&](std::uint32_t button) {
+        if (button == 0x20) memory.store32(kData + 8, chosen());
+        else memory.store8(kNodes + memory.load32(kData + 8) * 0x1000 + 0x4AD, 0);
+    };
+    check(tap(3, 0, train) == Buttons{0x20, 0x4000} && memory.load32(kData + 8) == 1, "train: the cursor goes to the junction, then it turns");
+    memory.store8(kNodes + 0x1000 + 0x4AD, 1);
+    check(tap(3, 0, train) == Buttons{0x4000}, "at once when it is already there");
+    const auto refused = tap(0, 0, [&](std::uint32_t button) { if (button == 0x20) train(button); });
+    check(refused.size() > 3 && refused.size() < 12, "it insists for a moment when the game does not listen");
+    check(tap(3, 0, nothing) == Buttons{0x20} && memory.load32(0x088005BC) == 0, "and gives up when the cursor does not move");
+
+    open(1);
+    memory.store32(kData + 0x28, 2);
+    for (std::uint32_t i = 0; i < 2; ++i) memory.store32(kData + 0x30 + i * 0x20, piece(i, static_cast<float>(i) * 3, 0));
+    const auto ball = [&](std::uint32_t button) {
+        if (button == 0x20) memory.store32(kData + 0xE4, chosen());
+        else memory.store8(kData + 0xE8, memory.load8(kData + 0xE8) == 0 ? 1 : 0);
+    };
+    check(tap(3, 0, ball) == Buttons{0x20, 0x4000} && memory.load32(kData + 0xE4) == 1, "a ball is taken");
+    (void)frame(true, 0, 0);
+    check(frame(true, 0.3F, 0).x > 140 && frame(true, 0.3F, 0).x < 180 && frame(true, 0.6F, 0).x > 180, "the board leans as much as the finger moves");
+    for (int i = 0; i < 5; ++i) check(frame(false).buttons == 0, "and the ball stays taken");
+    check(tap(-2, 2, ball) == Buttons{0x4000} && memory.load8(kData + 0xE8) == 0, "a tap puts it down");
+
+    open(3);
+    memory.store32(kData + 0x10, 4);
+    memory.store32(kData + 0x8C, 0xFFFFFFFF);
+    const auto at_card = [](int card) { return (30 + static_cast<float>(card) * 30 - 240) / 32.8F; };
+    constexpr float kCards = 115 / 32.8F, kPlay = 81 / 32.8F;
+    check(tap(at_card(2), kCards, nothing) == Buttons{0x4000} && memory.load32(kData + 0x94) == 2, "robot: a card");
+    check(tap(at_card(4), kCards, nothing).empty(), "only as many as there are");
+    check(tap(at_card(0), kPlay, nothing) == Buttons{0x4000} && memory.load32(kData + 0x94) == 0xFFFFFFFF, "PLAY");
+    for (int i = 0; i < 20; ++i) (void)frame(true, at_card(i < 10 ? 1 : 3), kCards);
+    check(memory.load32(kData + 0x94) == 1, "a card is taken by the finger");
+    check(tap(100, 100, nothing).empty() && memory.load32(kData + 0x94) == 1, "a drag ends where the finger is lifted");
+    memory.store8(kData + 4, 1);
+    check(!boards.robot_moves() && tap(at_card(0), kCards, nothing).empty() && boards.robot_moves(), "no cards while the robot moves");
+
+    open(17);
+    // Fifteen cells by eleven, the robot in the middle and a wall on its right.
+    memory.store32(kData + 0xAC, 7);
+    memory.store32(kData + 0xB0, 5);
+    for (int row = 1; row < 11; ++row) memory.store8(kData + static_cast<std::uint32_t>(row * 15 + 8), 1);
+    check(frame(true, 3, 0).buttons == 0x10 && frame(false).buttons == 0x10, "maze: around the wall, also when the finger is lifted");
+    memory.store32(kData + 0xB0, 0);
+    check(frame(false).buttons == 0x20, "then right");
+    memory.store32(kData + 0xAC, 10);
+    memory.store32(kData + 0xB0, 5);
+    check(frame(false).buttons == 0 && frame(false).buttons == 0, "and it stops there");
+    memory.store32(kData + 0xAC, 7);
+    check(frame(true, 0.9F, 0).buttons == 0, "a wall beside it is as near as it gets");
+    (void)frame(false);
+
+    open(0);
+    memory.store32(kData + 0x348, 3);
+    const auto mirror = [&](std::uint32_t number, std::uint32_t kind, int column, int row) {
+        const std::uint32_t at = kData + 8 + number * 0x34;
+        memory.store32(at, kind);
+        memory.store32(at + 4, piece(number, static_cast<float>(column - 7), static_cast<float>(row - 3)));
+        memory.store32(at + 8, static_cast<std::uint32_t>(column));
+        memory.store32(at + 12, static_cast<std::uint32_t>(row));
+        memory.store32(kData + 0x1044 + static_cast<std::uint32_t>(row * 15 + column) * 4, 3);
+    };
+    mirror(0, 1, 7, 3);
+    mirror(1, 2, 10, 3);
+    mirror(2, 0, 4, 3);
+    memory.store32(kData + 0x103C, 1);
+    memory.store32(kData + 0xFDC, piece(3, -6, 0));
+    const auto mirrors = [&](std::uint32_t button) {
+        const std::uint32_t at = kData + 8 + memory.load32(kData) * 0x34;
+        const bool taken = memory.load8(kData + 4) != 0;
+        if (button == 0x4000) memory.store8(kData + 4, taken ? 0 : 1);
+        else if (!taken) memory.store32(kData, chosen());
+        else if (memory.load32(at) == 2) memory.store32(at + 16, memory.load32(at + 16) + 1);
+        else if (button == 0x20 || button == 0x80) memory.store32(at + 8, memory.load32(at + 8) + (button == 0x20 ? 1 : ~0u));
+        else memory.store32(at + 12, memory.load32(at + 12) + (button == 0x40 ? 1 : ~0u));
+    };
+    check(tap(3, 0, mirrors) == Buttons{0x20, 0x4000, 0x20} && memory.load32(kData) == 1, "mirrors: a round base is selected and turns");
+    check(tap(3, 0, mirrors) == Buttons{0x20}, "it turns again");
+    check(tap(0, 0, mirrors) == Buttons{0x4000, 0x20, 0x4000} && memory.load32(kData) == 0, "a square one is taken instead");
+    const auto steps = tap(2, 1, mirrors);
+    check(steps.size() == 3 && memory.load32(kData + 0x10) == 9 && memory.load32(kData + 0x14) == 4, "and goes to the cell that is touched");
+    check(tap(-3, 0, mirrors).empty(), "a fixed one does nothing");
+    check(frame(true, -6, 0).buttons == 0x2000 && frame(true, -5, 0).buttons == 0x2000 && frame(false).buttons == 0, "a laser charges while it is held");
+    boards.leave(memory);
 }
 
 void test_menu_touch(psprecomp::Runtime& rt) {
@@ -380,6 +566,8 @@ int main() {
     check(memory.load32(0x0881FABC) == 0x0A200080, "the update goes through the cheat");  // j 0x08800200
 
     test_quick_loading(rt);
+    test_piece_choice(rt);
+    test_board_touch(rt);
 
     // A finger on the picture. The game's code would leave the module there at every update.
     constexpr std::uint32_t kModule = 0x08E00000, kPuzzleObject = kModule + 0x20, kPiece = 0x08E10000, kDetector = 0x08E20000;
@@ -421,6 +609,10 @@ int main() {
     memory.store32(kPuzzleObject + 0x1230, 0);
     check(tap(285, 142) == Buttons{0x10} && memory.load32(kPuzzleObject + 0x1230) == 1, "no Cross where the cursor did not arrive");
     check(tap(20, 20).empty(), "nothing outside the board");
+    memory.store32(kPuzzleObject + 0x1230, 4);
+    std::uint32_t held = 0;
+    for (int i = 0; i < 60; ++i) held |= touch(i < 40, 285, 142);
+    check(held == 0x2000, "a long touch turns it the other way");
     memory.store32(kPuzzleObject, 0x08988460);
     put(kPuzzleObject + 0x580, {0, 8, 3, 1, 0, 0.8192F, -0.5736F, 0});
     memory.store32(kPuzzleObject + 0x135C, 9);
@@ -631,6 +823,20 @@ int main() {
     check(play(60 * 60, 3.0) == 60, "but it does try again later");
     check(play(600, 3.0, 0.2) == 60, "a scene that stands still is not a slow one");
     check(play(600, 3.0, 0.75) == 30, "45 pictures a second are worse than 30");
+    bomb2k5::RateGovernor loading;
+    int seen = 0;
+    const auto run = [&](int vblanks, double busy_ms) {
+        for (int i = 0; i < vblanks; ++i) loading.update(RateMode::kAutomatic, busy_ms, static_cast<std::uint64_t>(++seen));
+        return loading.rate();
+    };
+    loading.enter("Menu");
+    check(run(900, 3.0) == 60, "a menu at 60");
+    loading.enter("");
+    loading.enter("Robot");
+    check(run(60, 20.0) == 30 && run(60 * 5, 3.0) == 60, "a puzzle that stumbles while it loads is soon back at 60");
+    check(run(60 * 10, 3.0) == 60 && run(60, 20.0) == 30 && run(60 * 5, 3.0) == 30, "later it takes longer");
+    loading.enter("Wires");
+    check(run(60 * 5, 3.0) == 60, "until the next puzzle");
     check(governor.update(RateMode::k30, 1.0, 0) == 30, "the player's choice wins");
     memory.store32(0x0897E000, 30);
     bomb2k5::set_game_rate(memory, 60);

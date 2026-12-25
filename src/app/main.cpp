@@ -593,6 +593,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         const auto began = Clock::now();
         const bool alive = session.frame(o.fast ? 1000.0 : bomb2k5::kFrameBudgetMs);
         const auto rate = o.rate.value_or(settings.rate);
+        governor.enter(session.minigame());
         bomb2k5::set_game_rate(session.runtime().memory(),
                                governor.update(rate, o.simulated_clock ? 0 : std::chrono::duration<double, std::milli>(Clock::now() - began).count(),
                                                session.kernel().display().flips));

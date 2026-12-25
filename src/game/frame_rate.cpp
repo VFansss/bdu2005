@@ -11,6 +11,8 @@ constexpr double kSpareFor60Ms = 6.5;    // average work at 30 that leaves room 
 constexpr int kTooManyLate = 12;         // in a window at 60
 constexpr int kTooManyUneven = 2;        // windows in a row: one may be a loading screen
 constexpr int kFirstRetry = 60 * 20;
+constexpr int kSettling = 60 * 10;       // after something new appears
+constexpr int kSettlingRetry = 60 * 2;
 
 // Addresses of ULUS-10016.
 constexpr std::uint32_t kRate = 0x0897E000;       // pictures per second, written once at start
@@ -26,6 +28,15 @@ void RateGovernor::change(int rate) {
     first_ = pictures_;
 }
 
+void RateGovernor::enter(std::string_view place) {
+    if (place == place_) return;
+    place_ = place;
+    if (place.empty()) return;
+    settling_ = kSettling;
+    failures_ = 0;
+    wait_ = std::min(wait_, kSettlingRetry);
+}
+
 int RateGovernor::update(RateMode mode, double busy_ms, std::uint64_t pictures) {
     pictures_ = pictures;
     if (mode != RateMode::kAutomatic) {
@@ -34,6 +45,7 @@ int RateGovernor::update(RateMode mode, double busy_ms, std::uint64_t pictures) 
         return rate_;
     }
     if (wait_ > 0) --wait_;
+    if (settling_ > 0) --settling_;
     ++frames_;
     busy_ += busy_ms;
     if (busy_ms >= kFrameBudgetMs) ++late_;  // the work was cut short, or took longer than it may
@@ -45,8 +57,8 @@ int RateGovernor::update(RateMode mode, double busy_ms, std::uint64_t pictures) 
     }
     if (rate_ == 60 && (late_ > kTooManyLate || uneven_ >= kTooManyUneven)) {
         uneven_ = 0;
-        failures_ = std::min(failures_ + 1, 5);
-        wait_ = kFirstRetry << failures_;
+        if (settling_ == 0) failures_ = std::min(failures_ + 1, 5);
+        wait_ = settling_ > 0 ? kSettlingRetry : kFirstRetry << failures_;
         change(30);
     } else if (frames_ >= kWindow) {
         const bool spare = busy_ / frames_ < kSpareFor60Ms;

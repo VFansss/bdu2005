@@ -2,6 +2,7 @@
 
 #include "cheats.hpp"
 #include "minigames.hpp"
+#include "puzzle_view.hpp"
 
 #include "kernel.hpp"
 
@@ -9,14 +10,12 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
-#include <cstring>
 #include <vector>
 
 namespace bomb2k5 {
 namespace {
 
 using psprecomp::GuestMemory;
-using Vector = std::array<float, 3>;
 
 // Where the puzzle begins in its module, and the first word there for the puzzles played here.
 constexpr std::uint32_t kPuzzle = 0x20;
@@ -25,12 +24,6 @@ constexpr std::uint32_t kRods = minigame_table(6);
 constexpr std::uint32_t kDeflector = minigame_table(12);
 constexpr std::uint32_t kLasers = minigame_table(18);
 static_assert(minigame_name(kWires) == "Wires" && minigame_name(kRods) == "DetonatorRods" && minigame_name(kDeflector) == "Deflections" && minigame_name(kLasers) == "Hex");
-
-// In every puzzle: where the camera stands, and its rotation as a quaternion, both seen from the puzzle.
-constexpr std::uint32_t kCamera = 0x580;
-constexpr std::uint32_t kCameraTurn = 0x590;
-// In every piece: its position in the puzzle.
-constexpr std::uint32_t kPosition = 0x30;
 
 // The mirror that the player moves.
 constexpr std::uint32_t kMirror = 0x14BC;
@@ -72,59 +65,7 @@ constexpr int kTurnPress = 4;
 constexpr int kPress = 3;  // vblanks: the game reads the buttons every second one
 constexpr int kRelease = 3;
 constexpr int kStep = kPress + kRelease;
-
-bool is_pointer(std::uint32_t value) { return value >= 0x08800000 && value < 0x09FFF000 && value % 4 == 0; }
-
-float load_float(const GuestMemory& memory, std::uint32_t address) {
-    float value = 0;
-    const std::uint32_t bits = memory.load32(address);
-    static_assert(sizeof value == sizeof bits);
-    std::memcpy(&value, &bits, sizeof value);
-    return value;
-}
-
-Vector load_vector(const GuestMemory& memory, std::uint32_t address) {
-    return {load_float(memory, address), load_float(memory, address + 4), load_float(memory, address + 8)};
-}
-
-float dot(const Vector& a, const Vector& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-
-/// Turns a position in the puzzle into a point of the 480x272 picture. The camera looks along its +z, with +x to the left.
-class Camera {
-public:
-    Camera(const GuestMemory& memory, std::uint32_t puzzle) : place_(load_vector(memory, puzzle + kCamera)) {
-        const Vector v = load_vector(memory, puzzle + kCameraTurn);
-        const float w = load_float(memory, puzzle + kCameraTurn + 12);
-        const auto turn = [&](const Vector& p) {
-            const Vector t{2 * (v[1] * p[2] - v[2] * p[1]), 2 * (v[2] * p[0] - v[0] * p[2]), 2 * (v[0] * p[1] - v[1] * p[0])};
-            return Vector{p[0] + w * t[0] + v[1] * t[2] - v[2] * t[1], p[1] + w * t[1] + v[2] * t[0] - v[0] * t[2],
-                          p[2] + w * t[2] + v[0] * t[1] - v[1] * t[0]};
-        };
-        left_ = turn({1, 0, 0});
-        up_ = turn({0, 1, 0});
-        ahead_ = turn({0, 0, 1});
-    }
-
-    struct Point {
-        float x, y;
-        float unit;  // pixels of one unit of the puzzle there
-    };
-    [[nodiscard]] std::optional<Point> see(const Vector& position) const {
-        const Vector from{position[0] - place_[0], position[1] - place_[1], position[2] - place_[2]};
-        const float distance = dot(ahead_, from);
-        if (!(distance > 0.1F)) return std::nullopt;  // also when it is not a number
-        const float unit = kLens / distance;
-        return Point{240 - unit * dot(left_, from), 136 - unit * dot(up_, from), unit};
-    }
-
-private:
-    static constexpr float kLens = 328.33F;  // 136 / tan(22.5 degrees): every puzzle has the same lens
-
-    Vector place_;
-    Vector left_{};
-    Vector up_{};
-    Vector ahead_{};
-};
+constexpr int kLongTouch = 24;
 
 /// Where the pieces with a cursor are, in the order of their numbers.
 std::vector<Vector> find_pieces(const GuestMemory& memory, std::uint32_t puzzle) {
@@ -217,6 +158,8 @@ void DirectTouch::apply(GuestMemory& memory, Pad& pad) {
     finger_ = pad.finger;
     if (unseen_ > 6 || !is_pointer(puzzle_)) {  // no puzzle: it is updated every second vblank
         waiting_.reset();
+        pressed_.reset();
+        boards_.leave(memory);
         detector_.reset();
         held_ = false;
         left_ = 0;
@@ -230,10 +173,21 @@ void DirectTouch::apply(GuestMemory& memory, Pad& pad) {
     if (touched) {
         detector_.reset();
         tries_ = 0;
-        if (kind == kWires || (kind == kLasers && !find_detector(memory, pad, puzzle_))) waiting_ = Tap{pad.finger_x, pad.finger_y};
+        if (kind == kLasers && !find_detector(memory, pad, puzzle_)) waiting_ = Tap{pad.finger_x, pad.finger_y};
+        if (kind == kWires) pressed_ = Tap{pad.finger_x, pad.finger_y}, long_ = 0;
+    }
+    if (kind != kWires) pressed_.reset();
+    if (pressed_ && (!pad.finger || ++long_ > kLongTouch)) {  // a short touch turns the tile one way, a long one the other
+        waiting_ = pressed_;
+        if (pad.finger) waiting_->button = pspweb::pad::kCircle;
+        pressed_.reset();
     }
     if (kind == kRods) pull(memory, pad, puzzle_, touched);
     else if (kind == kDeflector) drag(memory, pad, puzzle_);
+    else if (BoardTouch::plays(kind)) {
+        boards_.apply(memory, pad, puzzle_, touched);
+        if (boards_.robot_moves()) minigame_ = "RobotMoving";
+    }
     else if (detector_ && left_ == 0) move_detector(memory, pad, puzzle_);
     else tap(memory, pad, puzzle_);
 }
@@ -310,6 +264,7 @@ void DirectTouch::tap(GuestMemory& memory, Pad& pad, std::uint32_t puzzle) {
             --rest_;
             return;
         }
+        button_ = waiting_->button;
         waiting_.reset();
         const std::uint32_t cursor = puzzle + (kind == kWires ? kWiresCursor : kLasersCursor);
         target_ = static_cast<std::uint32_t>(*touched);
@@ -335,7 +290,7 @@ void DirectTouch::tap(GuestMemory& memory, Pad& pad, std::uint32_t puzzle) {
         left_ = ++steps_ < 6 ? 2 * kStep : 0;
         if (left_ == 0) return;
     }
-    if ((left_ - 1) % kStep >= kRelease) pad.buttons |= left_ > kStep ? step_ : pspweb::pad::kCross;
+    if ((left_ - 1) % kStep >= kRelease) pad.buttons |= left_ > kStep ? step_ : button_;
     --left_;
 }
 

@@ -4,6 +4,7 @@
 #include "bomb_seed.hpp"
 #include "cheats.hpp"
 #include "options_menu.hpp"
+#include "piece_choice.hpp"
 #include "player_name.hpp"
 #include "quick_loading.hpp"
 #include "smart_bomb.hpp"
@@ -75,6 +76,7 @@ Session::Session(const Config& config) : runtime_(std::make_unique<psprecomp::Ru
     if (cheats_ready_) kernel_->reserve(kCheatMemory, kCheatMemorySize, "cheats");
     kernel_->reserve(kOptionsMemory, kOptionsMemorySize, "options");
     if (install_quick_loading(rt.memory())) kernel_->reserve(kLoadingMemory, kLoadingMemorySize, "loading");
+    if (install_piece_choice(rt.memory())) kernel_->reserve(kChoiceMemory, kChoiceMemorySize, "choice");
     kernel_->set_roots(config.disc, config.memstick);
     if (config.debug) enable_debug();
     if (!config.manifest.empty() && !kernel_->enable_webfs(config.manifest.string(), "disc"))

@@ -28,11 +28,11 @@ body.touch-running #menu-button { display: block; position: absolute; z-index: 3
 #touch button { pointer-events: auto; touch-action: none; display: grid; place-items: center; min-height: 0; padding: 0; background: #0006; border: 1px solid #fff6; border-radius: 6px; color: #fffc; font: inherit; }
 #touch .unused { visibility: hidden; pointer-events: none; }
 #touch [data-name] { transition: opacity .35s; }
-#touch.away [data-name]:not([data-name="start"]) { opacity: 0; }
-#touch.away [data-name]:not([data-name="start"]), #touch.away [data-name="dpad"] button { pointer-events: none; }
-#touch #hand { position: absolute; left: max(8px, env(safe-area-inset-left)); top: 6px; width: 38px; height: 38px; border-radius: 50%; }
-#touch #hand .icon { width: 22px; height: 22px; }
-#touch:not(.away) #hand, #touch.scene #hand { display: none; }
+#touch.away:not(.scene) [data-name]:not(.cancel) { opacity: 0; }
+#touch.away:not(.scene) [data-name]:not(.cancel), #touch.away:not(.scene) [data-name="dpad"] button { pointer-events: none; }
+#touch #show-buttons { position: absolute; left: max(8px, env(safe-area-inset-left)); top: 6px; width: 38px; height: 38px; border-radius: 50%; }
+#touch #show-buttons .icon { width: 22px; height: 22px; }
+#touch:not(.away) #show-buttons, #touch.scene #show-buttons { display: none; }
 #touch button.held { background: #fff5; }
 .cross { position: absolute; left: 2%; top: 22%; width: min(34cqh, 24cqw); aspect-ratio: 1; }
 .cross.faces { left: auto; right: 2%; top: auto; bottom: 8%; width: min(50cqh, 28cqw); }
@@ -43,6 +43,7 @@ body.touch-running #menu-button { display: block; position: absolute; z-index: 3
 .shoulder.left { left: 2%; } .shoulder.right { right: 2%; }
 .middle { position: absolute; bottom: 2%; left: 50%; translate: -50%; display: flex; gap: 8px; }
 #touch .middle button { min-height: 32px; min-width: 76px; padding: 0 10px; border-radius: 99px; font-size: 12px; }
+#touch .cancel { position: absolute; bottom: calc(2% + 40px); left: 50%; translate: -50%; min-height: 32px; min-width: 88px; border-radius: 99px; font-size: 12px; }
 #stick { position: absolute; left: 5%; bottom: 5%; width: min(32cqh, 22cqw); aspect-ratio: 1; border: 1px solid #fff6; border-radius: 50%; background: #0004; pointer-events: auto; touch-action: none; }
 #stick i { position: absolute; inset: 30%; border-radius: 50%; background: #fff6; }
 

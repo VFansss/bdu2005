@@ -3,6 +3,7 @@
 #include "psprecomp/guest_memory.hpp"
 
 #include <cstdint>
+#include <string_view>
 
 namespace bomb2k5 {
 
@@ -19,6 +20,9 @@ public:
     /// Call once per vblank with the time its work took and the number of pictures the game has shown since it
     /// started. Returns the rate to use from now on.
     int update(RateMode mode, double busy_ms, std::uint64_t pictures);
+    /// The minigame or place on the screen, "" while loading. Something new stumbles while it loads and while its
+    /// code is translated, which says nothing about the computer: for some seconds 60 is given up, but tried again soon.
+    void enter(std::string_view place);
     [[nodiscard]] int rate() const { return rate_; }
 
 private:
@@ -33,6 +37,8 @@ private:
     int uneven_ = 0;                // windows in a row at 60 with pictures missing
     int wait_ = 0;         // vblanks before 60 may be tried again
     int failures_ = 0;
+    int settling_ = 0;     // vblanks left in which a failure does not count
+    std::string_view place_;
 };
 
 /// Smart Bomb's engine advances in steps of 3000 / rate ticks, and its logic follows the clock: writing 60

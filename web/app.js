@@ -430,13 +430,21 @@ $("options-btn").addEventListener("click", () => openDialog("options-modal"));
 
 /** On a phone the menu opens by holding its button, as in the Android app, so that no tap opens it by mistake. */
 let menuTimer = 0;
+let menuDown = 0;
+const startInMenu = () => !$("touch").hidden && $("touch").matches(".away:not(.scene)");  // then a tap on it is Start
 $("menu-button").addEventListener("pointerdown", (e) => {
   e.preventDefault();
+  menuDown = e.timeStamp;
   $("menu-button").classList.add("held");
   menuTimer = setTimeout(() => { $("menu-button").classList.remove("held"); $("tm-scale").value = $("scale").value; openDialog("touch-menu"); }, 650);
 });
 for (const type of ["pointerup", "pointercancel", "pointerleave"])
   $("menu-button").addEventListener(type, () => { clearTimeout(menuTimer); $("menu-button").classList.remove("held"); });
+$("menu-button").addEventListener("pointerup", (e) => {
+  if (!startInMenu() || e.timeStamp - menuDown > 350) return;  // longer is a hold given up
+  touches.set("menu", KEYS.Enter);
+  setTimeout(() => touches.delete("menu"), 100);
+});
 $("menu-button").addEventListener("contextmenu", (e) => e.preventDefault());
 $("menu-button").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDialog("touch-menu"); } });
 $("tm-scale").addEventListener("change", () => { $("scale").value = $("tm-scale").value; $("scale").dispatchEvent(new Event("change")); });
@@ -524,6 +532,8 @@ const touches = new Map();  // pointer -> button
 let touchStick = [0, 0];
 let taps = 0;  // on the picture, without using a button in between
 const TAPS_TO_HIDE = 4;
+const LONG_TAP = 500;  // ms: a finger that stays counts as one more tap each time
+let tapCounted = 0;
 let controls = null;  // config/controls.json
 let minigame = null;  // the one whose buttons are shown
 fetch("controls.json").then((r) => r.json()).then((c) => { controls = c; }, (e) => console.warn("controls.json:", e));
@@ -531,17 +541,25 @@ let finger = null;  // on the picture: { id, x, y } in pixels of 480x272, for th
 
 let onPicture = false;  // the player touches the picture, and wants no buttons where it can be touched
 
-/** Where the picture itself can be touched, some taps on it send the buttons away, except Start; the hand brings them back. */
+/** Where the picture itself can be touched, touching it sends the buttons away. Start goes into HOLD MENU, and the gamepad brings them back. */
 function putAway(away) {
   onPicture = away;
   taps = 0;
   $("touch").classList.toggle("away", away);
+  nameMenu();
 }
-$("hand").addEventListener("click", () => putAway(false));
+function nameMenu() { $("menu-button").lastElementChild.textContent = startInMenu() ? "START - HOLD MENU" : "HOLD MENU"; }
+function countTaps(more) {
+  if ($("touch").matches(".away") || !controls?.touch.includes(minigame)) return;
+  taps += more;
+  if (taps >= TAPS_TO_HIDE) putAway(true);
+}
+$("show-buttons").addEventListener("click", () => putAway(false));
 
 /** Real buttons hide those on the screen, until the next touch. */
 function showButtons(physical) {
   $("touch").hidden = !touchScreen || physical;
+  nameMenu();
   if (!$("touch").hidden) return;
   touches.clear();
   centreStick();
@@ -551,9 +569,14 @@ addEventListener("pointerdown", (e) => {
   if (e.pointerType !== "touch") return;
   if (e.target !== $("canvas")) taps = 0;
   else if ($("touch").hidden) putAway(false);
-  else if (controls?.touch.includes(minigame) && ++taps >= TAPS_TO_HIDE) putAway(true);
+  else { tapCounted = e.timeStamp; countTaps(1); }
   showButtons(false);
 }, true);
+
+for (const type of ["pointermove", "pointerup"]) $("canvas").addEventListener(type, (e) => {
+  const stayed = e.pointerType === "touch" ? Math.floor((e.timeStamp - tapCounted) / LONG_TAP) : 0;
+  if (stayed > 0) { tapCounted = e.timeStamp; countTaps(stayed); }
+});
 
 /** Only the buttons that the minigame on the screen needs, so that the picture stays free. */
 function chooseButtons() {
@@ -565,7 +588,9 @@ function chooseButtons() {
   $("touch").classList.toggle("scene", scene);
   $("btn-touch-start").textContent = scene ? "Skip" : "Start";
   if (now && !scene) $("touch").classList.toggle("away", onPicture && controls.touch.includes(now));  // not while loading
+  nameMenu();
   const shown = scene ? controls.scenes : [...controls.always, ...(controls.minigames[now] ?? controls.menus)];
+  if (controls.cancel.includes(now)) shown.push("cancel");
   for (const element of document.querySelectorAll("#touch [data-name]")) element.classList.toggle("unused", !shown.includes(element.dataset.name));
 }
 

@@ -1,9 +1,11 @@
 #pragma once
 
+#include "board_touch.hpp"
 #include "input_script.hpp"
 #include "menu_touch.hpp"
 
 #include "psprecomp/guest_memory.hpp"
+#include "kernel.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -12,9 +14,9 @@
 namespace bomb2k5 {
 
 /// Plays some puzzles with a finger or the mouse on the picture itself: the mirror of Deflector follows it, a
-/// tile of Wires turns and a cell of Detonator Lasers changes when touched, and its detectors go where the finger
+/// tile of Wires turns (the other way after a long touch) and a cell of Detonator Lasers changes when touched, and its detectors go where the finger
 /// is on their rail. The rods of the detonator are pulled out by dragging them, and turned with a swipe or a tap
-/// beside them. Menus and the choice of a module are in MenuTouch. Everything else ignores it.
+/// beside them. The other puzzles are in BoardTouch, menus and the choice of a module are in MenuTouch. Everything else ignores it.
 ///
 /// It becomes buttons of the PSP, so rules, speed and sounds stay the game's. Pieces and camera are read from
 /// the game at every touch: later puzzles have many more pieces and a camera further away.
@@ -22,7 +24,7 @@ class DirectTouch {
 public:
     /// Adds to `pad` what its finger means for the puzzle on screen. Once per vblank, before the game runs.
     void apply(psprecomp::GuestMemory& memory, Pad& pad);
-    /// The minigame being played, with a name of minigames.hpp, or a place of MenuTouch::name.
+    /// The minigame being played, with a name of minigames.hpp, "RobotMoving", or a place of MenuTouch::name.
     [[nodiscard]] std::string_view minigame() const { return minigame_; }
 
 private:
@@ -37,8 +39,13 @@ private:
     struct Tap {
         float x;
         float y;
+        std::uint32_t button = pspweb::pad::kCross;
     };
     MenuTouch elsewhere_;
+    BoardTouch boards_;
+    std::optional<Tap> pressed_;  // on a tile of Wires, by a finger that is still down
+    int long_ = 0;                // vblanks since then
+    std::uint32_t button_ = 0;    // for the piece under the cursor
     std::optional<Tap> waiting_;  // touched while the one before was still being pressed
     int left_ = 0;                // vblanks left of the buttons for the last touch
     std::uint32_t step_ = 0;      // the button that moves the cursor, before Cross

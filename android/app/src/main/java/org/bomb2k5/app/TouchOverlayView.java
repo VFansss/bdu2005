@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Adapted from TouchOverlayView.java of hell2k: one set of buttons for each minigame instead of LITE/FULL.
-// The buttons hide while real ones are used, and after some taps on the picture.
+// The buttons hide while real ones are used, and when the player touches the picture instead.
 package org.bomb2k5.app;
 
 import android.content.Context;
@@ -36,9 +36,14 @@ public final class TouchOverlayView extends View {
     private static final int DEFUSE = 0x20000;
     private static final int DEFUSE_BUTTONS = BTN_L | BTN_R | BTN_SELECT;  // the command of debug mode
 
+    private static final int CANCEL = 0x40000;  // Triangle, in the middle
+
     private static final int TAPS_TO_HIDE = 4;  // on the picture, without using a button in between
+    private static final long LONG_TAP_MS = 500L;  // a finger that stays counts as one more tap each time
     private static final long FADE_MS = 350L;
     private static final long MENU_HOLD_MS = 650L;
+    private static final long START_TAP_MS = 350L;    // on START - HOLD MENU: longer is a hold given up
+    private static final long START_PRESS_MS = 100L;  // enough for the game to see it
 
     public interface Listener {
         void onInputChanged(int buttons, int lx, int ly);
@@ -52,6 +57,7 @@ public final class TouchOverlayView extends View {
     private final Paint activeFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint signPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint menuHoldFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path clipPath = new Path();
 
@@ -59,10 +65,14 @@ public final class TouchOverlayView extends View {
     private boolean physical = false;  // the player uses real buttons
     private boolean canHide = false;   // only where the picture itself can be touched
     private boolean onPicture = false;  // the player touches the picture, and wants no buttons where it can be touched
-    private boolean away = false;      // so now there are only START and the hand that brings the others back
+    private boolean away = false;      // so now there are only START - HOLD MENU and the gamepad that brings the others back
     private boolean scene = false;     // only START, which skips it and says so
     private long awaySince = 0L;
     private int taps = 0;
+    private long tapCounted = 0L;      // when the last one was, for a finger that stays
+    private boolean onPictureNow = false;  // that finger came down on the picture
+    private boolean startTapped = false;   // START of START - HOLD MENU is down
+    private int touchedButtons = 0;        // by the fingers, without it
     private String speed = "";         // text at the top, empty for none
     private int currentButtons = 0;
     private int currentLx = 128;
@@ -74,13 +84,15 @@ public final class TouchOverlayView extends View {
 
     // Layout geometry (recomputed on size change).
     private final RectF menuRect = new RectF();
-    private final RectF handRect = new RectF();
+    private final RectF startMenuRect = new RectF();
+    private final RectF padRect = new RectF();
     private final RectF speedRect = new RectF();
     private final RectF defuseRect = new RectF();
     private final RectF lRect = new RectF();
     private final RectF rRect = new RectF();
     private final RectF selectRect = new RectF();
     private final RectF startRect = new RectF();
+    private final RectF cancelRect = new RectF();
 
     private float dpadCx, dpadCy, dpadRadius;
     private float analogCx, analogCy, analogRadius, analogThumbR;
@@ -104,6 +116,12 @@ public final class TouchOverlayView extends View {
         strokePaint.setStrokeWidth(1.5f * dp);
         strokePaint.setColor(Color.argb(175, 235, 240, 255));
 
+        signPaint.setStyle(Paint.Style.STROKE);
+        signPaint.setStrokeWidth(1.7f);  // of a sign 18 wide
+        signPaint.setStrokeJoin(Paint.Join.ROUND);
+        signPaint.setStrokeCap(Paint.Cap.ROUND);
+        signPaint.setColor(Color.WHITE);
+
         textPaint.setColor(Color.WHITE);
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setFakeBoldText(true);
@@ -122,6 +140,7 @@ public final class TouchOverlayView extends View {
             case "start": return BTN_START;
             case "select": return BTN_SELECT;
             case "defuse": return DEFUSE;
+            case "cancel": return CANCEL;
             default: return 0;
         }
     }
@@ -142,7 +161,7 @@ public final class TouchOverlayView extends View {
         if (now == shown) return;
         shown = now;
         if (!isShown(STICK)) analogPointerId = -1;
-        send(currentButtons & shown, isShown(STICK) ? currentLx : 128, isShown(STICK) ? currentLy : 128);
+        send(touchedButtons & (isShown(CANCEL) ? shown | BTN_TRIANGLE : shown), isShown(STICK) ? currentLx : 128, isShown(STICK) ? currentLy : 128);
         invalidate();
     }
 
@@ -178,9 +197,25 @@ public final class TouchOverlayView extends View {
     }
 
     private boolean isPadVisible() { return !physical; }
-    private boolean isShown(int button) { return (shown & button) != 0 && (!away || button == BTN_START); }
+    /** Without the other buttons START is in one with HOLD MENU: a tap is the first, holding it the second. */
+    private boolean isStartInMenu() { return away && !scene && !physical; }
 
-    private void send(int buttons, int lx, int ly) {
+    private boolean isShown(int button) {
+        return (shown & button) != 0 && (!away || button == CANCEL || (button == BTN_START && scene));
+    }
+
+    private void tapStart() {
+        startTapped = true;
+        send(touchedButtons, currentLx, currentLy);
+        postDelayed(() -> {
+            startTapped = false;
+            send(touchedButtons, currentLx, currentLy);
+        }, START_PRESS_MS);
+    }
+
+    private void send(int touched, int lx, int ly) {
+        touchedButtons = touched;
+        int buttons = startTapped ? touched | BTN_START : touched;
         if (buttons == currentButtons && lx == currentLx && ly == currentLy) return;
         currentButtons = buttons;
         currentLx = lx;
@@ -198,10 +233,11 @@ public final class TouchOverlayView extends View {
         float pillH = 34f * dp;
         float menuW = 94f * dp;
         float speedW = 150f * dp;
-        handRect.set(margin, topY, margin + pillH, topY + pillH);
+        padRect.set(margin, topY, margin + pillH, topY + pillH);
         speedRect.set((w - speedW) * 0.5f, topY, (w + speedW) * 0.5f, topY + pillH);
-        defuseRect.set(handRect.right + 10f * dp, topY, handRect.right + 10f * dp + menuW, topY + pillH);
+        defuseRect.set(padRect.right + 10f * dp, topY, padRect.right + 10f * dp + menuW, topY + pillH);
         menuRect.set(w - margin - menuW, topY, w - margin, topY + pillH);
+        startMenuRect.set(w - margin - 146f * dp, topY, w - margin, topY + pillH);
 
         float shoulderW = 84f * dp;
         float shoulderH = 38f * dp;
@@ -222,6 +258,7 @@ public final class TouchOverlayView extends View {
             float ssY = h - margin - ssH - 18f * dp;
             selectRect.set(w * 0.5f - ssW - ssGap * 0.5f, ssY, w * 0.5f - ssGap * 0.5f, ssY + ssH);
             startRect.set(w * 0.5f + ssGap * 0.5f, ssY, w * 0.5f + ssW + ssGap * 0.5f, ssY + ssH);
+            cancelRect.set(w * 0.5f - ssW * 0.6f, ssY - ssH - ssGap * 0.5f, w * 0.5f + ssW * 0.6f, ssY - ssGap * 0.5f);
 
             dpadRadius = Math.max(50f * dp, Math.min(68f * dp, unit * 0.185f));
             faceBtnR = Math.max(23f * dp, Math.min(30f * dp, unit * 0.082f));
@@ -266,8 +303,11 @@ public final class TouchOverlayView extends View {
             float ssY = h - margin - ssH;
             selectRect.set(w * 0.5f - ssW - ssGap * 0.5f, ssY, w * 0.5f - ssGap * 0.5f, ssY + ssH);
             startRect.set(w * 0.5f + ssGap * 0.5f, ssY, w * 0.5f + ssW + ssGap * 0.5f, ssY + ssH);
+            cancelRect.set(w * 0.5f - ssW * 0.6f, ssY - ssH - ssGap * 0.5f, w * 0.5f + ssW * 0.6f, ssY - ssGap * 0.5f);
         }
     }
+
+    private RectF menuNow() { return isStartInMenu() ? startMenuRect : menuRect; }
 
     private float getMenuHoldProgress() {
         if (menuPointerId < 0) return 0f;
@@ -295,35 +335,37 @@ public final class TouchOverlayView extends View {
                 postInvalidateOnAnimation();
             }
         }
+        RectF menu = menuNow();
         Paint menuBg = new Paint(fillPaint);
         Paint menuStroke = new Paint(strokePaint);
         if (minimalGamepadHud && holdProgress <= 0f) {
             menuBg.setAlpha(55);
             menuStroke.setAlpha(95);
         }
-        c.drawRoundRect(menuRect, corner, corner, menuBg);
+        c.drawRoundRect(menu, corner, corner, menuBg);
         if (holdProgress > 0f) {
             c.save();
             clipPath.reset();
-            clipPath.addRoundRect(menuRect, corner, corner, Path.Direction.CW);
+            clipPath.addRoundRect(menu, corner, corner, Path.Direction.CW);
             c.clipPath(clipPath);
-            c.drawRect(menuRect.left, menuRect.top,
-                    menuRect.left + menuRect.width() * holdProgress, menuRect.bottom, menuHoldFillPaint);
+            c.drawRect(menu.left, menu.top,
+                    menu.left + menu.width() * holdProgress, menu.bottom, menuHoldFillPaint);
             c.restore();
         }
-        c.drawRoundRect(menuRect, corner, corner, menuStroke);
+        c.drawRoundRect(menu, corner, corner, menuStroke);
         textPaint.setTextSize(10.5f * dp);
         textPaint.setColor(holdProgress > 0.45f
                 ? Color.rgb(18, 22, 34)
                 : (minimalGamepadHud ? Color.argb(150, 255, 255, 255) : Color.WHITE));
         Paint.FontMetrics fm = textPaint.getFontMetrics();
-        float menuTextY = menuRect.centerY() - (fm.ascent + fm.descent) * 0.5f;
-        c.drawText(holdProgress > 0f ? "HOLD..." : "HOLD MENU", menuRect.centerX(), menuTextY, textPaint);
+        float menuTextY = menu.centerY() - (fm.ascent + fm.descent) * 0.5f;
+        c.drawText(holdProgress > 0f ? "HOLD..." : isStartInMenu() ? "START - HOLD MENU" : "HOLD MENU", menu.centerX(), menuTextY, textPaint);
 
         if (!isPadVisible()) return;
 
         if (isShown(BTN_START)) drawPill(c, startRect, 14f * dp, scene ? "SKIP" : "START", (currentButtons & BTN_START) != 0, fillPaint, 11f * dp);
         if (scene) return;
+        if (isShown(CANCEL)) drawPill(c, cancelRect, 14f * dp, "CANCEL", (currentButtons & BTN_TRIANGLE) != 0, fillPaint, 11f * dp);
         if (!away) {
             drawPad(c, corner);
             return;
@@ -337,12 +379,36 @@ public final class TouchOverlayView extends View {
             c.restore();
             postInvalidateOnAnimation();
         }
-        c.drawOval(handRect, fillPaint);
-        c.drawOval(handRect, strokePaint);
-        textPaint.setTextSize(17f * dp);
-        textPaint.setColor(Color.WHITE);
-        Paint.FontMetrics hand = textPaint.getFontMetrics();
-        c.drawText("\u270B", handRect.centerX(), handRect.centerY() - (hand.ascent + hand.descent) * 0.5f, textPaint);
+        c.drawOval(padRect, fillPaint);
+        c.drawOval(padRect, strokePaint);
+        drawGamepad(c, padRect.centerX(), padRect.centerY(), 10.5f * dp);
+    }
+
+    /** The sign of the button that brings the others back: the gamepad of the web page. `half`: half of its width. */
+    private void drawGamepad(Canvas c, float x, float y, float half) {
+        c.save();
+        c.translate(x, y);
+        c.scale(half / 9f, half / 9f);
+        c.translate(-12f, -13f);
+        Path body = new Path();
+        body.moveTo(7.5f, 8f);
+        body.lineTo(16.5f, 8f);
+        body.cubicTo(19.4f, 8f, 21.6f, 10.7f, 20.87f, 13.57f);
+        body.lineTo(20f, 17.07f);
+        body.cubicTo(19.6f, 18.7f, 17.7f, 19.1f, 16.6f, 17.97f);
+        body.lineTo(14.5f, 16f);
+        body.lineTo(9.5f, 16f);
+        body.lineTo(7.4f, 17.97f);
+        body.cubicTo(6.3f, 19.1f, 4.4f, 18.7f, 4f, 17.07f);
+        body.lineTo(3.13f, 13.57f);
+        body.cubicTo(2.4f, 10.7f, 4.6f, 8f, 7.5f, 8f);
+        body.close();
+        c.drawPath(body, signPaint);
+        c.drawLine(8f, 11f, 8f, 14f, signPaint);
+        c.drawLine(6.5f, 12.5f, 9.5f, 12.5f, signPaint);
+        c.drawPoint(15.5f, 12f, signPaint);
+        c.drawPoint(17.5f, 13.5f, signPaint);
+        c.restore();
     }
 
     /** Everything that hides when the player touches the picture. */
@@ -421,7 +487,7 @@ public final class TouchOverlayView extends View {
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             float x = event.getX(actionIndex);
             float y = event.getY(actionIndex);
-            if (menuRect.contains(x, y) && menuPointerId < 0) {
+            if (menuNow().contains(x, y) && menuPointerId < 0) {
                 menuPointerId = event.getPointerId(actionIndex);
                 menuHoldStartMs = SystemClock.uptimeMillis();
                 menuHoldTriggered = false;
@@ -433,7 +499,7 @@ public final class TouchOverlayView extends View {
                 setPhysical(false);
                 return false;
             }
-            if (away && !scene && handRect.contains(x, y)) {
+            if (away && !scene && padRect.contains(x, y)) {
                 setOnPicture(false);
                 return true;
             }
@@ -449,7 +515,7 @@ public final class TouchOverlayView extends View {
             }
         } else if (action == MotionEvent.ACTION_MOVE && menuPointerId >= 0) {
             int idx = event.findPointerIndex(menuPointerId);
-            if (idx < 0 || !menuRect.contains(event.getX(idx), event.getY(idx))) {
+            if (idx < 0 || !menuNow().contains(event.getX(idx), event.getY(idx))) {
                 menuPointerId = -1;
                 menuHoldTriggered = false;
                 invalidate();
@@ -460,6 +526,9 @@ public final class TouchOverlayView extends View {
                 || ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP)
                     && event.getPointerId(actionIndex) == menuPointerId)) {
             if (menuPointerId >= 0) {
+                boolean tap = action != MotionEvent.ACTION_CANCEL && isStartInMenu()
+                        && SystemClock.uptimeMillis() - menuHoldStartMs < START_TAP_MS;
+                if (tap) tapStart();
                 menuPointerId = -1;
                 menuHoldTriggered = false;
                 invalidate();
@@ -514,6 +583,8 @@ public final class TouchOverlayView extends View {
             if (isShown(BTN_SELECT) && selectRect.contains(x, y)) { buttons |= BTN_SELECT; hitAny = true; continue; }
             if (isShown(BTN_START) && startRect.contains(x, y)) { buttons |= BTN_START; hitAny = true; continue; }
 
+            if (isShown(CANCEL) && cancelRect.contains(x, y)) { buttons |= BTN_TRIANGLE; hitAny = true; continue; }
+
             // D-Pad hit test (generous radius for comfortable thumb movement)
             if (isShown(DPAD)) {
                 float dx = x - dpadCx;
@@ -544,10 +615,36 @@ public final class TouchOverlayView extends View {
         }
 
         send(buttons, lx, ly);
-        if (hitAny) taps = 0;
-        else if (action == MotionEvent.ACTION_DOWN && canHide && !away && ++taps >= TAPS_TO_HIDE) setOnPicture(true);
+        if (hitAny) {
+            taps = 0;
+            onPictureNow = false;
+        } else if (action == MotionEvent.ACTION_DOWN) {
+            onPictureNow = true;
+            tapCounted = SystemClock.uptimeMillis();
+            countTaps(1);
+        }
         return hitAny || currentButtons != 0 || analogPointerId >= 0
                 || action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL;
+    }
+
+    /** The player who keeps touching the picture, with taps or with a finger that stays, wants no buttons on it. */
+    private void countTaps(int more) {
+        if (!canHide || away) return;
+        taps += more;
+        if (taps >= TAPS_TO_HIDE) setOnPicture(true);
+    }
+
+    /** Every event of the window: those of a finger that came down on the picture do not come to this view. */
+    public void watch(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (!onPictureNow || action == MotionEvent.ACTION_DOWN) return;
+        long now = SystemClock.uptimeMillis();
+        int stayed = (int) ((now - tapCounted) / LONG_TAP_MS);
+        if (stayed > 0) {
+            tapCounted = now;
+            countTaps(stayed);
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) onPictureNow = false;
     }
 
     private static float distSq(float x1, float y1, float x2, float y2) {

@@ -163,3 +163,10 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - The table of the minigames said the same thing twice, and its pictures did not appear in every viewer. Now it is shorter, the pictures are plain Markdown, and the touch commands have a page of their own, `docs/TOUCH.md`.
 - The black screen before a bomb was still there on the phone. This time I measured before believing: the game was not slow, it was waiting. It loads a dozen small sounds, one little step for each picture it shows. Now it takes the steps together: from 4 seconds to about 1.
 - My automatic player got lost in the menus several times, because they now arrive earlier than its script expected.
+
+### Christmas afternoon: seven more puzzles for a finger
+- The owner played all of Special on the phone and came back with a list: how each puzzle should be touched, a better sign than the hand, and START out of the way. Nearly everything could be done as asked. Pulleys waits for its turn.
+- I expected Maze Chase to be the hard one, turning a finger into precise directions. It was the easy one: the game keeps the maze as a grid, so the robot finds the way to the finger by itself. The same trick moves the mirrors.
+- The stubborn part was elsewhere. Buttons pressed in good order were sometimes ignored, and I blamed the length of the press, the camera, and my own coordinates (twice rightly) before measuring: after a direction the game is deaf for a third of a second. Now each button is pressed until the game shows that it heard.
+- The Robot at 25 pictures a second was my own caution. The program saw the stumble of the loading, decided that the phone was slow, and did not try again for 40 seconds.
+- Deflector never put its buttons away because it is played with one finger that never leaves the screen, and I counted taps.

@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.view.MotionEvent;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
@@ -46,7 +47,7 @@ public final class GameActivity extends SDLActivity {
             String now = nativeMinigame();
             if (!now.equals(minigame)) {
                 minigame = now;
-                buttons.setShown(shownIn(now), isTouched(now), now.isEmpty(), now.equals(SCENE));
+                buttons.setShown(shownIn(now), isIn("touch", now), now.isEmpty(), now.equals(SCENE));
             }
             String request = nativeTakeNameRequest();
             if (request != null) {
@@ -96,9 +97,15 @@ public final class GameActivity extends SDLActivity {
         field.requestFocus();
     }
 
-    private boolean isTouched(String name) {
-        JSONArray touch = controls.optJSONArray("touch");
-        for (int i = 0; touch != null && i < touch.length(); i++) if (name.equals(touch.optString(i))) return true;
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (buttons != null) buttons.watch(event);
+        return super.dispatchTouchEvent(event);
+    }
+
+    private boolean isIn(String list, String name) {
+        JSONArray names = controls.optJSONArray(list);
+        for (int i = 0; names != null && i < names.length(); i++) if (name.equals(names.optString(i))) return true;
         return false;
     }
 
@@ -110,6 +117,7 @@ public final class GameActivity extends SDLActivity {
                 : new JSONArray[] {controls.optJSONArray("always"), own != null ? own : controls.optJSONArray("menus")};
         for (JSONArray list : lists)
             for (int i = 0; list != null && i < list.length(); i++) names.add(list.optString(i));
+        if (isIn("cancel", name)) names.add("cancel");
         if (own != null && !name.equals("Bomb") && getIntent().getBooleanExtra("debug", false)) names.add("defuse");
         return names;
     }

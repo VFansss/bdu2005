@@ -122,6 +122,7 @@ bool run_vblank(double pause_ms) {
     g.asking_name = request.has_value();
     g.waited_ms = waited;
     g.graphics_ms = graphics;
+    g.governor.enter(g.session->minigame());
     bomb2k5::set_game_rate(g.session->runtime().memory(), g.governor.update(g.rate, std::max(busy, pause_ms), kernel.display().flips));
     return alive;
 }
