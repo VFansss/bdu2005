@@ -21,7 +21,10 @@ constexpr std::uint32_t kPosition = 0x30;
 constexpr std::uint32_t kNode = 0x14D0;
 constexpr std::uint32_t kNodeName = 0x104;
 constexpr std::uint32_t kNodeStill = 0x4AD;
-constexpr std::uint32_t kNodeShown = 0x80;  // 0: the game does not let choose it
+constexpr std::uint32_t kNodeFree = 0x4AC;  // 0: the game does not let choose it
+// In the piece itself: a byte that is 0 when it is hidden, and what it is attached to, which may be hidden too.
+constexpr std::uint32_t kShown = 0x80;
+constexpr std::uint32_t kParent = 0x70;
 
 inline bool is_pointer(std::uint32_t value) { return value >= 0x08800000 && value < 0x09FFF000 && value % 4 == 0; }
 
@@ -42,9 +45,13 @@ inline bool is_moving(const psprecomp::GuestMemory& memory, std::uint32_t piece)
     return is_pointer(node) && memory.load8(node + kNodeStill) == 0;
 }
 
-inline bool is_shown(const psprecomp::GuestMemory& memory, std::uint32_t piece) {
+/// The same questions as the game's own search for the piece in a direction (0x0881F5A0).
+inline bool can_choose(const psprecomp::GuestMemory& memory, std::uint32_t piece) {
     const std::uint32_t node = is_pointer(piece) ? memory.load32(piece + kNode) : 0;
-    return is_pointer(node) && memory.load8(node + kNodeShown) != 0;
+    if (!is_pointer(node) || memory.load8(node + kNodeFree) == 0) return false;
+    for (int depth = 0; is_pointer(piece) && depth < 16; ++depth, piece = memory.load32(piece + kParent))
+        if (memory.load8(piece + kShown) == 0) return false;
+    return true;
 }
 
 inline float dot(const Vector& a, const Vector& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
