@@ -6,7 +6,7 @@
   "repository": "https://github.com/VFansss/bomb2k5",
   "donationUrl": "https://paypal.me/VFansss",
   "theme": "lab",
-  "relayUrl": "",
+  "relayUrl": "https://relay-save-now.sss-net.workers.dev/v1/games/bomb2k5",
   "nativeDownloads": true,
   "firefoxNotice": true,
   "mobileNotice": true

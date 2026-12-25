@@ -191,3 +191,10 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - All the owner's pages on GitHub share one storage in the browser. Every name here already began with `bomb2k5`, so no save had to move. What was missing: a request to the browser to keep them, and a test that guards the names.
 - The ISO is no longer kept unless the player asks: 114 MB taken from every other page was not a choice to make for them.
 - Tried in Edge and Firefox with the real game, next to invented data of another site, which survived. My first test of the request was wrong because my pretend browser forgot its own answer.
+
+### Christmas night, later still: a save that travels
+- The sync had been ready on the page and on Android for a day, waiting for a server. The owner moved the server out of every project into one shared service, so here the server went away and one address took its place.
+- Windows had no sync at all. It now has `SAVE SYNC` in the game's own menu: code, number to compare, the two memory cards side by side, and a warning about what would be lost.
+- Tried with the real game and a browser, both ways, and once more without a code. The program also starts itself again after a new save.
+- Most stumbles were in my trial script: the code of six letters expired while I was reading it from a picture, and twice the script pressed one button too many and I suspected the program.
+- Not tried: a real phone. The owner has it.

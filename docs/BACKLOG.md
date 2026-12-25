@@ -12,9 +12,10 @@ Broad next steps and problems found along the way. One line each, with enough co
 - About a second of black is left before a bomb of the story: some 4 vblanks between one bank of sounds and the next, in the code that calls `0x08874DBC`.
 - Buttons on the screen: the owner will say, game by game, what `config/controls.json` must show.
 - Android: draw on a thread of its own, as Windows does, if phones need it.
-- Memory Card Sync: the owner publishes the relay (`server/README.md`) and puts its address in `config/web-portal.json`.
 - Android: see the new launcher on a phone, with the saves in the Files app.
-- Propose `patches/0011` and `patches/0012` to hell2k: another game can then use its Memory Card without copies.
+- Memory Card Sync: try it on a real phone, with the page and with Windows. Android has been tried only on a computer.
+- Memory Card Sync in the Linux and macOS programs: hell2k's client uses the network and the encryption of Windows.
+- Propose `patches/0011`, `patches/0012` and `patches/0016` to hell2k: another game can then use its Memory Card without copies.
 - Android in CI and in the releases, when the owner has a signing key. Decide on the application id `org.bomb2k5.app` before the first public APK: it cannot change later.
 - `src/jit/` is MIT and knows nothing of this game: propose it to hell2k in place of PSP-V-JIT, with `patches/0003`.
 - Try the page on a phone (touch controls, speed), in Safari, and on a PC with a graphics card: 60 FPS should hold there.
@@ -27,7 +28,6 @@ Broad next steps and problems found along the way. One line each, with enough co
 ## Known problems
 
 - Android: in Challenge 6 (laser mirrors) the sound crackled, and in Challenge 10 some puzzles had none, or crackled and were mute back at the bomb. The crackle is probably the mix of music and effects passing 16 bits, now limited (`patches/0014`): to be confirmed by ear, after the release (owner, 2026-12-25). The silence was not reproduced on Windows, also with the processor slowed down. If it comes back, note whether `×2` is shown after the JIT number.
-- `server/README.md` says to try the sync with `?relay=` in the address, but while `relayUrl` is empty the page turns the sync off and ignores it. Until then, set `data-memory-card-sync="true"` in a copy of the built page.
 - Web: while one long frame loads a level, new code waits in the interpreter, because the browser hands over compiled modules only between frames. ARM64 translates during the frame too.
 - The web build shows a warning of hell2k's own `kernel.cpp` (`is_steady` unused) when that file is compiled again.
 - Movies are skipped on Linux and macOS, and in browsers without H.264: `src/app/system_movie_decoder.cpp` knows only Windows. Android has MediaCodec, macOS VideoToolbox.

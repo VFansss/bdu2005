@@ -183,6 +183,10 @@ Date, decision, reason. Include deliberate differences from the usual method.
 - 2026-12-24: **Reusable:** Android screens can be looked at without a device or an emulator. Robolectric 4.16 with `GraphicsMode.NATIVE` draws an activity to a PNG on a plain JVM in about a minute and a half, even on a computer without virtualization. The same way hell2k's Java sync engine was tried against a browser, through the local relay. It was a project of its own outside the repository: not a dependency.
 - 2026-12-24: no more tests in the Android emulator: without virtualization the title alone takes four minutes. The owner tests on real phones. Touch is tested on Windows, with the same SDL events.
 
+- 2026-12-25: the server for Memory Card Sync left this repository. relay-save-now serves all the owner's projects, each under its own address, and here there is only that address. **Reusable:** write it in one file that the page, CMake and Gradle all read, with a test that looks for a second copy: two versions with different addresses both work, and never find each other.
+- 2026-12-25: a save received while the game runs is written to disk, and the program starts again. The game keeps its save in memory, and the next time it saves it would put the old one back.
+- 2026-12-25: **Reusable:** keep a screen that depends on the network apart from the network: one class with states in and actions out, tried with a pretended device in milliseconds. The real service then needs only a few trials, two devices in each direction, comparing files byte by byte.
+
 ## Confirmed facts
 
 Edition, hashes, entry point, memory map. Move them to their own document when they grow. Mark anything unverified as a hypothesis.

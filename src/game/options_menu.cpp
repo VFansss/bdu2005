@@ -30,7 +30,7 @@ constexpr std::uint32_t kOurTexts = kOptionsMemory + 8 + 8 * OptionsMenu::kMaxRo
 static_assert(kOurTexts + kTextSize * OptionsMenu::kMaxRows <= kOptionsMemory + kOptionsMemorySize);
 
 // In screen heights from the centre. The list moves up and left to make room for our rows.
-constexpr float kLineHeight = 0.0432f, kMoveX = -0.10f, kMoveY = -0.11f;
+constexpr float kLineHeight = 0.0432f, kMoveX = -0.10f, kMoveY = -0.14f;
 
 std::uint32_t entry(const GuestMemory& m, std::uint32_t data, std::uint32_t index) { return m.load32(data + kList + index * 4); }
 

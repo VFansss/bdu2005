@@ -2,6 +2,7 @@
 
 #include "name_keyboard.hpp"
 #include "settings.hpp"
+#include "sync_screen.hpp"
 
 #include <cstdint>
 #include <optional>
@@ -14,7 +15,7 @@ struct SDL_Surface;
 
 namespace bomb2k5 {
 
-/// What the program writes over the game: the settings menu, the keyboard for a name, the FPS counter and short messages.
+/// What the program writes over the game: the settings menu, the keyboard for a name, Memory Card Sync, the FPS counter and short messages.
 /// A picture as large as the PSP's screen, with transparency.
 class Overlay {
 public:
@@ -44,6 +45,7 @@ public:
         bool debug;
         std::optional<std::uint32_t> seed;  // of the bomb being played, shown in debug mode
         const NameKeyboard* keyboard = nullptr;  // over everything else, while there is one
+        const SyncScreen::View* sync = nullptr;  // the same
     };
     /// Draws again if something changed, and then returns true.
     bool update(const State& state);
@@ -53,6 +55,9 @@ public:
 private:
     void draw(const State& state);
     void draw(const NameKeyboard& keyboard);
+    void draw(const SyncScreen::View& sync);
+    void draw(const SyncScreen::Card& card, float x);
+    void large(float middle, float y, const std::string& what, float size, std::uint32_t rgb);
     void text(float x, float y, const std::string& what, std::uint32_t rgb);
     void fill(const SDL_FRect& box, std::uint32_t rgb);
     void plate(float x, float y, float w, float h, std::uint8_t alpha);

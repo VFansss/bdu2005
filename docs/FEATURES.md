@@ -32,6 +32,7 @@ Criteria:
 | FPS counter | On, off | Windows, web |
 | Resolution | Automatic, x1, x2, x3, x4, **always with the resulting size**: 480 x 272, 960 x 544, 1440 x 816, 1920 x 1088 | Windows, web |
 | Full screen | On, off | Windows, web |
+| Save sync | Opens Memory Card Sync, see below | Windows |
 | JIT | On, off | Web, Android |
 | Debug mode | See below | Web: checkbox. Android: switch on the first screen. Windows: Konami code |
 
@@ -123,7 +124,7 @@ How it is made:
 - To test it without a touch screen, the text commands `touch` and `drag` of `--remote` send SDL's touch events to the Windows program.
 
 ## Web portal
-**Status: done.** The relay for the sync is not published yet, so the page hides it.
+**Status: done.**
 
 Criteria:
 - The same structure and level of detail as the pages of hell2k and smashset-forever. The user experience is not invented here: it follows hell2k's `docs/WEB_PORTAL.md`.
@@ -188,18 +189,24 @@ How it is made:
 - `tests/test_web_storage.py` reads the scripts of the site, hell2k's included, and refuses a name without the prefix or a way to reach the data of others. It also tries the request granted, refused, missing and failing.
 
 ## Memory Card Sync
-**Status: ready, waiting for the relay to be published** (`server/README.md`).
+**Status: done on web, Windows and Android.** Android has not been tried on a phone. Not in the Linux and macOS programs.
 
 Criteria:
 - Two devices exchange the save with a code of six characters, then find each other again by themselves.
-- The save is encrypted from device to device. The relay cannot read it and does not store it.
-- Without a published relay nothing about it is visible.
+- Any version with any other: web, Windows, Android.
+- The save is encrypted from device to device. The service in the middle cannot read it and does not store it.
+- Before a save is replaced, the screen says which profiles would be lost. The old save stays beside the new one as `.bak`.
+- On Windows it is the entry `SAVE SYNC` in the game's OPTIONS menu, and works with buttons, keyboard, mouse and touch.
+- Without an address in `relayUrl` nothing about it is visible.
 - Never the saves of debug mode.
 
 How it is made:
-- hell2k's own script and server. `patches/0011` lets another game say where its save is, how to read it and how to draw it; the encryption labels have the name of the project, so two games never mix.
+- The service is [relay-save-now](https://github.com/VFansss/relay-save-now), shared by all the owner's projects. This repository has only the address, once, in `config/web-portal.json`; `tests/test_relay.py` guards that.
+- The page uses hell2k's own script. `patches/0011` lets another game say where its save is, how to read it and how to draw it; the encryption labels have the name of the project, so two games never mix.
 - The Android app has the same sync, with hell2k's Java engine. Checked on a computer against the page, in both directions.
-- Checked with two browsers and the relay on one computer: the same check code on both, the save received, kept after the reload, and loaded by the game.
+- Windows has hell2k's C++ engine, opened to other games by `patches/0016`. `src/game/save_summary.cpp` reads the profiles, `src/app/sync_screen.cpp` is the behaviour of the screen without network or window, `src/app/sync_link.cpp` joins it to the engine, and `overlay.cpp` draws it. `tests/test_sync.cpp` tries the screen with a pretended device.
+- The game stands still while the screen is open. After a save has arrived the Windows program starts itself again, because the game keeps the old save in memory and would write it back.
+- Checked with the published service, page and Windows, in both directions: the same number on both, the warning about the lost profile, the save received and loaded by the game, the old one kept, the restart, and a second connection without a code.
 
 ## Debug mode
 **Status: done** on Windows and web.

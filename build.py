@@ -597,18 +597,6 @@ def cmd_run_web(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_run_relay(args: argparse.Namespace) -> int:
-    """hell2k's relay for Memory Card Sync on this computer. Try it with ?relay=http://127.0.0.1:8787 in the page's address."""
-    need_runtime()
-    database = ROOT / "work" / "relay-monitor.sqlite"
-    database.parent.mkdir(exist_ok=True)
-    env = os.environ | {"PORT": str(args.port), "HELL2K_DB": str(database)}
-    try:
-        return subprocess.run([tool("bun"), str(HELL2K_DIR / "server" / "src" / "bun" / "main.ts")], env=env).returncode
-    except KeyboardInterrupt:
-        return 0
-
-
 # ---- install & project ---------------------------------------------------------------------
 
 # Program -> how to install it on (windows, macos, linux with apt).
@@ -657,10 +645,6 @@ def abis_option(p: argparse.ArgumentParser) -> None:
 
 def program_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("args", nargs="*", help="Passed to the program; put -- before options")
-
-
-def relay_options(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--port", type=int, default=8787)
 
 
 def web_options(p: argparse.ArgumentParser) -> None:
@@ -726,7 +710,6 @@ COMMANDS: dict[str, list[Command]] = {
         Command("headless-web", "Headless boot in WebAssembly (Node)",
                 functools.partial(cmd_run_headless, web=True), program_args),
         Command("web", "Web", cmd_run_web, web_options),
-        Command("relay", "Memory Card Sync relay (Bun)", cmd_run_relay, relay_options),
     ],
     "install": [
         Command("tools", "Find missing tools", cmd_install_tools),
