@@ -95,7 +95,7 @@ How it is made:
 - Android: `TouchOverlayView.java`, adapted from hell2k. In debug mode a DEFUSE button replaces L, R and SELECT together, which a minigame may hide. Web: `chooseButtons`, `showButtons` and `putAway` in `web/app.js`.
 
 ## Touching the game
-**Status: done** on Windows, web and Android, with a finger or the mouse, in all sixteen minigames. The owner tried most of them on a phone and keeps them: "incredibly more comfortable". What changed after that is in [COMPATIBILITY.md](COMPATIBILITY.md#minigames), and waits for the phone.
+**Status: done** on Windows, web and Android, with a finger or the mouse, in all sixteen minigames. The owner tried most of them on a phone and keeps them: "incredibly more comfortable". What was tried is in [COMPATIBILITY.md](COMPATIBILITY.md#minigames).
 
 Criteria:
 - Puzzles that suit it are played with a finger on the picture: tap a square to turn it by 90 degrees, drag the mirror sideways.
@@ -206,7 +206,7 @@ How it is made:
 - Checked: two runs with seed 1234, one of which waited longer in the menu, gave identical pictures of the first two modules; seed 77 gave another mirror puzzle. The first module, the gears, was the same with both seeds. The browser gave the same mirrors as Windows with seed 1234.
 
 ## The only profile is chosen alone
-**Status: done**, to be tried on a phone.
+**Status: done**, tried on a phone by the owner.
 
 Criteria:
 - When there is one profile, SELECT PROFILE goes on with it by itself: at the start, and every time the game comes back there after a bomb or a puzzle, for example leaving a challenge from the pause.

@@ -54,7 +54,7 @@ Two kinds: files, and scenes that the game draws in 3D while they play.
 | `CORE1.PMF`, `CORE2.PMF` | 8 s, 7 s | Played | Played | At start, only one of the two |
 | `ICON1.PMF` | 2 s | - | - | Icon of the PSP menu: the game never plays it |
 
-Start skips them. On Windows they need Media Foundation, which the "N" editions lack, and in the browser H.264: without them, and on Linux and macOS, they are skipped. On the owner's phone they were skipped too: probably corrected, to be confirmed. SKIP INTRO in the options skips them always.
+Start skips them. On Windows they need Media Foundation, which the "N" editions lack, and in the browser H.264: without them, and on Linux and macOS, they are skipped. Android plays them, tried on the owner's phone. SKIP INTRO in the options skips them always.
 
 | 3D scene | Windows | Web | Notes |
 | --- | --- | --- | --- |
@@ -78,12 +78,12 @@ All sixteen open on Windows and go on to what comes next. In the browser Wires, 
 | --- | --- | --- | --- | --- | --- | --- |
 | ![Wires](../media/minigames/wires.png) | Wires (`Wires`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | WIRES PUZZLE | Story, Challenge, Arcade | |
 | ![Mirrors](../media/minigames/mirrors.png) | Mirrors (`Mirror`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | MIRROR PUZZLE | Story, Challenge, Arcade | |
-| ![Pulleys, gears and belts](../media/minigames/pulleys.png) | Pulleys, gears and belts (`Pulley`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | PULLEY PUZZLE | Story, Challenge, Arcade | Approved by touch, except the gears with a belt, which could not be selected: corrected, to be tried again |
+| ![Pulleys, gears and belts](../media/minigames/pulleys.png) | Pulleys, gears and belts (`Pulley`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | PULLEY PUZZLE | Story, Challenge, Arcade | |
 | ![Balls](../media/minigames/balls.png) | Balls (`Ball`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | BALL PUZZLE | Story, Challenge, Arcade | |
 | ![Detonator Rods](../media/minigames/detonator-rods.png) | Detonator Rods (`DetonatorRods`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge | One in every bomb of the story |
 | ![Robot](../media/minigames/robot.png) | Robot (`Robot`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | ROBOT PUZZLE | Story, Challenge, Arcade | |
 | ![Train](../media/minigames/train.png) | Train (`Train`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | TRAIN PUZZLE | Story, Challenge, Arcade | |
-| ![Maze Chase](../media/minigames/maze-chase.png) | Maze Chase (`MazeChaseFollow`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | MAZE CHASE PUZZLE | Story, Challenge, Arcade | Touch works; at some touches the robot kept turning without moving: corrected, to be tried again |
+| ![Maze Chase](../media/minigames/maze-chase.png) | Maze Chase (`MazeChaseFollow`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | MAZE CHASE PUZZLE | Story, Challenge, Arcade | |
 | ![Matching Pairs](../media/minigames/matching-pairs.png) | Matching Pairs (`MatchingPairs`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | |
 | ![Moving Cups](../media/minigames/moving-cups.png) | Moving Cups (`MovingCups`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | |
 | ![Deflector](../media/minigames/deflector.png) | Deflector (`Deflections`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | DEFLECTOR PUZZLE | Story, Challenge, Arcade | |
@@ -95,7 +95,7 @@ All sixteen open on Windows and go on to what comes next. In the browser Wires, 
 
 The owner played the eleven of Special on a phone on 2026-12-25, with the buttons, then the other five: no fault in any of them, except for the sound of some challenges (6 and 10), which crackled or was missing: see [BACKLOG.md](BACKLOG.md). Robot began at 25 pictures a second and was at 60 after a pause: see "Frame rate" in [LEARNINGS.md](LEARNINGS.md).
 
-Touch, by a person on a phone: all of them. Changed afterwards, as the owner asked, and tried only with a simulated finger: the fixed stick of Balls and Evasion, the wider sides of Detonator Rods, the turning of Maze Chase, the gears with a belt in Pulleys. Only with a simulated finger too: a long touch on Wires, the volume and the choice of a module.
+Touch, by a person on a phone: all of them, with the changes that the owner asked for. Only with a simulated finger: the wider sides of Detonator Rods, a long touch on Wires, the volume and the choice of a module.
 
 Also in the program, but not seen in any mode: `Mole`, `Jigsaw` and `Difference`. "Spot The Difference" has a text. Probably left out of the game.
 
