@@ -1,0 +1,42 @@
+# Reference repositories, original game files, private notes
+.references/
+
+# Everything derived from the game: extracted files, generated code, fetched frameworks
+work/
+
+# Build outputs: unfinished pieces, finished and publishable, finished with game data (never publish)
+build/
+dist/
+private/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Game images (add this game's own names here and in config/publish_check.json)
+*.iso
+*.cso
+*.chd
+
+# Your own choice of testing builds
+config/build-for.local.json
+
+# Secrets and local server state
+.env
+.dev.vars
+.wrangler/
+
+# Tools and OS
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

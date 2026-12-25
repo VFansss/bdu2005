@@ -1,0 +1,34 @@
+diff --git a/src/host/ge.cpp b/src/host/ge.cpp
+index 211f545..0f82bbc 100644
+--- a/src/host/ge.cpp
++++ b/src/host/ge.cpp
+@@ -40,7 +40,7 @@ enum : std::uint32_t {
+     kFrameBufPtr = 0x9C, kFrameBufWidth = 0x9D, kZBufPtr = 0x9E, kZBufWidth = 0x9F,
+     kTexAddr0 = 0xA0, kTexBufWidth0 = 0xA8, kClutAddr = 0xB0, kClutAddrUpper = 0xB1,
+     kTransferSrc = 0xB2, kTransferSrcW = 0xB3, kTransferDst = 0xB4, kTransferDstW = 0xB5,
+-    kTexSize0 = 0xB8, kTexMapMode = 0xC0, kTexMode = 0xC2, kTexFormat = 0xC3, kLoadClut = 0xC4,
++    kTexSize0 = 0xB8, kTexMapMode = 0xC0, kTexShadeMap = 0xC1, kTexMode = 0xC2, kTexFormat = 0xC3, kLoadClut = 0xC4,
+     kClutFormat = 0xC5, kTexFilter = 0xC6, kTexWrap = 0xC7, kTexFunc = 0xC9, kTexEnvColor = 0xCA, kTexFlush = 0xCB,
+     kFrameBufPixFormat = 0xD2, kClearMode = 0xD3, kScissor1 = 0xD4, kScissor2 = 0xD5,
+     kAlphaTest = 0xDB, kZTest = 0xDE, kBlendMode = 0xDF, kBlendFixA = 0xE0, kBlendFixB = 0xE1,
+@@ -607,8 +607,18 @@ void Ge::decode_vertex(std::uint32_t address, ClipVertex &out) const {
+         s = projected[0] / q;
+         t = projected[1] / q;
+     } else {
+-        s = (world_n[0] + 1.0f) * 0.5f;
+-        t = (world_n[1] + 1.0f) * 0.5f;
++        // Reflections: how much the surface faces two of the lights, whose positions are used as directions.
++        const auto facing = [&](std::uint32_t light) {
++            const float l[3] = {cmd_float(regs_[kLightPos0 + light * 3u]), cmd_float(regs_[kLightPos0 + light * 3u + 1u]),
++                                cmd_float(regs_[kLightPos0 + light * 3u + 2u])};
++            const float dot = l[0] * world_n[0] + l[1] * world_n[1] + l[2] * world_n[2];
++            // The world matrix may scale the normal: without this the texture repeats many times.
++            const float size = std::sqrt((l[0] * l[0] + l[1] * l[1] + l[2] * l[2]) *
++                                         (world_n[0] * world_n[0] + world_n[1] * world_n[1] + world_n[2] * world_n[2]));
++            return size > 0.0f ? (1.0f + dot / size) * 0.5f : 0.5f;
++        };
++        s = facing(regs_[kTexShadeMap] & 3u);
++        t = facing((regs_[kTexShadeMap] >> 8u) & 3u);
+     }
+     out.u = s * tex_w;
+     out.v = t * tex_h;

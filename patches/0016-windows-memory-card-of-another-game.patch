@@ -1,0 +1,162 @@
+diff --git a/src/platform/memory_card_sync.cpp b/src/platform/memory_card_sync.cpp
+index 0ea6ba8..1b4508f 100644
+--- a/src/platform/memory_card_sync.cpp
++++ b/src/platform/memory_card_sync.cpp
+@@ -234,6 +234,7 @@ std::optional<std::string> json_get_object(const std::string &json, const std::s
+ }
+ 
+ std::string serialize_summary_json(const SaveRecap &s) {
++    if (!s.json.empty()) return s.json;
+     std::ostringstream os;
+     os << "{"
+        << "\"playerName\":\"" << json_escape(s.player_name) << "\","
+@@ -259,6 +260,7 @@ std::string serialize_summary_json(const SaveRecap &s) {
+ SaveRecap parse_summary_json(const std::string &obj) {
+     SaveRecap s;
+     s.valid = true;
++    s.json = obj;
+     s.player_name = json_get_string(obj, "playerName").value_or("Wtf Jr.");
+     s.money = static_cast<std::uint32_t>(json_get_int(obj, "money").value_or(0));
+     s.play_time = static_cast<std::uint32_t>(json_get_int(obj, "playTime").value_or(0));
+@@ -899,6 +901,7 @@ bool native_e2ee_self_test(std::string &err_out) {
+ struct MemoryCardController::Impl {
+     mutable std::mutex mu;
+     MemoryCardSnapshot snap;
++    MemoryCardGame game;
+     std::filesystem::path save_path;
+     std::filesystem::path backup_path;
+     std::filesystem::path peers_path;
+@@ -1013,7 +1016,7 @@ struct MemoryCardController::Impl {
+         std::vector<std::uint8_t> bytes;
+         std::int64_t mtime = 0;
+         if (read_file_bytes(save_path, bytes, mtime)) {
+-            auto s = parse_bh2000_summary(bytes.data(), bytes.size(), mtime);
++            auto s = game.read(bytes.data(), bytes.size(), mtime);
+             snap.local_save = s.value_or(SaveRecap{});
+         } else {
+             snap.local_save = SaveRecap{};
+@@ -1022,7 +1025,7 @@ struct MemoryCardController::Impl {
+         bytes.clear();
+         mtime = 0;
+         if (read_file_bytes(backup_path, bytes, mtime)) {
+-            auto s = parse_bh2000_summary(bytes.data(), bytes.size(), mtime);
++            auto s = game.read(bytes.data(), bytes.size(), mtime);
+             snap.has_backup = s.has_value();
+             snap.backup_save = s.value_or(SaveRecap{});
+         } else {
+@@ -1111,7 +1114,7 @@ struct MemoryCardController::Impl {
+         std::int64_t mtime = 0;
+         if (!read_file_bytes(save_path, bytes, mtime)) {
+             std::lock_guard<std::mutex> lock(mu);
+-            set_status_locked("No local BH2000.BIN save to send", false, true);
++            set_status_locked("No local " + game.save_file + " save to send", false, true);
+             return;
+         }
+         const std::string sha = sha256_hex(bytes.data(), bytes.size());
+@@ -1162,9 +1165,9 @@ struct MemoryCardController::Impl {
+             set_status_locked("Save SHA-256 verification failed!", false, true);
+             return;
+         }
+-        if (!parse_bh2000_summary(raw->data(), raw->size(), 0)) {
++        if (!game.read(raw->data(), raw->size(), 0)) {
+             std::lock_guard<std::mutex> lock(mu);
+-            set_status_locked("Incoming file is not a valid BH2000.BIN", false, true);
++            set_status_locked("Incoming file is not a valid " + game.save_file, false, true);
+             return;
+         }
+         std::error_code ec;
+@@ -1180,7 +1183,7 @@ struct MemoryCardController::Impl {
+             if (!out.good()) {
+                 std::lock_guard<std::mutex> lock(mu);
+                 snap.transfer_busy = false;
+-                set_status_locked("Failed to write BH2000.BIN to disk", false, true);
++                set_status_locked("Failed to write " + game.save_file + " to disk", false, true);
+                 return;
+             }
+         }
+@@ -1313,9 +1316,9 @@ struct MemoryCardController::Impl {
+                 std::sort(nonces.begin(), nonces.end());
+                 const std::string salt_in = nonces[0] + ":" + nonces[1];
+                 auto salt = sha256_bytes(reinterpret_cast<const std::uint8_t *>(salt_in.data()), salt_in.size());
+-                auto raw_aes = hkdf_sha256(*shared, salt, "hell2k-mc-enc-v1", 32u);
+-                auto pair_id_b = hkdf_sha256(*shared, salt, "hell2k-mc-room-v1", 16u);
+-                auto sas_b = hkdf_sha256(*shared, salt, "hell2k-mc-sas-v1", 4u);
++                auto raw_aes = hkdf_sha256(*shared, salt, game.name + "-mc-enc-v1", 32u);
++                auto pair_id_b = hkdf_sha256(*shared, salt, game.name + "-mc-room-v1", 16u);
++                auto sas_b = hkdf_sha256(*shared, salt, game.name + "-mc-sas-v1", 4u);
+                 const std::uint32_t sas_v =
+                     ((static_cast<std::uint32_t>(sas_b[0]) << 24u) |
+                      (static_cast<std::uint32_t>(sas_b[1]) << 16u) |
+@@ -1354,7 +1357,7 @@ struct MemoryCardController::Impl {
+                 std::sort(nonces.begin(), nonces.end());
+                 const std::string salt_in = nonces[0] + ":" + nonces[1];
+                 auto salt = sha256_bytes(reinterpret_cast<const std::uint8_t *>(salt_in.data()), salt_in.size());
+-                auto sess_key = hkdf_sha256(*base_key, salt, "hell2k-mc-session-v1", 32u);
++                auto sess_key = hkdf_sha256(*base_key, salt, game.name + "-mc-session-v1", 32u);
+                 {
+                     std::lock_guard<std::mutex> lock(mu);
+                     aes_key = std::move(sess_key);
+@@ -1663,11 +1666,13 @@ MemoryCardController::~MemoryCardController() {
+ 
+ void MemoryCardController::configure(const std::filesystem::path &ms0_root,
+                                      const std::filesystem::path &config_dir,
+-                                     const std::string &relay_url) {
++                                     const std::string &relay_url,
++                                     const MemoryCardGame &game) {
+     std::lock_guard<std::mutex> lock(impl_->mu);
+-    impl_->save_path = ms0_root / "PSP" / "SAVEDATA" / "ULUS10172DATA00" / "BH2000.BIN";
+-    impl_->backup_path = ms0_root / "PSP" / "SAVEDATA" / "ULUS10172DATA00" / "BH2000.BIN.bak";
+-    impl_->peers_path = config_dir / "hell2k_mc_peers.cfg";
++    impl_->game = game;
++    impl_->save_path = ms0_root / "PSP" / "SAVEDATA" / game.save_folder / game.save_file;
++    impl_->backup_path = ms0_root / "PSP" / "SAVEDATA" / game.save_folder / (game.save_file + ".bak");
++    impl_->peers_path = config_dir / (game.name + "_mc_peers.cfg");
+     impl_->snap.relay_url = relay_url.empty() ? std::string(kDefaultRelayUrl) : relay_url;
+     while (!impl_->snap.relay_url.empty() && impl_->snap.relay_url.back() == '/') {
+         impl_->snap.relay_url.pop_back();
+diff --git a/src/platform/memory_card_sync.hpp b/src/platform/memory_card_sync.hpp
+index 916a54f..c3466f1 100644
+--- a/src/platform/memory_card_sync.hpp
++++ b/src/platform/memory_card_sync.hpp
+@@ -8,6 +8,7 @@
+ #include <atomic>
+ #include <cstdint>
+ #include <filesystem>
++#include <functional>
+ #include <memory>
+ #include <mutex>
+ #include <optional>
+@@ -37,6 +38,7 @@ struct SaveRecap {
+     std::string latest_game_date; // "YYYY-MM-DD" or ""
+     std::size_t size = 0u;
+     std::string sha256_hex;
++    std::string json;             // the summary as the devices exchange it, for a game with a summary of its own
+ };
+ 
+ struct PairedPeer {
+@@ -124,6 +126,15 @@ std::optional<SaveRecap> parse_bh2000_summary(const std::uint8_t *data, std::siz
+ // Native platform crypto self-test helper (used by unit tests on Windows).
+ bool native_e2ee_self_test(std::string &err_out);
+ 
++// What the sync needs to know about the game. As it is, everything stays as for hell2k.
++struct MemoryCardGame {
++    std::string name = "hell2k";  // in the encryption labels: two games never understand each other
++    std::string save_folder = "ULUS10172DATA00";
++    std::string save_file = "BH2000.BIN";
++    // Nothing when the bytes are not a save of this game. If it writes SaveRecap::json, that is what the other device gets.
++    std::function<std::optional<SaveRecap>(const std::uint8_t *data, std::size_t len, std::int64_t mtime_ms)> read = parse_bh2000_summary;
++};
++
+ class MemoryCardController {
+ public:
+     MemoryCardController();
+@@ -134,7 +145,8 @@ public:
+ 
+     void configure(const std::filesystem::path &ms0_root,
+                    const std::filesystem::path &config_dir,
+-                   const std::string &relay_url = kDefaultRelayUrl);
++                   const std::string &relay_url = kDefaultRelayUrl,
++                   const MemoryCardGame &game = {});
+ 
+     void refresh_local();
+     void check_health_async();

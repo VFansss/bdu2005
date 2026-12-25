@@ -1,0 +1,29 @@
+diff --git a/patches/0013-interpreter-do-not-decode-uncommon-instructions-agai.patch b/patches/0013-interpreter-do-not-decode-uncommon-instructions-agai.patch
+new file mode 100644
+index 0000000..0a106b6
+--- /dev/null
++++ b/patches/0013-interpreter-do-not-decode-uncommon-instructions-agai.patch
+@@ -0,0 +1,23 @@
++diff --git a/src/interpreter.cpp b/src/interpreter.cpp
++index 84da363..acb8b42 100644
++--- a/src/interpreter.cpp
+++++ b/src/interpreter.cpp
++@@ -932,7 +932,17 @@ inline bool execute_fast_op(Runtime &rt, AllegrexContext &ctx, std::uint8_t *ram
++         return true;
++     }
++     default: {
++-        const DecodedInstruction d = decode_allegrex(op.word);
+++        // Not decoded again: a DecodedInstruction carries its name in a string, and VFPU code comes here at
+++        // every instruction.
+++        DecodedInstruction d;
+++        d.kind = op.kind;
+++        d.word = op.word;
+++        d.rs = op.rs;
+++        d.rt = op.rt;
+++        d.rd = op.rd;
+++        d.sa = op.shamt;
+++        d.immediate = static_cast<std::int16_t>(op.imm);
+++        d.target = op.word & 0x03FFFFFFu;
++         return execute(rt, ctx, d, pc);
++     }
++     }

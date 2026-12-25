@@ -1,0 +1,51 @@
+diff --git a/patches/0015-interpreter-allocate-the-block-cache-on-first-use.patch b/patches/0015-interpreter-allocate-the-block-cache-on-first-use.patch
+new file mode 100644
+index 0000000..c95d535
+--- /dev/null
++++ b/patches/0015-interpreter-allocate-the-block-cache-on-first-use.patch
+@@ -0,0 +1,45 @@
++diff --git a/src/interpreter.cpp b/src/interpreter.cpp
++index bdce020..d60cf86 100644
++--- a/src/interpreter.cpp
+++++ b/src/interpreter.cpp
++@@ -658,7 +658,13 @@ struct BasicBlock {
++     FastOp delay_slot{};
++ };
++ 
++-thread_local std::array<BasicBlock, 16384u> g_bb_cache{};
+++// Allocated by the first use: as a plain thread_local array its 19 MB would be stored in every WebAssembly build and
+++// copied for each thread, the ones that never interpret included. Kept until the program ends.
+++BasicBlock *basic_block_cache() {
+++    thread_local BasicBlock *cache = nullptr;
+++    if (cache == nullptr) cache = new BasicBlock[16384u];
+++    return cache;
+++}
++ 
++ inline FastOp to_fast_op(const DecodedInstruction &d) noexcept {
++     FastOp op{};
++@@ -1024,6 +1030,7 @@ void build_basic_block(Runtime &rt, const GuestMemory &m, const std::uint8_t *ra
++ void interpret(Runtime &rt, AllegrexContext &ctx) {
++     auto &m = rt.memory();
++     std::uint8_t *ram = m.raw_pointer(kMainRamBase, kMainRamSize);
+++    BasicBlock *const cache = basic_block_cache();
++     std::uint32_t steps = 0u;
++     bool check_registered = false;
++     while (steps < kBudget) {
++@@ -1037,7 +1044,7 @@ void interpret(Runtime &rt, AllegrexContext &ctx) {
++             rt.stop("No recompiled function registered at " + hex32(pc));
++             return;
++         }
++-        BasicBlock &bb = g_bb_cache[(pc >> 2u) & 0x3FFFu];
+++        BasicBlock &bb = cache[(pc >> 2u) & 0x3FFFu];
++         const std::uint64_t ov_tag = (pc >= 0x09F00000u) ? current_overlay_tag(ram) : 0u;
++         if (bb.start_pc != pc || bb.end_pc <= pc ||
++             fast_load32(ram, m, pc) != bb.first_word ||
++@@ -1118,7 +1125,7 @@ bool interpret_one_block(Runtime &rt, AllegrexContext &ctx) {
++         rt.stop("No recompiled function registered at " + hex32(pc));
++         return false;
++     }
++-    BasicBlock &bb = g_bb_cache[(pc >> 2u) & 0x3FFFu];
+++    BasicBlock &bb = basic_block_cache()[(pc >> 2u) & 0x3FFFu];
++     const std::uint64_t ov_tag = (pc >= 0x09F00000u) ? current_overlay_tag(ram) : 0u;
++     if (bb.start_pc != pc || bb.end_pc <= pc ||
++         fast_load32(ram, m, pc) != bb.first_word ||

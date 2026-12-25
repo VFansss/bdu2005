@@ -1,0 +1,844 @@
+diff --git a/android/app/src/main/java/org/hell2k/app/GameFiles.java b/android/app/src/main/java/org/hell2k/app/GameFiles.java
+index 4f0b346..92cb185 100644
+--- a/android/app/src/main/java/org/hell2k/app/GameFiles.java
++++ b/android/app/src/main/java/org/hell2k/app/GameFiles.java
+@@ -63,7 +63,7 @@ public final class GameFiles {
+         }
+ 
+         File staging = new File(ctx.getFilesDir(), DISC_DIR + "_staging");
+-        deleteRecursive(staging);
++        SavePaths.deleteRecursive(staging);
+         if (!staging.mkdirs()) {
+             throw new IOException("Cannot create staging directory");
+         }
+@@ -94,7 +94,7 @@ public final class GameFiles {
+                 }
+             }
+         } catch (IOException | RuntimeException e) {
+-            deleteRecursive(staging);
++            SavePaths.deleteRecursive(staging);
+             throw e;
+         }
+ 
+@@ -102,7 +102,7 @@ public final class GameFiles {
+         byte[] magic = new byte[4];
+         try (FileInputStream fis = new FileInputStream(stagedBoot)) {
+             if (fis.read(magic) != 4 || magic[0] != 0x7F || magic[1] != 'E' || magic[2] != 'L' || magic[3] != 'F') {
+-                deleteRecursive(staging);
++                SavePaths.deleteRecursive(staging);
+                 throw new IOException("Bundled BOOT.BIN is not an unencrypted ELF.");
+             }
+         }
+@@ -112,9 +112,9 @@ public final class GameFiles {
+         }
+ 
+         File target = discDir(ctx);
+-        deleteRecursive(target);
++        SavePaths.deleteRecursive(target);
+         if (!staging.renameTo(target)) {
+-            deleteRecursive(staging);
++            SavePaths.deleteRecursive(staging);
+             throw new IOException("Failed to finalize bundled disc directory");
+         }
+         ms0Dir(ctx, false);
+@@ -165,7 +165,7 @@ public final class GameFiles {
+     public static void importIso(Context ctx, Uri uri, String displayName, IsoExtractor.ProgressListener listener)
+             throws IOException {
+         File staging = new File(ctx.getFilesDir(), DISC_DIR + "_staging");
+-        deleteRecursive(staging);
++        SavePaths.deleteRecursive(staging);
+         if (!staging.mkdirs()) {
+             throw new IOException("Cannot create staging directory");
+         }
+@@ -178,7 +178,7 @@ public final class GameFiles {
+                 IsoExtractor.extract(fis.getChannel(), staging, listener);
+             }
+         } catch (IOException | RuntimeException e) {
+-            deleteRecursive(staging);
++            SavePaths.deleteRecursive(staging);
+             throw e;
+         }
+ 
+@@ -187,7 +187,7 @@ public final class GameFiles {
+         byte[] magic = new byte[4];
+         try (FileInputStream fis = new FileInputStream(stagedBoot)) {
+             if (fis.read(magic) != 4 || magic[0] != 0x7F || magic[1] != 'E' || magic[2] != 'L' || magic[3] != 'F') {
+-                deleteRecursive(staging);
++                SavePaths.deleteRecursive(staging);
+                 throw new IOException("BOOT.BIN is not an unencrypted ELF (USA UMD ISO required).");
+             }
+         }
+@@ -198,23 +198,11 @@ public final class GameFiles {
+         }
+ 
+         File target = discDir(ctx);
+-        deleteRecursive(target);
++        SavePaths.deleteRecursive(target);
+         if (!staging.renameTo(target)) {
+-            deleteRecursive(staging);
++            SavePaths.deleteRecursive(staging);
+             throw new IOException("Failed to finalize extracted disc directory");
+         }
+         ms0Dir(ctx);
+     }
+-
+-    static void deleteRecursive(File f) {
+-        if (f == null || !f.exists()) return;
+-        if (f.isDirectory()) {
+-            File[] children = f.listFiles();
+-            if (children != null) {
+-                for (File c : children) deleteRecursive(c);
+-            }
+-        }
+-        //noinspection ResultOfMethodCallIgnored
+-        f.delete();
+-    }
+ }
+diff --git a/android/app/src/main/java/org/hell2k/app/MemoryCardActivity.java b/android/app/src/main/java/org/hell2k/app/MemoryCardActivity.java
+index ac9a09f..5d53747 100644
+--- a/android/app/src/main/java/org/hell2k/app/MemoryCardActivity.java
++++ b/android/app/src/main/java/org/hell2k/app/MemoryCardActivity.java
+@@ -3,26 +3,25 @@
+ package org.hell2k.app;
+ 
+ import android.app.Activity;
+-import android.content.SharedPreferences;
+ import android.os.Bundle;
+ import android.view.KeyEvent;
+ 
+-import java.io.File;
+-
+ public class MemoryCardActivity extends Activity {
+     private MemoryCardView view;
+ 
+     @Override
+     protected void onCreate(Bundle savedInstanceState) {
+         super.onCreate(savedInstanceState);
+-        SharedPreferences prefs = getSharedPreferences(LauncherActivity.PREFS_NAME, MODE_PRIVATE);
+-        boolean debugMode = prefs.getBoolean(LauncherActivity.PREF_DEBUG_MODE, false);
+-        if (debugMode) {
++        if (!MemoryCardConfig.syncAvailable(this)) {
+             finish();
+             return;
+         }
+-        File ms0Dir = GameFiles.ms0Dir(this, false);
+-        view = new MemoryCardView(this, ms0Dir, this::finish);
++        view = new MemoryCardView(this, MemoryCardConfig.memoryStick(this), this::finish);
++        view.setOnApplyWindowInsetsListener((v, insets) -> {  // apps for Android 15 and later draw under the bars
++            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
++                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
++            return insets;
++        });
+         setContentView(view);
+     }
+ 
+diff --git a/android/app/src/main/java/org/hell2k/app/MemoryCardConfig.java b/android/app/src/main/java/org/hell2k/app/MemoryCardConfig.java
+new file mode 100644
+index 0000000..dcec9ce
+--- /dev/null
++++ b/android/app/src/main/java/org/hell2k/app/MemoryCardConfig.java
+@@ -0,0 +1,33 @@
++// SPDX-License-Identifier: MIT
++// What the Memory Card needs to know about the game and its app. Another game that uses MemoryCardActivity, Engine
++// and View, WssClient, SavePaths and SaveDocumentsProvider writes its own version of this class and of
++// PortalPalette, SaveSummary and SaveCard.
++package org.hell2k.app;
++
++import android.content.Context;
++
++import java.io.File;
++
++final class MemoryCardConfig {
++    /** In the encryption labels: two games never understand each other. */
++    static final String NAME = "hell2k";
++    static final String PREFS_NAME = LauncherActivity.PREFS_NAME;
++    static final String SAVE_FOLDER = "ULUS10172DATA00";
++    static final String SAVE_FILE = "BH2000.BIN";
++
++    private MemoryCardConfig() {}
++
++    static String relayUrl(Context context) {
++        return "https://hell2k-server.sss-net.workers.dev";
++    }
++
++    /** The Memory Stick with the player's saves, never the one of debug mode. */
++    static File memoryStick(Context context) {
++        return GameFiles.ms0Dir(context, false);
++    }
++
++    static boolean syncAvailable(Context context) {
++        return !context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
++                .getBoolean(LauncherActivity.PREF_DEBUG_MODE, false);
++    }
++}
+diff --git a/android/app/src/main/java/org/hell2k/app/MemoryCardEngine.java b/android/app/src/main/java/org/hell2k/app/MemoryCardEngine.java
+index d017f15..26df7b8 100644
+--- a/android/app/src/main/java/org/hell2k/app/MemoryCardEngine.java
++++ b/android/app/src/main/java/org/hell2k/app/MemoryCardEngine.java
+@@ -55,7 +55,6 @@ import javax.crypto.spec.GCMParameterSpec;
+ import javax.crypto.spec.SecretKeySpec;
+ 
+ public final class MemoryCardEngine {
+-    public static final String DEFAULT_RELAY_URL = "https://hell2k-server.sss-net.workers.dev";
+     private static final String PREF_RELAY_URL = "mc_relay_url";
+     private static final String PREF_DEVICE_NAME = "mc_device_name";
+     private static final String PREF_PEERS_JSON = "mc_paired_peers_v1";
+@@ -114,9 +113,9 @@ public final class MemoryCardEngine {
+ 
+     public MemoryCardEngine(Context ctx, File ms0Dir, Callback cb) {
+         this.ctx = ctx.getApplicationContext();
+-        File slot = new File(ms0Dir, "PSP/SAVEDATA/ULUS10172DATA00");
+-        this.saveFile = new File(slot, "BH2000.BIN");
+-        this.backupFile = new File(slot, "BH2000.BIN.bak");
++        File slot = new File(ms0Dir, "PSP/SAVEDATA/" + MemoryCardConfig.SAVE_FOLDER);
++        this.saveFile = new File(slot, MemoryCardConfig.SAVE_FILE);
++        this.backupFile = new File(slot, MemoryCardConfig.SAVE_FILE + ".bak");
+         this.cb = cb;
+     }
+ 
+@@ -126,15 +125,15 @@ public final class MemoryCardEngine {
+     }
+ 
+     public String getRelayUrl() {
+-        SharedPreferences p = ctx.getSharedPreferences(LauncherActivity.PREFS_NAME, Context.MODE_PRIVATE);
+-        String u = p.getString(PREF_RELAY_URL, DEFAULT_RELAY_URL);
+-        if (u == null || !u.startsWith("http")) u = DEFAULT_RELAY_URL;
++        SharedPreferences p = ctx.getSharedPreferences(MemoryCardConfig.PREFS_NAME, Context.MODE_PRIVATE);
++        String u = p.getString(PREF_RELAY_URL, null);
++        if (u == null || !u.startsWith("http")) u = MemoryCardConfig.relayUrl(ctx);
+         return u.replaceAll("/+$", "");
+     }
+ 
+     public void setRelayUrl(String url) {
+         String clean = url == null ? "" : url.trim().replaceAll("/+$", "");
+-        SharedPreferences p = ctx.getSharedPreferences(LauncherActivity.PREFS_NAME, Context.MODE_PRIVATE);
++        SharedPreferences p = ctx.getSharedPreferences(MemoryCardConfig.PREFS_NAME, Context.MODE_PRIVATE);
+         if (clean.startsWith("http://") || clean.startsWith("https://")) {
+             p.edit().putString(PREF_RELAY_URL, clean).apply();
+         } else {
+@@ -143,7 +142,7 @@ public final class MemoryCardEngine {
+     }
+ 
+     public String getDeviceName() {
+-        SharedPreferences p = ctx.getSharedPreferences(LauncherActivity.PREFS_NAME, Context.MODE_PRIVATE);
++        SharedPreferences p = ctx.getSharedPreferences(MemoryCardConfig.PREFS_NAME, Context.MODE_PRIVATE);
+         String n = p.getString(PREF_DEVICE_NAME, "");
+         if (n != null && !n.trim().isEmpty()) return n.trim();
+         String model = Build.MODEL != null && !Build.MODEL.isEmpty() ? Build.MODEL : "Android";
+@@ -153,14 +152,14 @@ public final class MemoryCardEngine {
+     public void setDeviceName(String name) {
+         String clean = name == null ? "" : name.trim();
+         if (clean.length() > 24) clean = clean.substring(0, 24);
+-        SharedPreferences p = ctx.getSharedPreferences(LauncherActivity.PREFS_NAME, Context.MODE_PRIVATE);
++        SharedPreferences p = ctx.getSharedPreferences(MemoryCardConfig.PREFS_NAME, Context.MODE_PRIVATE);
+         p.edit().putString(PREF_DEVICE_NAME, clean).apply();
+     }
+ 
+     public List<PairedPeer> loadPeers() {
+         List<PairedPeer> out = new ArrayList<>();
+         try {
+-            SharedPreferences p = ctx.getSharedPreferences(LauncherActivity.PREFS_NAME, Context.MODE_PRIVATE);
++            SharedPreferences p = ctx.getSharedPreferences(MemoryCardConfig.PREFS_NAME, Context.MODE_PRIVATE);
+             JSONArray arr = new JSONArray(p.getString(PREF_PEERS_JSON, "[]"));
+             for (int i = 0; i < arr.length(); i++) {
+                 JSONObject o = arr.getJSONObject(i);
+@@ -188,7 +187,7 @@ public final class MemoryCardEngine {
+                 o.put("pairedAt", p.pairedAt);
+                 arr.put(o);
+             }
+-            ctx.getSharedPreferences(LauncherActivity.PREFS_NAME, Context.MODE_PRIVATE)
++            ctx.getSharedPreferences(MemoryCardConfig.PREFS_NAME, Context.MODE_PRIVATE)
+                     .edit().putString(PREF_PEERS_JSON, arr.toString()).apply();
+         } catch (Exception ignored) {
+         }
+@@ -376,7 +375,7 @@ public final class MemoryCardEngine {
+     public void sendSave() {
+         bg.execute(() -> {
+             try {
+-                if (!saveFile.isFile()) throw new Exception("No local BH2000.BIN save");
++                if (!saveFile.isFile()) throw new Exception("No local " + MemoryCardConfig.SAVE_FILE + " save");
+                 byte[] raw = readFileBytes(saveFile);
+                 String sha = SaveSummary.sha256Hex(raw);
+                 cb.onStatus("Encrypting and sending save...", false, false);
+@@ -577,9 +576,9 @@ public final class MemoryCardEngine {
+             String peerNonce = m.optString("nonce", "");
+             byte[] shared = deriveEcdhShared(ecdhPair.getPrivate(), m.optString("pub", ""));
+             byte[] salt = nonceSalt(myNonce, peerNonce);
+-            pendingRawKey = hkdfSha256(shared, salt, "hell2k-mc-enc-v1", 32);
+-            byte[] pairIdBytes = hkdfSha256(shared, salt, "hell2k-mc-room-v1", 16);
+-            byte[] sasBytes = hkdfSha256(shared, salt, "hell2k-mc-sas-v1", 4);
++            pendingRawKey = hkdfSha256(shared, salt, MemoryCardConfig.NAME + "-mc-enc-v1", 32);
++            byte[] pairIdBytes = hkdfSha256(shared, salt, MemoryCardConfig.NAME + "-mc-room-v1", 16);
++            byte[] sasBytes = hkdfSha256(shared, salt, MemoryCardConfig.NAME + "-mc-sas-v1", 4);
+             long sasVal = (((sasBytes[0] & 0xFFL) << 24) | ((sasBytes[1] & 0xFFL) << 16)
+                     | ((sasBytes[2] & 0xFFL) << 8) | (sasBytes[3] & 0xFFL)) % 10000L;
+             pendingPairId = toHex(pairIdBytes);
+@@ -592,7 +591,7 @@ public final class MemoryCardEngine {
+             String peerNonce = m.optString("nonce", "");
+             byte[] baseKey = Base64.decode(activePairedPeer.keyB64, Base64.DEFAULT);
+             byte[] salt = nonceSalt(myNonce, peerNonce);
+-            aesKey = hkdfSha256(baseKey, salt, "hell2k-mc-session-v1", 32);
++            aesKey = hkdfSha256(baseKey, salt, MemoryCardConfig.NAME + "-mc-session-v1", 32);
+             JSONObject ok = new JSONObject();
+             ok.put("kind", "auth_ok");
+             ok.put("device", getDeviceName());
+@@ -659,24 +658,7 @@ public final class MemoryCardEngine {
+         msg.put("hasSave", local != null);
+         msg.put("supportsGzip", true);
+         if (local != null) {
+-            JSONObject s = new JSONObject();
+-            s.put("playerName", local.playerName);
+-            s.put("money", local.money);
+-            s.put("playTime", local.playTime);
+-            s.put("jobsUnlocked", local.jobsUnlocked);
+-            s.put("jobsTotal", local.jobsTotal);
+-            s.put("toolsUnlocked", local.toolsUnlocked);
+-            s.put("toolsTotal", local.toolsTotal);
+-            s.put("trinketsOwnedUnique", local.trinketsOwned);
+-            s.put("trinketsOwnedTotal", local.trinketsOwnedTotal);
+-            s.put("trinketsTotal", local.trinketsTotal);
+-            s.put("titlesUnlocked", local.titlesUnlocked);
+-            s.put("titlesTotal", local.titlesTotal);
+-            s.put("updatedAt", local.updatedAt.isEmpty() ? JSONObject.NULL : local.updatedAt);
+-            s.put("latestGameDate", local.latestGameDate.isEmpty() ? JSONObject.NULL : local.latestGameDate);
+-            s.put("size", local.size);
+-            s.put("sha256", local.sha256);
+-            msg.put("summary", s);
++            msg.put("summary", local.toJson());
+         } else {
+             msg.put("summary", JSONObject.NULL);
+         }
+@@ -692,21 +674,7 @@ public final class MemoryCardEngine {
+             if (msg.optBoolean("hasSave", false)) {
+                 JSONObject s = msg.optJSONObject("summary");
+                 if (s != null) {
+-                    rem = new SaveSummary();
+-                    rem.playerName = s.optString("playerName", "Wtf Jr.");
+-                    rem.money = s.optInt("money", 0);
+-                    rem.playTime = s.optInt("playTime", 0);
+-                    rem.jobsUnlocked = s.optInt("jobsUnlocked", 0);
+-                    rem.jobsTotal = s.optInt("jobsTotal", 40);
+-                    rem.toolsUnlocked = s.optInt("toolsUnlocked", 0);
+-                    rem.toolsTotal = s.optInt("toolsTotal", 10);
+-                    rem.trinketsOwned = s.optInt("trinketsOwnedUnique", 0);
+-                    rem.trinketsOwnedTotal = s.optInt("trinketsOwnedTotal", 0);
+-                    rem.trinketsTotal = s.optInt("trinketsTotal", 255);
+-                    rem.updatedAt = s.isNull("updatedAt") ? "" : s.optString("updatedAt", "");
+-                    rem.latestGameDate = s.isNull("latestGameDate") ? "" : s.optString("latestGameDate", "");
+-                    rem.size = s.optInt("size", 0);
+-                    rem.sha256 = s.optString("sha256", "");
++                    rem = SaveSummary.fromJson(s);
+                 }
+             }
+             cb.onRemoteMeta(peerDevice, rem);
+@@ -748,7 +716,7 @@ public final class MemoryCardEngine {
+         if (!expectedSha.isEmpty() && !expectedSha.equals(actualSha)) {
+             throw new Exception("Save SHA-256 mismatch");
+         }
+-        if (SaveSummary.parse(raw, 0) == null) throw new Exception("Invalid BH2000.BIN file");
++        if (SaveSummary.parse(raw, 0) == null) throw new Exception("Invalid " + MemoryCardConfig.SAVE_FILE + " file");
+         File parent = saveFile.getParentFile();
+         if (parent != null && !parent.exists()) parent.mkdirs();
+         if (saveFile.isFile()) {
+diff --git a/android/app/src/main/java/org/hell2k/app/MemoryCardView.java b/android/app/src/main/java/org/hell2k/app/MemoryCardView.java
+index c66e79f..c141d27 100644
+--- a/android/app/src/main/java/org/hell2k/app/MemoryCardView.java
++++ b/android/app/src/main/java/org/hell2k/app/MemoryCardView.java
+@@ -379,145 +379,6 @@ public final class MemoryCardView extends FrameLayout implements MemoryCardEngin
+         }));
+     }
+ 
+-    // ---- Savegame Card Builder with colored 0-100% progress bars & +/- deltas ----
+-
+-    private LinearLayout buildSaveCard(String title, SaveSummary s, String emptyNote, SaveSummary.SaveDelta delta) {
+-        LinearLayout card = new LinearLayout(getContext());
+-        card.setOrientation(LinearLayout.VERTICAL);
+-        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+-        card.setBackground(cardBg(PANEL, LINE, 1));
+-
+-        TextView head = new TextView(getContext());
+-        head.setText(title);
+-        head.setTextColor(OLIVE);
+-        head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+-        head.setTypeface(Typeface.DEFAULT_BOLD);
+-        card.addView(head);
+-
+-        if (s == null) {
+-            TextView empty = new TextView(getContext());
+-            empty.setText(emptyNote);
+-            empty.setTextColor(MUTED);
+-            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+-            empty.setPadding(0, dp(10), 0, dp(6));
+-            card.addView(empty);
+-            return card;
+-        }
+-
+-        // Subtitle: Saved timestamp + player name
+-        TextView sub = new TextView(getContext());
+-        String pName = (s.playerName == null || s.playerName.isEmpty()) ? "Wtf Jr." : s.playerName;
+-        sub.setText("Saved: " + s.displayTimestamp() + "  \u2022  " + pName);
+-        sub.setTextColor(MUTED);
+-        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+-        sub.setPadding(0, dp(3), 0, dp(8));
+-        card.addView(sub);
+-
+-        // Money row with cents formatting & optional +/- delta
+-        LinearLayout moneyRow = new LinearLayout(getContext());
+-        moneyRow.setOrientation(LinearLayout.HORIZONTAL);
+-        moneyRow.setGravity(Gravity.CENTER_VERTICAL);
+-        TextView moneyVal = new TextView(getContext());
+-        moneyVal.setText(SaveSummary.formatMoney(s.money));
+-        moneyVal.setTextColor(PHOSPHOR);
+-        moneyVal.setBackground(cardBg(DISPLAY, LINE, 1));
+-        moneyVal.setPadding(dp(8), dp(2), dp(8), dp(2));
+-        moneyVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+-        moneyVal.setTypeface(Typeface.DEFAULT_BOLD);
+-        moneyRow.addView(moneyVal);
+-        if (delta != null && delta.money != 0) {
+-            moneyRow.addView(makeDeltaBadge(SaveSummary.formatMoneyDelta(delta.money), delta.money > 0));
+-        }
+-        LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(
+-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+-        mrLp.bottomMargin = dp(8);
+-        card.addView(moneyRow, mrLp);
+-
+-        // 3 colored 0-100% progress rows: Jobs, Trinkets, Tools
+-        card.addView(makeProgressRow("Jobs", s.jobsUnlocked, s.jobsTotal > 0 ? s.jobsTotal : 40,
+-                OLIVE, delta != null ? delta.jobs : 0, delta != null));
+-        card.addView(makeProgressRow("Trinkets", s.trinketsOwned, s.trinketsTotal > 0 ? s.trinketsTotal : 255,
+-                AMBER, delta != null ? delta.trinkets : 0, delta != null));
+-        card.addView(makeProgressRow("Tools", s.toolsUnlocked, s.toolsTotal > 0 ? s.toolsTotal : 10,
+-                PHOSPHOR, delta != null ? delta.tools : 0, delta != null));
+-
+-        return card;
+-    }
+-
+-    private TextView makeDeltaBadge(String text, boolean positive) {
+-        TextView tv = new TextView(getContext());
+-        tv.setText(text);
+-        tv.setTextColor(positive ? PHOSPHOR : Color.rgb(255, 130, 130));
+-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+-        tv.setTypeface(Typeface.DEFAULT_BOLD);
+-        tv.setPadding(dp(6), dp(2), dp(6), dp(2));
+-        tv.setBackground(cardBg(
+-                positive ? Color.rgb(20, 56, 36) : Color.rgb(66, 22, 28),
+-                positive ? PHOSPHOR : Color.rgb(255, 92, 92), 1));
+-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+-        lp.leftMargin = dp(8);
+-        tv.setLayoutParams(lp);
+-        return tv;
+-    }
+-
+-    private LinearLayout makeProgressRow(String label, int count, int total, int barColor, int deltaVal, boolean showDelta) {
+-        int pct = total > 0 ? Math.max(0, Math.min(100, Math.round((count * 100f) / total))) : 0;
+-
+-        LinearLayout wrap = new LinearLayout(getContext());
+-        wrap.setOrientation(LinearLayout.VERTICAL);
+-        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
+-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+-        wlp.bottomMargin = dp(7);
+-        wrap.setLayoutParams(wlp);
+-
+-        LinearLayout row = new LinearLayout(getContext());
+-        row.setOrientation(LinearLayout.HORIZONTAL);
+-        row.setGravity(Gravity.CENTER_VERTICAL);
+-
+-        TextView lbl = new TextView(getContext());
+-        lbl.setText(String.format(Locale.US, "%s  %d/%d", label, count, total));
+-        lbl.setTextColor(INK);
+-        lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+-        row.addView(lbl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+-
+-        if (showDelta && deltaVal != 0) {
+-            row.addView(makeDeltaBadge((deltaVal > 0 ? "+" : "") + deltaVal, deltaVal > 0));
+-        }
+-
+-        TextView pctTv = new TextView(getContext());
+-        pctTv.setText(pct + "%");
+-        pctTv.setTextColor(barColor);
+-        pctTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+-        pctTv.setTypeface(Typeface.DEFAULT_BOLD);
+-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+-        plp.leftMargin = dp(8);
+-        row.addView(pctTv, plp);
+-        wrap.addView(row);
+-
+-        // Colored horizontal bar track + fill
+-        LinearLayout track = new LinearLayout(getContext());
+-        track.setOrientation(LinearLayout.HORIZONTAL);
+-        track.setBackground(cardBg(METAL, METAL, 0));
+-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
+-        tlp.topMargin = dp(3);
+-        if (pct > 0) {
+-            View fill = new View(getContext());
+-            GradientDrawable fg = new GradientDrawable();
+-            fg.setColor(barColor);
+-            fg.setCornerRadius(dp(3));
+-            fill.setBackground(fg);
+-            track.addView(fill, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, pct));
+-        }
+-        if (pct < 100) {
+-            View rem = new View(getContext());
+-            track.addView(rem, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 100 - pct));
+-        }
+-        wrap.addView(track, tlp);
+-        return wrap;
+-    }
+-
+     /** Lays out two cards side-by-side (left-to-right horizontal scroll if narrow) in landscape, or stacked in portrait. */
+     private View buildResponsivePair(View first, View second) {
+         if (!isLandscape) {
+@@ -581,10 +442,10 @@ public final class MemoryCardView extends FrameLayout implements MemoryCardEngin
+ 
+     private void renderHome() {
+         refreshLocal();
+-        LinearLayout hero = buildSaveCard(
++        LinearLayout hero = SaveCard.build(getContext(),
+                 "Your savegame (" + engine.getDeviceName() + ")",
+                 localSummary,
+-                "No local save found yet (BH2000.BIN).",
++                "No local save found yet (" + MemoryCardConfig.SAVE_FILE + ").",
+                 null);
+         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+@@ -1067,13 +928,13 @@ public final class MemoryCardView extends FrameLayout implements MemoryCardEngin
+                 ? SaveSummary.computeDelta(localSummary, remoteSummary)
+                 : null;
+ 
+-        LinearLayout localCard = buildSaveCard(
++        LinearLayout localCard = SaveCard.build(getContext(),
+                 "Your savegame (" + engine.getDeviceName() + ")",
+                 localSummary,
+                 "No local save found on this device.",
+                 null);
+ 
+-        LinearLayout remoteCard = buildSaveCard(
++        LinearLayout remoteCard = SaveCard.build(getContext(),
+                 peerDevice.isEmpty() ? "Remote device" : peerDevice,
+                 remoteSummary,
+                 remoteMetaReceived ? "No save found on remote device." : "Reading remote save...",
+diff --git a/android/app/src/main/java/org/hell2k/app/SaveCard.java b/android/app/src/main/java/org/hell2k/app/SaveCard.java
+new file mode 100644
+index 0000000..cc15edc
+--- /dev/null
++++ b/android/app/src/main/java/org/hell2k/app/SaveCard.java
+@@ -0,0 +1,172 @@
++// SPDX-License-Identifier: MIT
++// The progress stored in a save, drawn as a card. Every game that uses the Memory Card Sync has its own.
++package org.hell2k.app;
++
++import android.content.Context;
++import android.graphics.Color;
++import android.graphics.Typeface;
++import android.graphics.drawable.GradientDrawable;
++import android.util.TypedValue;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import static org.hell2k.app.PortalPalette.*;
++
++import java.util.Locale;
++
++final class SaveCard {
++    private SaveCard() {}
++
++    private static int dp(Context context, int v) {
++        return Math.round(v * context.getResources().getDisplayMetrics().density);
++    }
++
++    private static GradientDrawable surface(Context context, int fill, int stroke, int strokeDp) {
++        GradientDrawable g = new GradientDrawable();
++        g.setColor(fill);
++        g.setCornerRadius(dp(context, 6));
++        g.setStroke(dp(context, strokeDp), stroke);
++        return g;
++    }
++
++    /** `delta`: what replacing the save of this device with this one changes, or null. */
++    static LinearLayout build(Context context, String title, SaveSummary s, String emptyNote, SaveSummary.SaveDelta delta) {
++        LinearLayout card = new LinearLayout(context);
++        card.setOrientation(LinearLayout.VERTICAL);
++        card.setPadding(dp(context, 14), dp(context, 12), dp(context, 14), dp(context, 12));
++        card.setBackground(surface(context, PANEL, LINE, 1));
++
++        TextView head = new TextView(context);
++        head.setText(title);
++        head.setTextColor(OLIVE);
++        head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
++        head.setTypeface(Typeface.DEFAULT_BOLD);
++        card.addView(head);
++
++        if (s == null) {
++            TextView empty = new TextView(context);
++            empty.setText(emptyNote);
++            empty.setTextColor(MUTED);
++            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
++            empty.setPadding(0, dp(context, 10), 0, dp(context, 6));
++            card.addView(empty);
++            return card;
++        }
++
++        // Subtitle: Saved timestamp + player name
++        TextView sub = new TextView(context);
++        String pName = (s.playerName == null || s.playerName.isEmpty()) ? "Wtf Jr." : s.playerName;
++        sub.setText("Saved: " + s.displayTimestamp() + "  \u2022  " + pName);
++        sub.setTextColor(MUTED);
++        sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
++        sub.setPadding(0, dp(context, 3), 0, dp(context, 8));
++        card.addView(sub);
++
++        // Money row with cents formatting & optional +/- delta
++        LinearLayout moneyRow = new LinearLayout(context);
++        moneyRow.setOrientation(LinearLayout.HORIZONTAL);
++        moneyRow.setGravity(Gravity.CENTER_VERTICAL);
++        TextView moneyVal = new TextView(context);
++        moneyVal.setText(SaveSummary.formatMoney(s.money));
++        moneyVal.setTextColor(PHOSPHOR);
++        moneyVal.setBackground(surface(context, DISPLAY, LINE, 1));
++        moneyVal.setPadding(dp(context, 8), dp(context, 2), dp(context, 8), dp(context, 2));
++        moneyVal.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
++        moneyVal.setTypeface(Typeface.DEFAULT_BOLD);
++        moneyRow.addView(moneyVal);
++        if (delta != null && delta.money != 0) {
++            moneyRow.addView(badge(context, SaveSummary.formatMoneyDelta(delta.money), delta.money > 0));
++        }
++        LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        mrLp.bottomMargin = dp(context, 8);
++        card.addView(moneyRow, mrLp);
++
++        // 3 colored 0-100% progress rows: Jobs, Trinkets, Tools
++        card.addView(progressRow(context, "Jobs", s.jobsUnlocked, s.jobsTotal > 0 ? s.jobsTotal : 40,
++                OLIVE, delta != null ? delta.jobs : 0, delta != null));
++        card.addView(progressRow(context, "Trinkets", s.trinketsOwned, s.trinketsTotal > 0 ? s.trinketsTotal : 255,
++                AMBER, delta != null ? delta.trinkets : 0, delta != null));
++        card.addView(progressRow(context, "Tools", s.toolsUnlocked, s.toolsTotal > 0 ? s.toolsTotal : 10,
++                PHOSPHOR, delta != null ? delta.tools : 0, delta != null));
++
++        return card;
++    }
++
++    private static TextView badge(Context context, String text, boolean positive) {
++        TextView tv = new TextView(context);
++        tv.setText(text);
++        tv.setTextColor(positive ? PHOSPHOR : Color.rgb(255, 130, 130));
++        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
++        tv.setTypeface(Typeface.DEFAULT_BOLD);
++        tv.setPadding(dp(context, 6), dp(context, 2), dp(context, 6), dp(context, 2));
++        tv.setBackground(surface(context, 
++                positive ? Color.rgb(20, 56, 36) : Color.rgb(66, 22, 28),
++                positive ? PHOSPHOR : Color.rgb(255, 92, 92), 1));
++        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        lp.leftMargin = dp(context, 8);
++        tv.setLayoutParams(lp);
++        return tv;
++    }
++
++    private static LinearLayout progressRow(Context context, String label, int count, int total, int barColor, int deltaVal, boolean showDelta) {
++        int pct = total > 0 ? Math.max(0, Math.min(100, Math.round((count * 100f) / total))) : 0;
++
++        LinearLayout wrap = new LinearLayout(context);
++        wrap.setOrientation(LinearLayout.VERTICAL);
++        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        wlp.bottomMargin = dp(context, 7);
++        wrap.setLayoutParams(wlp);
++
++        LinearLayout row = new LinearLayout(context);
++        row.setOrientation(LinearLayout.HORIZONTAL);
++        row.setGravity(Gravity.CENTER_VERTICAL);
++
++        TextView lbl = new TextView(context);
++        lbl.setText(String.format(Locale.US, "%s  %d/%d", label, count, total));
++        lbl.setTextColor(INK);
++        lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
++        row.addView(lbl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
++
++        if (showDelta && deltaVal != 0) {
++            row.addView(badge(context, (deltaVal > 0 ? "+" : "") + deltaVal, deltaVal > 0));
++        }
++
++        TextView pctTv = new TextView(context);
++        pctTv.setText(pct + "%");
++        pctTv.setTextColor(barColor);
++        pctTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
++        pctTv.setTypeface(Typeface.DEFAULT_BOLD);
++        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
++                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
++        plp.leftMargin = dp(context, 8);
++        row.addView(pctTv, plp);
++        wrap.addView(row);
++
++        // Colored horizontal bar track + fill
++        LinearLayout track = new LinearLayout(context);
++        track.setOrientation(LinearLayout.HORIZONTAL);
++        track.setBackground(surface(context, METAL, METAL, 0));
++        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(context, 6));
++        tlp.topMargin = dp(context, 3);
++        if (pct > 0) {
++            View fill = new View(context);
++            GradientDrawable fg = new GradientDrawable();
++            fg.setColor(barColor);
++            fg.setCornerRadius(dp(context, 3));
++            fill.setBackground(fg);
++            track.addView(fill, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, pct));
++        }
++        if (pct < 100) {
++            View rem = new View(context);
++            track.addView(rem, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 100 - pct));
++        }
++        wrap.addView(track, tlp);
++        return wrap;
++    }
++}
+diff --git a/android/app/src/main/java/org/hell2k/app/SaveDocumentsProvider.java b/android/app/src/main/java/org/hell2k/app/SaveDocumentsProvider.java
+index 67ce9ba..284bfdb 100644
+--- a/android/app/src/main/java/org/hell2k/app/SaveDocumentsProvider.java
++++ b/android/app/src/main/java/org/hell2k/app/SaveDocumentsProvider.java
+@@ -40,7 +40,7 @@ public final class SaveDocumentsProvider extends DocumentsProvider {
+     }
+ 
+     private File root() {
+-        return GameFiles.ms0Dir(context());
++        return MemoryCardConfig.memoryStick(context());
+     }
+ 
+     private File existing(String id) throws FileNotFoundException {
+@@ -72,7 +72,7 @@ public final class SaveDocumentsProvider extends DocumentsProvider {
+                 .add(Root.COLUMN_DOCUMENT_ID, SavePaths.ROOT_ID)
+                 .add(Root.COLUMN_TITLE, app.loadLabel(context().getPackageManager()) + (debug ? " (debug)" : ""))
+                 .add(Root.COLUMN_SUMMARY, "Memory Card")
+-                .add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
++                .add(Root.COLUMN_ICON, app.icon)
+                 .add(Root.COLUMN_FLAGS, Root.FLAG_LOCAL_ONLY | Root.FLAG_SUPPORTS_CREATE | Root.FLAG_SUPPORTS_IS_CHILD);
+         return cursor;
+     }
+@@ -167,7 +167,7 @@ public final class SaveDocumentsProvider extends DocumentsProvider {
+     @Override
+     public void deleteDocument(String id) throws FileNotFoundException {
+         File file = notTheCardItself(id);
+-        GameFiles.deleteRecursive(file);
++        SavePaths.deleteRecursive(file);
+         if (file.exists()) throw new FileNotFoundException("Cannot delete " + id);
+         revokeDocumentPermission(id);
+         changedIn(file.getParentFile());
+diff --git a/android/app/src/main/java/org/hell2k/app/SavePaths.java b/android/app/src/main/java/org/hell2k/app/SavePaths.java
+index ae4742e..2367028 100644
+--- a/android/app/src/main/java/org/hell2k/app/SavePaths.java
++++ b/android/app/src/main/java/org/hell2k/app/SavePaths.java
+@@ -54,4 +54,16 @@ final class SavePaths {
+         }
+         return file;
+     }
++
++    static void deleteRecursive(File f) {
++        if (f == null || !f.exists()) return;
++        if (f.isDirectory()) {
++            File[] children = f.listFiles();
++            if (children != null) {
++                for (File c : children) deleteRecursive(c);
++            }
++        }
++        //noinspection ResultOfMethodCallIgnored
++        f.delete();
++    }
+ }
+diff --git a/android/app/src/main/java/org/hell2k/app/SaveSummary.java b/android/app/src/main/java/org/hell2k/app/SaveSummary.java
+index 66a2ee6..8adcf05 100644
+--- a/android/app/src/main/java/org/hell2k/app/SaveSummary.java
++++ b/android/app/src/main/java/org/hell2k/app/SaveSummary.java
+@@ -2,6 +2,9 @@
+ // Clean-room BH2000.BIN savegame summary reader for Android launcher recap & Memory Card Sync.
+ package org.hell2k.app;
+ 
++import org.json.JSONException;
++import org.json.JSONObject;
++
+ import java.io.File;
+ import java.io.FileInputStream;
+ import java.io.IOException;
+@@ -104,6 +107,47 @@ public final class SaveSummary {
+         return (latestGameDate != null && !latestGameDate.isEmpty()) ? latestGameDate : "Unknown";
+     }
+ 
++    /** What the other device is told about this save before a transfer. */
++    JSONObject toJson() throws JSONException {
++        JSONObject s = new JSONObject();
++        s.put("playerName", playerName);
++        s.put("money", money);
++        s.put("playTime", playTime);
++        s.put("jobsUnlocked", jobsUnlocked);
++        s.put("jobsTotal", jobsTotal);
++        s.put("toolsUnlocked", toolsUnlocked);
++        s.put("toolsTotal", toolsTotal);
++        s.put("trinketsOwnedUnique", trinketsOwned);
++        s.put("trinketsOwnedTotal", trinketsOwnedTotal);
++        s.put("trinketsTotal", trinketsTotal);
++        s.put("titlesUnlocked", titlesUnlocked);
++        s.put("titlesTotal", titlesTotal);
++        s.put("updatedAt", updatedAt.isEmpty() ? JSONObject.NULL : updatedAt);
++        s.put("latestGameDate", latestGameDate.isEmpty() ? JSONObject.NULL : latestGameDate);
++        s.put("size", size);
++        s.put("sha256", sha256);
++        return s;
++    }
++
++    static SaveSummary fromJson(JSONObject s) {
++        SaveSummary rem = new SaveSummary();
++        rem.playerName = s.optString("playerName", "Wtf Jr.");
++        rem.money = s.optInt("money", 0);
++        rem.playTime = s.optInt("playTime", 0);
++        rem.jobsUnlocked = s.optInt("jobsUnlocked", 0);
++        rem.jobsTotal = s.optInt("jobsTotal", 40);
++        rem.toolsUnlocked = s.optInt("toolsUnlocked", 0);
++        rem.toolsTotal = s.optInt("toolsTotal", 10);
++        rem.trinketsOwned = s.optInt("trinketsOwnedUnique", 0);
++        rem.trinketsOwnedTotal = s.optInt("trinketsOwnedTotal", 0);
++        rem.trinketsTotal = s.optInt("trinketsTotal", 255);
++        rem.updatedAt = s.isNull("updatedAt") ? "" : s.optString("updatedAt", "");
++        rem.latestGameDate = s.isNull("latestGameDate") ? "" : s.optString("latestGameDate", "");
++        rem.size = s.optInt("size", 0);
++        rem.sha256 = s.optString("sha256", "");
++        return rem;
++    }
++
+     private static long u32(byte[] d, int off) {
+         return ByteBuffer.wrap(d, off, 4).order(ByteOrder.LITTLE_ENDIAN).getInt() & 0xFFFFFFFFL;
+     }
+diff --git a/android/app/src/main/java/org/hell2k/app/WssClient.java b/android/app/src/main/java/org/hell2k/app/WssClient.java
+index b79fb8e..aa989b9 100644
+--- a/android/app/src/main/java/org/hell2k/app/WssClient.java
++++ b/android/app/src/main/java/org/hell2k/app/WssClient.java
+@@ -43,7 +43,7 @@ public final class WssClient {
+     }
+ 
+     public void connectAsync() {
+-        Thread t = new Thread(this::runLoop, "hell2k-wss");
++        Thread t = new Thread(this::runLoop, MemoryCardConfig.NAME + "-wss");
+         t.setDaemon(true);
+         t.start();
+     }
+@@ -96,7 +96,7 @@ public final class WssClient {
+                     + "Connection: Upgrade\r\n"
+                     + "Sec-WebSocket-Key: " + wsKey + "\r\n"
+                     + "Sec-WebSocket-Version: 13\r\n"
+-                    + "User-Agent: hell2k-android/1.0\r\n\r\n";
++                    + "User-Agent: " + MemoryCardConfig.NAME + "-android/1.0\r\n\r\n";
+             synchronized (writeLock) {
+                 out.write(req.getBytes(StandardCharsets.US_ASCII));
+                 out.flush();
+@@ -240,7 +240,7 @@ public final class WssClient {
+                 if (s != null) s.close();
+             } catch (Throwable ignored) {
+             }
+-        }, "hell2k-wss-close");
++        }, MemoryCardConfig.NAME + "-wss-close");
+         closer.setDaemon(true);
+         closer.start();
+     }

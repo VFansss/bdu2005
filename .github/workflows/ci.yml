@@ -1,0 +1,79 @@
+name: CI
+
+# Push only: adding pull_request would run everything twice for branches of this repository.
+# If the project accepts pull requests from forks, add the pull_request trigger.
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["**.md"]  # text-only changes need no build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-ci:
+    name: Check - CI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Legal check (no game data in the repository)
+        run: python build.py check legal
+      - name: Python tests
+        run: python build.py check python
+
+  # Linux and macOS are not built here for now: see docs/BACKLOG.md.
+  build-windows:
+    name: Build - Windows x64
+    needs: check-ci
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build
+      - name: Build and test
+        run: python build.py check cpp
+      - name: Python tests
+        run: python build.py check python
+
+  build-android:
+    name: Build - Android ARM64
+    needs: check-ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Unsigned package (legal check on its contents)
+        run: python build.py build android
+
+  build-web:
+    name: Build - Web
+    needs: check-ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build
+      - uses: mymindstorm/setup-emsdk@v16
+        with:
+          version: "7.0.1"  # keep equal to the version in BUILDING.md
+      - name: Translator to WebAssembly against the interpreter
+        run: python build.py check web
+      - name: Site (legal check on its contents)
+        run: python build.py build web
+      # Deploy - Web publishes exactly these files.
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/master'
+        with:
+          name: web-site
+          path: dist/web
+          if-no-files-found: error

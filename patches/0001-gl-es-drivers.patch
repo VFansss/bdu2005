@@ -1,0 +1,170 @@
+diff --git a/src/host/ge_gl.cpp b/src/host/ge_gl.cpp
+index cdf7491..d54a8c9 100644
+--- a/src/host/ge_gl.cpp
++++ b/src/host/ge_gl.cpp
+@@ -230,7 +230,16 @@ void main() { o_color = vec4(texture(u_tex, v_uv).rgb, 1.0); }
+ 
+ GLuint compile(GLenum type, const char *source) {
+     const GLuint shader = glCreateShader(type);
++#ifdef HELL2K_DESKTOP_GL
++    if (hell2k_gl_is_es) { // the same program with the other first line
++        const char *parts[2] = {"#version 300 es\n", std::strchr(source, '\n') + 1};
++        glShaderSource(shader, 2, parts, nullptr);
++    } else {
++        glShaderSource(shader, 1, &source, nullptr);
++    }
++#else
+     glShaderSource(shader, 1, &source, nullptr);
++#endif
+     glCompileShader(shader);
+     GLint ok = 0;
+     glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+diff --git a/src/host/gl_desktop.cpp b/src/host/gl_desktop.cpp
+index 2fb1924..8475158 100644
+--- a/src/host/gl_desktop.cpp
++++ b/src/host/gl_desktop.cpp
+@@ -10,9 +10,13 @@
+ HELL2K_GL_FUNCS(HELL2K_GL_DEF)
+ #undef HELL2K_GL_DEF
+ 
++bool hell2k_gl_is_es = false;
++
+ namespace {
++using ClearDepth = void(APIENTRY *)(GLdouble);
++ClearDepth clear_depth = nullptr;
+ void APIENTRY clear_depthf_fallback(GLfloat d) {
+-    glClearDepth(static_cast<GLdouble>(d));
++    if (clear_depth != nullptr) clear_depth(static_cast<GLdouble>(d));
+ }
+ } // namespace
+ 
+@@ -31,7 +35,12 @@ bool hell2k_load_desktop_gl(void *(*loader)(const char *)) noexcept {
+ #undef HELL2K_GL_LOAD
+ 
+     if (!hell2k_glClearDepthf) {
++        clear_depth = reinterpret_cast<ClearDepth>(loader("glClearDepth"));
+         hell2k_glClearDepthf = &clear_depthf_fallback;
+     }
++    if (ok) {
++        const auto *version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
++        hell2k_gl_is_es = version != nullptr && std::string_view(version).starts_with("OpenGL ES");
++    }
+     return ok;
+ }
+diff --git a/src/host/gl_desktop.hpp b/src/host/gl_desktop.hpp
+index 46fc5a7..1914ad7 100644
+--- a/src/host/gl_desktop.hpp
++++ b/src/host/gl_desktop.hpp
+@@ -5,7 +5,66 @@
+ #include <SDL3/SDL_opengl.h>
+ #include <SDL3/SDL_opengl_glext.h>
+ 
++using Hell2k_glBindTexture = decltype(&::glBindTexture);
++using Hell2k_glBlendFunc = decltype(&::glBlendFunc);
++using Hell2k_glClear = decltype(&::glClear);
++using Hell2k_glClearColor = decltype(&::glClearColor);
++using Hell2k_glClearStencil = decltype(&::glClearStencil);
++using Hell2k_glColorMask = decltype(&::glColorMask);
++using Hell2k_glCopyTexSubImage2D = decltype(&::glCopyTexSubImage2D);
++using Hell2k_glDeleteTextures = decltype(&::glDeleteTextures);
++using Hell2k_glDepthFunc = decltype(&::glDepthFunc);
++using Hell2k_glDepthMask = decltype(&::glDepthMask);
++using Hell2k_glDisable = decltype(&::glDisable);
++using Hell2k_glDrawArrays = decltype(&::glDrawArrays);
++using Hell2k_glDrawElements = decltype(&::glDrawElements);
++using Hell2k_glEnable = decltype(&::glEnable);
++using Hell2k_glGenTextures = decltype(&::glGenTextures);
++using Hell2k_glGetError = decltype(&::glGetError);
++using Hell2k_glGetIntegerv = decltype(&::glGetIntegerv);
++using Hell2k_glGetString = decltype(&::glGetString);
++using Hell2k_glPixelStorei = decltype(&::glPixelStorei);
++using Hell2k_glReadBuffer = decltype(&::glReadBuffer);
++using Hell2k_glReadPixels = decltype(&::glReadPixels);
++using Hell2k_glScissor = decltype(&::glScissor);
++using Hell2k_glStencilFunc = decltype(&::glStencilFunc);
++using Hell2k_glStencilMask = decltype(&::glStencilMask);
++using Hell2k_glStencilOp = decltype(&::glStencilOp);
++using Hell2k_glTexImage2D = decltype(&::glTexImage2D);
++using Hell2k_glTexParameteri = decltype(&::glTexParameteri);
++using Hell2k_glTexSubImage2D = decltype(&::glTexSubImage2D);
++using Hell2k_glViewport = decltype(&::glViewport);
++
+ #define HELL2K_GL_FUNCS(X) \
++    X(Hell2k_glBindTexture, glBindTexture) \
++    X(Hell2k_glBlendFunc, glBlendFunc) \
++    X(Hell2k_glClear, glClear) \
++    X(Hell2k_glClearColor, glClearColor) \
++    X(Hell2k_glClearStencil, glClearStencil) \
++    X(Hell2k_glColorMask, glColorMask) \
++    X(Hell2k_glCopyTexSubImage2D, glCopyTexSubImage2D) \
++    X(Hell2k_glDeleteTextures, glDeleteTextures) \
++    X(Hell2k_glDepthFunc, glDepthFunc) \
++    X(Hell2k_glDepthMask, glDepthMask) \
++    X(Hell2k_glDisable, glDisable) \
++    X(Hell2k_glDrawArrays, glDrawArrays) \
++    X(Hell2k_glDrawElements, glDrawElements) \
++    X(Hell2k_glEnable, glEnable) \
++    X(Hell2k_glGenTextures, glGenTextures) \
++    X(Hell2k_glGetError, glGetError) \
++    X(Hell2k_glGetIntegerv, glGetIntegerv) \
++    X(Hell2k_glGetString, glGetString) \
++    X(Hell2k_glPixelStorei, glPixelStorei) \
++    X(Hell2k_glReadBuffer, glReadBuffer) \
++    X(Hell2k_glReadPixels, glReadPixels) \
++    X(Hell2k_glScissor, glScissor) \
++    X(Hell2k_glStencilFunc, glStencilFunc) \
++    X(Hell2k_glStencilMask, glStencilMask) \
++    X(Hell2k_glStencilOp, glStencilOp) \
++    X(Hell2k_glTexImage2D, glTexImage2D) \
++    X(Hell2k_glTexParameteri, glTexParameteri) \
++    X(Hell2k_glTexSubImage2D, glTexSubImage2D) \
++    X(Hell2k_glViewport, glViewport) \
+     X(PFNGLACTIVETEXTUREPROC, glActiveTexture) \
+     X(PFNGLATTACHSHADERPROC, glAttachShader) \
+     X(PFNGLBINDBUFFERPROC, glBindBuffer) \
+@@ -55,6 +114,37 @@
+ HELL2K_GL_FUNCS(HELL2K_GL_DECL)
+ #undef HELL2K_GL_DECL
+ 
++// The functions of OpenGL 1.1 are loaded too: with an OpenGL ES driver (ANGLE) they are not those of
++// the system library.
++#define glBindTexture hell2k_glBindTexture
++#define glBlendFunc hell2k_glBlendFunc
++#define glClear hell2k_glClear
++#define glClearColor hell2k_glClearColor
++#define glClearStencil hell2k_glClearStencil
++#define glColorMask hell2k_glColorMask
++#define glCopyTexSubImage2D hell2k_glCopyTexSubImage2D
++#define glDeleteTextures hell2k_glDeleteTextures
++#define glDepthFunc hell2k_glDepthFunc
++#define glDepthMask hell2k_glDepthMask
++#define glDisable hell2k_glDisable
++#define glDrawArrays hell2k_glDrawArrays
++#define glDrawElements hell2k_glDrawElements
++#define glEnable hell2k_glEnable
++#define glGenTextures hell2k_glGenTextures
++#define glGetError hell2k_glGetError
++#define glGetIntegerv hell2k_glGetIntegerv
++#define glGetString hell2k_glGetString
++#define glPixelStorei hell2k_glPixelStorei
++#define glReadBuffer hell2k_glReadBuffer
++#define glReadPixels hell2k_glReadPixels
++#define glScissor hell2k_glScissor
++#define glStencilFunc hell2k_glStencilFunc
++#define glStencilMask hell2k_glStencilMask
++#define glStencilOp hell2k_glStencilOp
++#define glTexImage2D hell2k_glTexImage2D
++#define glTexParameteri hell2k_glTexParameteri
++#define glTexSubImage2D hell2k_glTexSubImage2D
++#define glViewport hell2k_glViewport
+ #define glActiveTexture hell2k_glActiveTexture
+ #define glAttachShader hell2k_glAttachShader
+ #define glBindBuffer hell2k_glBindBuffer
+@@ -100,4 +190,7 @@ HELL2K_GL_FUNCS(HELL2K_GL_DECL)
+ #define glUseProgram hell2k_glUseProgram
+ #define glVertexAttribPointer hell2k_glVertexAttribPointer
+ 
++// True when the context is OpenGL ES 3 instead of desktop OpenGL: only the shading language differs.
++extern bool hell2k_gl_is_es;
++
+ bool hell2k_load_desktop_gl(void *(*loader)(const char *)) noexcept;

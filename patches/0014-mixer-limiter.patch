@@ -1,0 +1,47 @@
+diff --git a/src/host/devices.cpp b/src/host/devices.cpp
+index db449fe..48e9ede 100644
+--- a/src/host/devices.cpp
++++ b/src/host/devices.cpp
+@@ -261,10 +261,26 @@ void Kernel::drain_audio(std::uint64_t until_us) {
+     if (mix_ring_.empty() || mix_read_ == 0u || until <= mix_read_) return;
+     const auto frames = static_cast<std::uint32_t>(std::min<std::uint64_t>(until - mix_read_, kMixRingFrames));
+     mix_out_.resize(static_cast<std::size_t>(frames) * 2u);
++    // Music and effects together can pass the 16 bits. Cutting them there crackles: lower the volume around the peak
++    // instead, slowly enough that the wave keeps its shape: down in a few ms before it, up again in a fifth of a second. Sound below the limit is not touched.
++    constexpr float kDown = 1.0f / 1024.0f, kUp = 1.0f / 8820.0f;
++    const auto slot_of = [this](std::uint32_t i) { return static_cast<std::size_t>((mix_read_ + i) % kMixRingFrames) * 2u; };
++    mix_gains_.resize(frames);
++    for (std::uint32_t i = frames; i-- > 0u;) {
++        const std::size_t slot = slot_of(i);
++        const std::int32_t loudest = std::max(std::abs(mix_ring_[slot]), std::abs(mix_ring_[slot + 1u]));
++        const float gain = loudest > 32767 ? 32767.0f / static_cast<float>(loudest) : 1.0f;
++        mix_gains_[i] = i + 1u < frames ? std::min(gain, mix_gains_[i + 1u] + kDown) : gain;
++    }
+     for (std::uint32_t i = 0; i < frames; ++i) {
+-        const std::size_t slot = static_cast<std::size_t>((mix_read_ + i) % kMixRingFrames) * 2u;
+-        mix_out_[i * 2u] = static_cast<std::int16_t>(std::clamp(mix_ring_[slot], -32768, 32767));
+-        mix_out_[i * 2u + 1u] = static_cast<std::int16_t>(std::clamp(mix_ring_[slot + 1u], -32768, 32767));
++        const std::size_t slot = slot_of(i);
++        mix_gain_ = std::min(mix_gains_[i], mix_gain_ + kUp);
++        const auto level = [this](std::int32_t sample) {
++            if (mix_gain_ < 1.0f) sample = static_cast<std::int32_t>(static_cast<float>(sample) * mix_gain_);
++            return static_cast<std::int16_t>(std::clamp(sample, -32768, 32767));
++        };
++        mix_out_[i * 2u] = level(mix_ring_[slot]);
++        mix_out_[i * 2u + 1u] = level(mix_ring_[slot + 1u]);
+         mix_ring_[slot] = 0;
+         mix_ring_[slot + 1u] = 0;
+     }
+diff --git a/src/host/kernel.hpp b/src/host/kernel.hpp
+index c6d576d..5989228 100644
+--- a/src/host/kernel.hpp
++++ b/src/host/kernel.hpp
+@@ -563,6 +563,8 @@ private:
+     std::vector<std::int32_t> mix_ring_;    // stereo, indexed by sample % ring size
+     std::uint64_t mix_read_{};              // next sample handed to the sink
+     std::vector<std::int16_t> mix_out_;
++    std::vector<float> mix_gains_;           // of the frames being drained, where they are too loud
++    float mix_gain_{1.0f};                   // of the last one
+     std::shared_ptr<void> sas_;             // sas.cpp state
+     void install_atrac();    // atrac.cpp: ATRAC3/ATRAC3+ streams (music, speech)
+     void install_savedata();
