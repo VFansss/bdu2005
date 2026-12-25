@@ -29,17 +29,11 @@ jobs:
       - name: Python tests
         run: python build.py check python
 
-  build-desktop:
-    name: Build - ${{ matrix.label }}
+  # Linux and macOS are not built here for now: see docs/BACKLOG.md.
+  build-windows:
+    name: Build - Windows x64
     needs: check-ci
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { label: Windows x64, os: windows-latest }
-          - { label: Linux x64, os: ubuntu-latest }
-          - { label: macOS ARM64, os: macos-latest }
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-build

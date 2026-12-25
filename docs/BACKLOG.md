@@ -13,7 +13,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 - Buttons on the screen: the owner will say, game by game, what `config/controls.json` must show.
 - Android: draw on a thread of its own, as Windows does, if phones need it.
 - Android: see the new launcher on a phone, with the saves in the Files app.
-- Linux and macOS later, not in 1.0.0 (owner, 2026-12-25). Memory Card Sync there: hell2k's client uses the network and the encryption of Windows.
+- Linux and macOS later, not in 1.0.0 (owner, 2026-12-25), and out of CI since 2026-12-26. To resume: put their jobs back in `ci.yml` and in `testing` of `config/build-for.json`; the Linux build stopped on a name clash fixed since, but not built again there. Memory Card Sync there: hell2k's client uses the network and the encryption of Windows.
 - Propose `patches/0011`, `patches/0012` and `patches/0016` to hell2k: another game can then use its Memory Card without copies.
 - `src/jit/` is MIT and knows nothing of this game: propose it to hell2k in place of PSP-V-JIT, with `patches/0003`.
 - Try the page on a phone (touch controls, speed), in Safari, and on a PC with a graphics card: 60 FPS should hold there.
@@ -25,6 +25,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 
 ## Known problems
 
+- Web (owner, 2026-12-26): sometimes the sound disappears when a level loads, and Pulleys crashed once while it opened. Not reproduced and the cause is not known. Tried: Pulleys opened again and again in Edge without a graphics card and in Node, with slow and unordered reads of the disc, a slower processor, and touches at random during the loading. The page now says why it stops, wakes a suspended sound, and its diagnostics tell a game that makes no sound from a browser that does not play it: ask for them.
 - Android: in Challenge 6 (laser mirrors) the sound crackled, and in Challenge 10 some puzzles had none, or crackled and were mute back at the bomb. The crackle is probably the mix of music and effects passing 16 bits, now limited (`patches/0014`): to be confirmed by ear, after the release (owner, 2026-12-25). The silence was not reproduced on Windows, also with the processor slowed down. If it comes back, note whether `×2` is shown after the JIT number.
 - Web: while one long frame loads a level, new code waits in the interpreter, because the browser hands over compiled modules only between frames. ARM64 translates during the frame too.
 - The web build shows a warning of hell2k's own `kernel.cpp` (`is_steady` unused) when that file is compiled again.

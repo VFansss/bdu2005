@@ -4,6 +4,7 @@ import contextlib
 import io
 import re
 import shlex
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -73,6 +74,14 @@ class BuildCliTests(unittest.TestCase):
                       {"testing": ["typo"]}):
             with self.subTest(wrong), self.assertRaises(build.ToolError):
                 build.group_commands(wrong, builds)
+
+    def test_gradle_can_run_after_a_checkout(self) -> None:
+        """Windows does not mind, but on Linux a file without this mark is refused."""
+        try:
+            listed = subprocess.run(["git", "ls-files", "-s", "android/gradlew"], cwd=build.ROOT, capture_output=True, text=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("not a git checkout")
+        self.assertTrue(listed.startswith("100755"), listed)
 
     def test_local_file_changes_only_testing(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

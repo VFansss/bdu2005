@@ -26,7 +26,9 @@ constexpr std::uint32_t kNodeFree = 0x4AC;  // 0: the game does not let choose i
 constexpr std::uint32_t kShown = 0x80;
 constexpr std::uint32_t kParent = 0x70;
 
-inline bool is_pointer(std::uint32_t value) { return value >= 0x08800000 && value < 0x09FFF000 && value % 4 == 0; }
+/// Not in the last pages of the memory: what is read beside a piece, up to `kNode`, must be inside too.
+constexpr bool is_pointer(std::uint32_t value) { return value >= 0x08800000 && value < 0x09FFE000 && value % 4 == 0; }
+static_assert(is_pointer(0x08800000) && !is_pointer(0x0A000000 - kNode) && !is_pointer(0x0A000000 - kNode - kPosition));
 
 inline float load_float(const psprecomp::GuestMemory& memory, std::uint32_t address) {
     float value = 0;

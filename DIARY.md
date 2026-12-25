@@ -198,3 +198,9 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - Tried with the real game and a browser, both ways, and once more without a code. The program also starts itself again after a new save.
 - Most stumbles were in my trial script: the code of six letters expired while I was reading it from a picture, and twice the script pressed one button too many and I suspected the program.
 - Not tried: a real phone. The owner has it.
+
+### The day after: a crash that hides
+- The owner found three things on the page: sound that sometimes goes away when a level loads, a crash while Pulleys opened, and no touch commands. I could not make the first two happen, and I tried for long.
+- Two good suspects fell. The memory of the page looked too small for the cache of the disc, until I measured it. And a crash I was happy to see was only my test closing the game before its work was finished.
+- What I did repair I found by reading: an error inside the game froze the page without a message, an error in the touch code could take the whole game down, and nobody woke up a sound that the browser had put to sleep. If it happens again, the page will at least say why.
+- The CI was red on Linux and Android for two small reasons: a function with the same name as one of the standard library, and a script without permission to run.

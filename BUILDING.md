@@ -117,7 +117,7 @@ The Android app reads the same names, links and `relayUrl`; its theme is `Look.j
 
 | Workflow | When | What it does |
 | --- | --- | --- |
-| `ci.yml` | Every push | Checks, then Windows, Linux, macOS, Android and the page |
+| `ci.yml` | Every push | Checks, then Windows, Android and the page. Linux and macOS are off for now |
 | `deploy-web.yml` | CI passed on `master` | Publishes on GitHub Pages the same page that CI built. In the repository's settings, the source of Pages must be "GitHub Actions" |
 | `release.yml` | A tag `v` + `VERSION` on `master` | Publishes the Windows package and the signed APK, with checksums. Started by hand it only builds them |
 

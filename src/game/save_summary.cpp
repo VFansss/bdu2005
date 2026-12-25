@@ -66,7 +66,7 @@ std::optional<SaveSummary::Profile> read_profile(std::span<const std::uint8_t> b
 
 // ---- JSON: only what a summary needs ----
 
-std::string quoted(std::string_view text) {
+std::string json_text(std::string_view text) {
     std::string out = "\"";
     for (const char c : text) {
         const auto code = static_cast<std::uint8_t>(c);
@@ -227,15 +227,15 @@ std::optional<SaveSummary> SaveSummary::read(std::span<const std::uint8_t> save,
 }
 
 std::string SaveSummary::json() const {
-    std::string out = "{\"updatedAt\":" + quoted(format_time(saved_at)) + ",\"sha256\":" + quoted(sha256) + ",\"profiles\":[";
+    std::string out = "{\"updatedAt\":" + json_text(format_time(saved_at)) + ",\"sha256\":" + json_text(sha256) + ",\"profiles\":[";
     for (std::size_t i = 0; i < profiles.size(); ++i) {
         if (i > 0) out += ',';
         if (!profiles[i]) {
             out += "null";
             continue;
         }
-        out += "{\"name\":" + quoted(profiles[i]->name) + ",\"special\":" + (profiles[i]->special ? "true" : "false");
-        for (std::size_t part = 0; part < kParts.size(); ++part) out += ',' + quoted(kParts[part].key) + ':' + std::to_string(profiles[i]->parts[part]);
+        out += "{\"name\":" + json_text(profiles[i]->name) + ",\"special\":" + (profiles[i]->special ? "true" : "false");
+        for (std::size_t part = 0; part < kParts.size(); ++part) out += ',' + json_text(kParts[part].key) + ':' + std::to_string(profiles[i]->parts[part]);
         out += '}';
     }
     return out + "]}";

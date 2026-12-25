@@ -116,7 +116,15 @@ void Session::read_finger(Pad& pad) {
     typing_ = name_request().has_value() || (typing_ && pad.finger);
     Pad seen = pad;
     if (typing_) seen.finger = false;
-    touch_.apply(runtime_->memory(), seen);
+    try {
+        touch_.apply(runtime_->memory(), seen);
+    } catch (const psprecomp::Error& e) {  // a puzzle that is not as expected: this touch is lost, the game goes on
+        std::cerr << "[touch] " << touch_.minigame() << ": " << e.what() << '\n';
+        touch_ = {};
+        choose_piece(runtime_->memory(), 0);
+        seen = pad;
+        seen.finger = false;
+    }
     pad.buttons = seen.buttons;
     pad.x = seen.x;
     pad.y = seen.y;
