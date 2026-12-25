@@ -5,6 +5,12 @@
 #include "ge_gl.hpp"
 
 #include <SDL3/SDL.h>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -25,6 +31,18 @@ SDL_Window* create_window(SDL_WindowFlags flags, bool hidden) {
     SDL_Window* window = SDL_CreateWindow("bomb2k5", kWidth * 2, kHeight * 2, flags);
     if (window == nullptr) throw std::runtime_error(std::string("no window: ") + SDL_GetError());
     SDL_SetWindowMinimumSize(window, kWidth, kHeight);
+#ifdef _WIN32
+    if (auto* hwnd = static_cast<HWND>(SDL_GetPointerProperty(
+            SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr))) {
+        HINSTANCE instance = GetModuleHandleW(nullptr);
+        if (auto* big = static_cast<HICON>(LoadImageW(
+                instance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), LR_SHARED)))
+            SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(big));
+        if (auto* small_icon = static_cast<HICON>(LoadImageW(
+                instance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED)))
+            SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(small_icon));
+    }
+#endif
     return window;
 }
 

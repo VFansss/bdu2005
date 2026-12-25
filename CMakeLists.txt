@@ -75,6 +75,7 @@ if(NOT EMSCRIPTEN)
         target_link_options(bomb2k5 PRIVATE -static)  # no libstdc++/libgcc DLLs to ship
     endif()
     if(WIN32)
+        target_sources(bomb2k5 PRIVATE packaging/windows/bomb2k5.rc)
         target_link_libraries(bomb2k5 PRIVATE mfuuid ole32)
         add_custom_command(TARGET bomb2k5 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:bomb2k5>")
