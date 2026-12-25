@@ -190,7 +190,7 @@ How it is made:
 - `tests/test_web_storage.py` reads the scripts of the site, hell2k's included, and refuses a name without the prefix or a way to reach the data of others. It also tries the request granted, refused, missing and failing.
 
 ## Memory Card Sync
-**Status: done on web, Windows and Android.** Android has not been tried on a phone. Not in the Linux and macOS programs.
+**Status: done on web, Windows and Android.** The owner tried it on 2026-12-25 and it works well. Not in the Linux and macOS programs.
 
 Criteria:
 - Two devices exchange the save with a code of six characters, then find each other again by themselves.

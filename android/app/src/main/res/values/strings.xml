@@ -48,7 +48,7 @@
     <string name="control_touch">Touch</string>
     <string name="control_touch_info">The screen shows only the buttons that each minigame needs.</string>
     <string name="control_picture">On the picture</string>
-    <string name="control_picture_info">Tap the tiles of Wires, tap the cells of Detonator Lasers and the rail beside a detector, drag the mirror of Deflector.</string>
+    <string name="control_picture_info">Menus, bombs and every minigame can be played by touching the picture. The gamepad at the top left brings the buttons back.</string>
     <string name="control_menu">Hold Menu</string>
     <string name="control_menu_info">Press and hold it to leave the game and come back here.</string>
     <string name="control_pad">Gamepad and keyboard</string>
