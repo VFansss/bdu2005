@@ -118,7 +118,7 @@ Play the entire game with **touch or mouse** (direct screen interaction + automa
 
 ### Extra Options & Shareable Bomb Seeds
 
-- **Enhanced OPTIONS menu:** on Windows and Android, the game's own OPTIONS menu adds **frame rate** (`30`, `60`, or `AUTO`), an **FPS counter**, **internal resolution**, and (on Windows) **full screen**. On desktop, press `F1` to open options at any moment, `F11` to toggle full screen, and `Esc` to leave full screen.
+- **Enhanced OPTIONS menu:** on Windows and Android, the game's own OPTIONS menu adds **frame rate** (`30`, `60`, or `AUTO`), an **FPS counter**, **internal resolution**, **skip intro**, and (on Windows) **full screen**. On desktop, press `F1` to open options at any moment, `F11` to toggle full screen, and `Esc` to leave full screen.
 - **Shareable bomb seeds:** to replay the exact same bomb or challenge a friend, run `bomb2k5.exe --seed 1234` or add `?seed=1234` to the web URL. Any number works; without it, every bomb is freshly generated as on the PSP.
 
 ---

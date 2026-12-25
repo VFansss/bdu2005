@@ -21,6 +21,7 @@ std::array<Settings::Text, Settings::kRows> Settings::describe(int in_use, int m
         {"Resolution", max_scale <= 1 ? size(1) + " (no 3D card)"
                        : scale == 0   ? "Automatic (" + size(in_use) + ")"
                                       : "x" + std::to_string(scale) + " (" + size(scale) + ")"},
+        {"Skip intro", on_off(skip_intro)},
         {"Full screen", on_off(fullscreen)},
     }};
 }
@@ -38,6 +39,7 @@ bool Settings::change(std::size_t row, int by, int max_scale) {
             if (max_scale <= 1) return false;
             scale = (scale + by + max_scale + 1) % (max_scale + 1);
             return true;
+        case kIntro: skip_intro = !skip_intro; return true;
         case kFull: fullscreen = !fullscreen; return true;
         default: return false;
     }
@@ -54,6 +56,7 @@ void Settings::load(const std::filesystem::path& file) {
         if (name == "frame_rate") rate = value == "30" ? RateMode::k30 : value == kAutomatic ? RateMode::kAutomatic : RateMode::k60;
         else if (name == "resolution") scale = value.size() == 1 && value[0] >= '1' && value[0] <= '9' ? value[0] - '0' : 0;
         else if (name == "fps_counter") show_fps = value == "1";
+        else if (name == "skip_intro") skip_intro = value == "1";
         else if (name == "full_screen") fullscreen = value == "1";
     }
 }
@@ -63,6 +66,7 @@ void Settings::save(const std::filesystem::path& file) const {
     out << "frame_rate=" << (rate == RateMode::k30 ? "30" : rate == RateMode::k60 ? "60" : kAutomatic) << '\n'
         << "resolution=" << (scale == 0 ? "auto" : std::to_string(scale)) << '\n'
         << "fps_counter=" << show_fps << '\n'
+        << "skip_intro=" << skip_intro << '\n'
         << "full_screen=" << fullscreen << '\n';
 }
 

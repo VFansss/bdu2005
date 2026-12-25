@@ -1,4 +1,5 @@
 // The settings menu of the window, without a window. With a file name it also writes the picture (PPM).
+#include "movie_layout.hpp"
 #include "overlay.hpp"
 #include "settings.hpp"
 
@@ -37,11 +38,11 @@ int main(int argc, char** argv) {
     bomb2k5::Settings settings;
 
     const auto file = std::filesystem::temp_directory_path() / "bomb2k5-test-settings.txt";
-    settings = {RateMode::k60, 3, true, true};
+    settings = {RateMode::k60, 3, true, true, true};
     settings.save(file);
     bomb2k5::Settings again;
     again.load(file);
-    check(again.rate == RateMode::k60 && again.scale == 3 && again.show_fps && again.fullscreen, "settings survive");
+    check(again.rate == RateMode::k60 && again.scale == 3 && again.show_fps && again.fullscreen && again.skip_intro, "settings survive");
     std::ofstream(file) << "resolution=lots\nnonsense\nframe_rate=1000\n";
     again = {};
     again.load(file);
@@ -55,6 +56,24 @@ int main(int argc, char** argv) {
     again.load(file);
     check(again.rate == RateMode::kAutomatic, "the one that was chosen stays");
     std::filesystem::remove(file);
+
+    {
+        using bomb2k5::MovieLayout;
+        // A picture of 4 x 2 in rows of 6 bytes, with the colours mixed and v before u, described as Android does.
+        const std::vector<std::uint8_t> picture{1, 2, 3, 4, 0, 0, 5, 6, 7, 8, 0, 0, 20, 10, 21, 11};
+        std::vector<std::uint32_t> image{1, 3, 4, 2, 8, 8, 0, 1, 6, 1, 1, 13, 2, 6, 2, 2, 12, 2, 6, 2, 2, 0, 0, 0, 0, 0};
+        const auto read = [&] { return MovieLayout::read({reinterpret_cast<const std::uint8_t*>(image.data()), image.size() * 4}, 4, 2); };
+        const std::vector<std::uint8_t> packed{1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 20, 21};
+        check(read() && read()->pack(picture, 4, 2) == packed, "a movie picture with any order of colours");
+        image[4] = 10;
+        check(!read(), "10 bits are not read as 8");
+        check(!MovieLayout::read({}, 4, 2), "no description");
+        const std::vector<std::uint8_t> plain{1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 20, 21};
+        check(MovieLayout::of(4, 2, false).pack(plain, 4, 2) == packed, "planes one after the other");
+        const std::vector<std::uint8_t> nv12{1, 2, 3, 4, 5, 6, 7, 8, 10, 20, 11, 21};
+        check(MovieLayout::of(4, 2, true).pack(nv12, 4, 2) == packed, "NV12");
+        check(MovieLayout::of(4, 2, true).pack({nv12.data(), 9}, 4, 2).size() == packed.size(), "a picture cut short is not read past its end");
+    }
 
     settings = {};
     settings.rate = RateMode::kAutomatic;
@@ -77,6 +96,8 @@ int main(int argc, char** argv) {
     for (int i = 1; i <= 4; ++i) check(overlay.press(Key::kRight, settings, 4) && settings.scale == i, "each resolution");
     if (!pictures.empty() && overlay.update(state(4, true))) write(pictures + ".x4.ppm", *overlay.picture());
     check(overlay.press(Key::kRight, settings, 4) && settings.scale == 0, "and automatic after the last");
+    overlay.press(Key::kDown, settings, 4);
+    check(overlay.press(Key::kRight, settings, 4) && settings.skip_intro, "skip intro");
     overlay.press(Key::kDown, settings, 4);
     check(overlay.press(Key::kRight, settings, 4) && settings.fullscreen, "full screen");
     overlay.press(Key::kDown, settings, 4);

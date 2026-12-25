@@ -59,7 +59,7 @@ bool Overlay::update(const State& s) {
     std::string now = !visible ? "" : std::to_string(open_ ? row_ : -1) + '|' + std::to_string(static_cast<int>(s.settings.rate)) + '|' +
                             std::to_string(s.settings.scale) + '|' + std::to_string(s.scale) + '|' + std::to_string(s.max_scale) + '|' +
                             (shows_fps(s) ? std::to_string(s.fps) + '/' + std::to_string(s.speed) : "") + '|' +
-                            (s.settings.fullscreen ? 'F' : '-') + (s.debug ? 'D' + std::to_string(s.seed.value_or(0)) : "-") + (message ? message_ : "");
+                            (s.settings.fullscreen ? 'F' : '-') + (s.settings.skip_intro ? 'S' : '-') + (s.debug ? 'D' + std::to_string(s.seed.value_or(0)) : "-") + (message ? message_ : "");
     if (s.keyboard != nullptr) {
         now += "|name " + s.keyboard->text();
         for (const auto& key : s.keyboard->keys()) now += key.selected ? '>' + key.label : key.on ? "+" : key.label;
@@ -98,7 +98,7 @@ void Overlay::draw(const State& s) {
         const auto rows = s.settings.describe(s.scale, s.max_scale);
         for (int i = 0; i < kRows; ++i) {
             const auto [name, value] = i == kReturn ? Settings::Text{"Back to the game", ""} : rows[static_cast<std::size_t>(i)];
-            const float y = 76.0f + static_cast<float>(i) * 20;
+            const float y = 72.0f + static_cast<float>(i) * 17;
             const bool here = i == row_;
             const bool fixed = i == Settings::kScale && s.max_scale <= 1;
             text(56, y, (here ? "> " : "  ") + name, here ? kAccent : kInk);

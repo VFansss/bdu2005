@@ -54,7 +54,7 @@ Two kinds: files, and scenes that the game draws in 3D while they play.
 | `CORE1.PMF`, `CORE2.PMF` | 8 s, 7 s | Played | Played | At start, only one of the two |
 | `ICON1.PMF` | 2 s | - | - | Icon of the PSP menu: the game never plays it |
 
-Start skips them. On Windows they need Media Foundation, which the "N" editions lack, and in the browser H.264: without them, and on Linux and macOS, they are skipped.
+Start skips them. On Windows they need Media Foundation, which the "N" editions lack, and in the browser H.264: without them, and on Linux and macOS, they are skipped. On the owner's phone they were skipped too: probably corrected, to be confirmed. SKIP INTRO in the options skips them always.
 
 | 3D scene | Windows | Web | Notes |
 | --- | --- | --- | --- |

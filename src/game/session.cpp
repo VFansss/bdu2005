@@ -83,6 +83,8 @@ Session::Session(const Config& config) : runtime_(std::make_unique<psprecomp::Ru
         throw std::runtime_error("the list of the disc's files is missing");
     kernel_->add_main_module(*module, start, end - start);
     kernel_->install(imports);
+    skipping_ = config.skip_intro;
+    if (skipping_) kernel_->set_movie_decoder(nullptr);  // the browser has one of its own
     install_smart_bomb(rt);
     if (!install_bomb_seed(rt, config.simulated_clock ? config.seed.value_or(1) : config.seed)) std::cerr << "[seed] unknown code: bombs cannot be repeated\n";
     // After every host function is registered: translated code has to stop at them.

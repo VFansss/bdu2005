@@ -48,7 +48,7 @@ fs::path from_utf8(const char* text) { return fs::path(reinterpret_cast<const ch
 using bomb2k5::Settings;
 
 /// The settings in the game's OPTIONS menu, in order. The resolution takes two lines.
-constexpr std::array<std::size_t, 5> kOptionRows{Settings::kRate, Settings::kFps, Settings::kScale, Settings::kScale, Settings::kFull};
+constexpr std::array<std::size_t, 6> kOptionRows{Settings::kRate, Settings::kFps, Settings::kScale, Settings::kScale, Settings::kIntro, Settings::kFull};
 #ifdef __ANDROID__
 constexpr bool kAlwaysFull = true;  // no windows there
 #else
@@ -66,6 +66,7 @@ std::vector<bomb2k5::OptionsMenu::Row> option_rows(const Settings& s, const bomb
         {"FPS COUNTER " + on_off(s.show_fps)},
         {"RESOLUTION " + (s.scale == 0 && !fixed ? "AUTO" : std::to_string(scale) + "X")},
         {std::to_string(480 * scale) + " X " + std::to_string(272 * scale), false},
+        {"SKIP INTRO " + on_off(s.skip_intro)},
         {"FULL SCREEN " + on_off(s.fullscreen)},
     };
     if (kAlwaysFull) rows.pop_back();
@@ -87,6 +88,7 @@ struct Options {
     bomb2k5::Screen::Options screen;
     std::optional<bomb2k5::RateMode> rate;  // instead of the one in the settings
     bool debug = false;  // start in debug mode
+    bool skip_intro = false;  // even when the settings do not say it
     bool jit = regionjit::available();
     std::optional<std::uint32_t> seed;  // the same for every bomb
     bool fast = false;   // tests: do not wait for the clock
@@ -102,6 +104,7 @@ bool parse(int argc, char** argv, Options& o) {
         if (flag == "--hidden") { o.screen.hidden = true; continue; }
         if (flag == "--software") { o.screen.software = true; continue; }
         if (flag == "--debug") { o.debug = true; continue; }
+        if (flag == "--skip-intro") { o.skip_intro = true; continue; }
         if (flag == "--ask-name") { o.keyboard = true; continue; }
         if (flag == "--fast") { o.fast = true; continue; }
         if (flag == "--simulated-clock") { o.simulated_clock = o.fast = true; continue; }
@@ -418,8 +421,9 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
     bomb2k5::Screen::Options screen_options = o.screen;
     if (o.screen.scale == 0) screen_options.scale = settings.scale;
 
-    bomb2k5::Session session({.disc = disc, .memstick = data / "ms0", .debug_memstick = data / "ms0_debug", .debug = o.debug, .jit = o.jit, .seed = o.seed, .simulated_clock = o.simulated_clock});
-    session.kernel().set_movie_decoder(bomb2k5::make_system_movie_decoder());
+    const bool skip_intro = o.skip_intro || settings.skip_intro;
+    bomb2k5::Session session({.disc = disc, .memstick = data / "ms0", .debug_memstick = data / "ms0_debug", .debug = o.debug, .jit = o.jit, .seed = o.seed, .skip_intro = skip_intro, .simulated_clock = o.simulated_clock});
+    if (!skip_intro) session.kernel().set_movie_decoder(bomb2k5::make_system_movie_decoder());
     const auto screen = bomb2k5::Screen::create(session, screen_options);
     SDL_Window* window = screen->window();
     bomb2k5::Audio audio;
@@ -525,6 +529,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         if (!settings.show_fps) bomb2k5::android::set_speed("");
         else if (frame % 30 == 0)
             bomb2k5::android::set_speed(std::to_string(fps) + " FPS \u2022 " + (o.jit ? "JIT " + std::to_string(regionjit::stats().blocks) + "b" + (regionjit::stats().restarts > 0u ? " \u00d7" + std::to_string(regionjit::stats().restarts + 1u) : "") : "INT"));
+        if (const auto problem = bomb2k5::take_movie_problem(); !problem.empty()) overlay.say("Movies skipped: " + problem, 600);
         if (bomb2k5::android::exit_requested()) break;
         const bomb2k5::Pad touch = bomb2k5::android::touch();
         pad.buttons |= touch.buttons;

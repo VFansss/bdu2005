@@ -73,6 +73,8 @@
     <string name="resolution">Resolution</string>
     <string name="resolution_info">How sharp the picture is. Lower it if the game slows down.</string>
     <string name="fit">Fit the screen</string>
+    <string name="intro">Skip intro</string>
+    <string name="intro_info">Goes straight to the main menu, without the opening movies.</string>
     <string name="fps">Show FPS counter</string>
     <string name="fps_info">Displays the live frame rate over the picture.</string>
     <string name="jit">JIT</string>

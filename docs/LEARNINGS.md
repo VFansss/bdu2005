@@ -154,6 +154,8 @@ hell2k handed each packet of the file to the decoder and emptied the ring buffer
 - **Reusable.** Release packets from the ring buffer only when all they hold has been returned to the game. Players poll `sceMpegRingbufferAvailableSize` and take an empty buffer for the end of the movie.
 - **Reusable.** Decode about 8 pictures ahead: WebCodecs answers later, never within the same call.
 - **Reusable.** These movies declare the full range of colours (0 to 255) in their H.264 header. With the usual 16 to 235 conversion the whites burn. Compare one pixel with a browser.
+- **Reusable.** Android: never accept only the colour formats 19 and 21 from MediaCodec. A real phone may answer "flexible" (`0x7F420888`) or a number of its maker, while the emulator says 19 and hides the mistake. `image-data` in the format of each output buffer (`AMediaCodec_getBufferFormat`) says where the three planes are, whatever the name (`src/app/movie_layout.hpp`).
+- **Reusable.** A silent fallback hides faults: skipped movies looked like a feature, and the buttons that flashed between them like another problem. Say on the screen why something was skipped.
 - **Reusable.** The Chromium that Playwright downloads has no H.264. Test movies with `channel: "msedge"`.
 - **Reusable.** The "N" editions of Windows lack Media Foundation: load `mfplat.dll` by hand, or the program does not start there.
 

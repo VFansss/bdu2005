@@ -187,7 +187,7 @@ $("btn-start").addEventListener("click", async () => {
   const webgl = query.get("video") !== "software" && (offscreen || !!document.createElement("canvas").getContext("webgl2"));
   Module._bomb_rate(Number($("rate").value));
   applyScale();
-  if (Module._bomb_start(webgl, threads && offscreen, debugging, $("jit").checked, fixedSeed())) $("canvas").focus({ preventScroll: true });
+  if (Module._bomb_start(webgl, threads && offscreen, debugging, $("jit").checked, $("skip-intro").checked, fixedSeed())) $("canvas").focus({ preventScroll: true });
 });
 $("play-again").addEventListener("click", () => location.reload());
 
@@ -344,6 +344,7 @@ function showDebug() {
 }
 option("counter", true, showCounter);
 option("jit", true, () => Module._bomb_jit?.($("jit").checked));
+option("skip-intro", false, () => {});  // read when the game starts
 option("debug", false, () => {
   if (state === "running" && $("debug").checked && !debugging) {
     debugging = true;

@@ -19,8 +19,9 @@ struct Settings {
     bool show_fps = false;
 #endif
     bool fullscreen = false;
+    bool skip_intro = false;  // no movies at the start; from the next one
 
-    enum Row : std::size_t { kRate, kFps, kScale, kFull, kRows };
+    enum Row : std::size_t { kRate, kFps, kScale, kIntro, kFull, kRows };
     struct Text {
         std::string name;
         std::string value;

@@ -374,6 +374,8 @@ public final class LauncherActivity extends Activity {
                 new String[] {"60 FPS", getString(R.string.automatic), "30 FPS"});
         choice(group, game, "resolution", R.string.resolution, R.string.resolution_info, new String[] {"auto", "1", "2", "3", "4"},
                 new String[] {getString(R.string.fit), "1× (480×272)", "2× (960×544)", "3× (1440×816)", "4× (1920×1088)"});
+        toggle(group, R.string.intro, R.string.intro_info, game.get("skip_intro", "0").equals("1"),
+                (view, on) -> written(game.set("skip_intro", on ? "1" : "0")));
         group = group(column, R.string.group_runtime);
         toggle(group, R.string.fps, R.string.fps_info, game.get("fps_counter", "1").equals("1"),
                 (view, on) -> written(game.set("fps_counter", on ? "1" : "0")));

@@ -153,12 +153,12 @@ extern "C" {
 
 /// The page has written BOOT.BIN and the list of files. `seed`: of every bomb; negative for a new one each time.
 /// Returns 0 when the game cannot start.
-EMSCRIPTEN_KEEPALIVE int bomb_start(int webgl, int threaded, int debug, int jit, double seed) {
+EMSCRIPTEN_KEEPALIVE int bomb_start(int webgl, int threaded, int debug, int jit, int skip_intro, double seed) {
     std::optional<std::uint32_t> fixed;
     if (seed >= 0) fixed = static_cast<std::uint32_t>(seed);
     try {
         g.session = std::make_unique<bomb2k5::Session>(bomb2k5::Session::Config{
-            .disc = "/disc", .memstick = "/bomb2k5/ms0", .debug_memstick = "/bomb2k5/ms0_debug", .debug = debug != 0, .jit = jit != 0, .seed = fixed, .manifest = "/disc.manifest"});
+            .disc = "/disc", .memstick = "/bomb2k5/ms0", .debug_memstick = "/bomb2k5/ms0_debug", .debug = debug != 0, .jit = jit != 0, .seed = fixed, .skip_intro = skip_intro != 0, .manifest = "/disc.manifest"});
     } catch (const std::exception& e) {
         EM_ASM({ Module.onGameStopped(UTF8ToString($0)); }, e.what());
         return 0;

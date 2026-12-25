@@ -182,3 +182,7 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - The robot of Maze Chase "went mad" at some touches. It did: it was turning left and right for ever, because I asked it which way it was facing while it was still turning.
 - The stick of Balls now stays where the finger came down. The skipped movies no longer make the buttons flash, and a lone profile is chosen every time.
 - The owner suspected that a full cache made the sound crackle with the laser mirrors. The number at the top only counts, so it could not say. What I found instead is that music and effects together were too loud for 16 bits and were cut. The volume now goes down for a moment. The silence after Challenge 10, though, I never managed to hear, not even slowing everything down: it stays in the backlog.
+
+### Christmas night: the intro that skipped itself
+- The owner looked for the "skip intro" option that made the phone skip the opening movies. There was none: the movies had simply never played there. The program asked the phone for any order of colours, then accepted only two names for it, and the emulator happened to use one of them.
+- Now it reads the description of the picture, and there is a real Skip intro in the options of all three versions. Whether the movies play on a real phone, only the phone can say.

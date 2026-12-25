@@ -28,6 +28,7 @@ Criteria:
 | Option | Values | Where |
 | --- | --- | --- |
 | Frame rate | Automatic, 30 FPS (as on PSP), 60 FPS. At first 60 on Windows and Android, Automatic on the web | Windows, web, Android |
+| Skip intro | On, off (as on PSP, at first). From the next start | Windows, web, Android |
 | FPS counter | On, off | Windows, web |
 | Resolution | Automatic, x1, x2, x3, x4, **always with the resulting size**: 480 x 272, 960 x 544, 1440 x 816, 1920 x 1088 | Windows, web |
 | Full screen | On, off | Windows, web |
@@ -36,6 +37,7 @@ Criteria:
 
 How it is made:
 - Game menu: when OPTIONS opens, `src/game/options_menu.cpp` adds copies of the HIGH SCORES entry to the game's list, with our texts. The game draws them, moves the selection and fades them; only Cross, left and right on our entries are kept from it. The size of the resolution is a second line that cannot be selected.
+- Skip intro gives the game no movie decoder: it then goes past its movie files, which it plays only at the start, and shows only its loading picture. The scenes between bombs stay. `--skip-intro` does the same for one run on Windows.
 - The list starts a little higher and further left than in the original, to make room.
 - F1 opens the same options over the paused game, also inside a bomb (`src/app/overlay.cpp`). F11 or Alt+Enter switch full screen. Choices are kept in `settings.txt` beside the saves (`src/app/settings.cpp`).
 - Web: `web/index.html` and `web/app.js`. Options change while the game runs.
@@ -68,7 +70,7 @@ How it is made:
 - `android/`, with SDL, and the reader of disc images taken from hell2k while building. `LauncherActivity` imports the disc and has the switches for JIT and debug mode; `GameActivity` is the game, in a process of its own that ends with it.
 - HOLD MENU goes back to the first screen. L, R and SELECT together defuse a module in debug mode, on every system; on a phone there is a button.
 - The black before a bomb was the game loading its sounds one step per picture. `src/game/quick_loading.cpp` takes all the steps at once, on every system.
-- Movies are decoded by the device, with MediaCodec (`src/app/android_movie_decoder.cpp`).
+- Movies are decoded by the device, with MediaCodec (`src/app/android_movie_decoder.cpp`). When it cannot, they are skipped and the reason is written on the picture.
 - Android 10 or later.
 
 ## Buttons on the screen

@@ -26,6 +26,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 
 ## Known problems
 
+- Android: the opening movies were always skipped on the owner's phone, probably because the decoder gave its colour format a name that the program refused. It now reads the description of the picture instead: to be confirmed on the phone. If they are still skipped, a message says why.
 - Android: in Challenge 6 (laser mirrors) the sound crackled, and in Challenge 10 some puzzles had none, or crackled and were mute back at the bomb. The crackle is probably the mix of music and effects passing 16 bits, now limited (`patches/0014`): to be confirmed by ear. The silence was not reproduced on Windows, also with the processor slowed down. If it comes back, note whether `×2` is shown after the JIT number.
 - Web: while one long frame loads a level, new code waits in the interpreter, because the browser hands over compiled modules only between frames. ARM64 translates during the frame too.
 - The web build shows a warning of hell2k's own `kernel.cpp` (`is_steady` unused) when that file is compiled again.
