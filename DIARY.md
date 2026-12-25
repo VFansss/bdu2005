@@ -186,3 +186,8 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 ### Christmas night: the intro that skipped itself
 - The owner looked for the "skip intro" option that made the phone skip the opening movies. There was none: the movies had simply never played there. The program asked the phone for any order of colours, then accepted only two names for it, and the emulator happened to use one of them.
 - Now it reads the description of the picture, and there is a real Skip intro in the options of all three versions. Whether the movies play on a real phone, only the phone can say.
+
+### Christmas night, later: whose data is it?
+- All the owner's pages on GitHub share one storage in the browser. Every name here already began with `bomb2k5`, so no save had to move. What was missing: a request to the browser to keep them, and a test that guards the names.
+- The ISO is no longer kept unless the player asks: 114 MB taken from every other page was not a choice to make for them.
+- Tried in Edge and Firefox with the real game, next to invented data of another site, which survived. My first test of the request was wrong because my pretend browser forgot its own answer.

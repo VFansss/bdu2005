@@ -64,6 +64,7 @@ body { background: linear-gradient(90deg, #352d25, #4d4236 30% 70%, #352d25), va
 .tab { min-height: 44px; background: var(--tab); color: var(--text-2); }
 .tab-panel { padding: 24px 26px; }
 #mc-inline-status { padding: 0; border: 0; background: none; }
+.storage-status { margin: 14px 0 0; color: var(--text-2); font-size: .9rem; max-width: 70ch; }
 .mc-card-head b { color: var(--text-2); }
 .mc-money { padding: 1px 9px; border: 2px solid var(--bezel); border-radius: 5px; background: var(--lcd); color: var(--lcd-ink); }
 .mc-bar-track { height: 8px; background: #ffffff24; }

@@ -96,7 +96,7 @@ Open **<https://vfansss.github.io/bomb2k5/>**:
 
 1. Open the page in a modern browser with **WebAssembly** and **WebGL 2** support (Chromium-based browsers such as Chrome or Edge are recommended for full multi-threaded speed).
 2. Drop or select your legally obtained *Smart Bomb* (`ULUS-10016`) `.iso` file.
-3. Play immediately — your ISO and saves stay on your device, and can be cached locally in browser storage for instant launches.
+3. Play immediately — your ISO and saves stay on your device. Tick the box to keep the ISO in the browser too (114 MB) and start at once next time.
 
 ### Windows & Android
 
@@ -140,7 +140,7 @@ Play the entire game with **touch or mouse** (direct screen interaction + automa
 
 | Platform | Save location |
 | :--- | :--- |
-| **Web** | Browser storage (IndexedDB / persistent virtual `ms0/`). Export and import your three profiles as a ZIP file directly from the page |
+| **Web** | Browser storage (IndexedDB / persistent virtual `ms0/`). The page asks the browser not to delete it by itself, and shows the answer; clearing the site's data still deletes your saves. Export and import your three profiles as a ZIP file directly from the page |
 | **Windows** | Local `ms0/PSP/SAVEDATA/ULUS10016/` in the app data folder |
 | **Android** | Private app storage, with profile progress and ZIP backup/restore built into the launcher (and accessible via Android's **Files** app) |
 
