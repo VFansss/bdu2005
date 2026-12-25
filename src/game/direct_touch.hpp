@@ -9,7 +9,7 @@
 #include <optional>
 #include <string_view>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// Plays some puzzles with a finger or the mouse on the picture itself: the mirror of Deflector follows it, a
 /// tile of Wires turns and a cell of Detonator Lasers changes when touched, and its detectors go where the finger
@@ -61,4 +61,4 @@ private:
     bool finger_ = false;         // in the previous vblank
 };
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

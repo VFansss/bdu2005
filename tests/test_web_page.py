@@ -49,7 +49,7 @@ class WebPageTests(unittest.TestCase):
     def test_the_theme_is_the_same_everywhere(self) -> None:
         """web/themes/lab.css, the Android app and DESIGN.md describe one theme."""
         theme = (WEB / "themes" / "lab.css").read_text(encoding="utf-8").lower()
-        look = (ROOT / "android/app/src/main/java/org/bdu2k5/app/Look.java").read_text(encoding="utf-8")
+        look = (ROOT / "android/app/src/main/java/org/bomb2k5/app/Look.java").read_text(encoding="utf-8")
         design = (ROOT / "DESIGN.md").read_text(encoding="utf-8")
         listed = dict(re.findall(r'^  ([\w-]+): "(#[0-9a-f]{6})"$', design, re.MULTILINE))
         self.assertGreater(len(listed), 20)
@@ -71,7 +71,7 @@ class WebPageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             build.stage_page(Path(temp))
             page = (Path(temp) / "index.html").read_text(encoding="utf-8")
-            files = {p.name for p in Path(temp).iterdir()} | {"bdu2k5.js"}
+            files = {p.name for p in Path(temp).iterdir()} | {"bomb2k5.js"}
         self.assertNotRegex(page, r"@\w+@")
         self.assertIn(f'href="{CONFIG["donationUrl"]}"', page)
         self.assertIn(f'data-memory-card-sync="{"true" if CONFIG["relayUrl"] else "false"}"', page)
@@ -110,8 +110,8 @@ class WebPageTests(unittest.TestCase):
 
     def test_every_function_the_page_calls_is_exported(self) -> None:
         source = (ROOT / "src" / "web" / "main.cpp").read_text(encoding="utf-8")
-        exported = set(re.findall(r"EMSCRIPTEN_KEEPALIVE [\w *]+?(bdu_\w+)\(", source))
-        self.assertEqual(set(re.findall(r"Module\._(bdu_\w+)", self.script)), exported)
+        exported = set(re.findall(r"EMSCRIPTEN_KEEPALIVE [\w *]+?(bomb_\w+)\(", source))
+        self.assertEqual(set(re.findall(r"Module\._(bomb_\w+)", self.script)), exported)
         called = set(re.findall(r"Module\.(on\w+)\(", source))
         self.assertLessEqual(called, set(re.findall(r"\b(on\w+)\(", self.script)))
 

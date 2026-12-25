@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// The keyboard on the screen that asks for the name of a profile. It can be used with a gamepad alone, with the mouse
 /// or a finger, or by typing. Only its behaviour and its places: Overlay draws it.
@@ -50,4 +50,4 @@ private:
     int held_ = 0;       // frames in the same direction
 };
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

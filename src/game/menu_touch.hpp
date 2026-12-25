@@ -8,7 +8,7 @@
 #include <optional>
 #include <string_view>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// The finger outside the puzzles: in the menus and on the bomb where the player chooses a module. Like DirectTouch,
 /// it only presses the buttons of the PSP.
@@ -49,4 +49,4 @@ private:
     float from_x_ = 0, from_y_ = 0;
 };
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

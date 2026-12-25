@@ -1,4 +1,4 @@
-package org.bdu2k5.app;
+package org.bomb2k5.app;
 
 import android.content.Context;
 import android.util.Log;
@@ -24,7 +24,7 @@ public final class Portal {
             for (int n; (n = in.read(part)) > 0; ) text.write(part, 0, n);
             return new JSONObject(new String(text.toByteArray(), StandardCharsets.UTF_8));
         } catch (IOException | JSONException e) {
-            Log.e("bdu2k5", file, e);
+            Log.e("bomb2k5", file, e);
             return new JSONObject();
         }
     }

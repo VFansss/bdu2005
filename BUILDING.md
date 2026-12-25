@@ -1,4 +1,4 @@
-# Building bdu2k5
+# Building bomb2k5
 
 Everything goes through `build.py`: run it without arguments for a menu, or as `build.py <category> <command>`. A category alone lists its commands, and `--help` after a command shows its options. Commands below use `py` (Windows); on macOS and Linux use `python3`.
 
@@ -28,13 +28,13 @@ Each command leaves its finished result in a folder with its own name, emptied e
 
 | Command | Purpose |
 | --- | --- |
-| `py build.py build windows` | Program in `dist/windows/bdu2k5/`, ready to start, and beside it `bdu2k5-<version>-windows-x64.zip` for players, checked for game data (`.tar.gz` on Linux) |
+| `py build.py build windows` | Program in `dist/windows/bomb2k5/`, ready to start, and beside it `bomb2k5-<version>-windows-x64.zip` for players, checked for game data (`.tar.gz` on Linux) |
 | `py build.py build windows-debug` | Program for debugging, in `dist/windows-debug/`, without a package |
 | `py build.py build web` | The site in `dist/web/`, checked for game data. Needs Emscripten. Players choose their own ISO in the page |
 | `py build.py build android` | The APK in `dist/android/`, checked for game data. `--abis arm64-v8a` (phones, the default), `x86_64` (emulator) or both with a comma. Signed when the key is there, see below; otherwise its name says `unsigned` |
 | `py build.py build android-debug` | The same with Android's debug key: it can be installed at once, beside the other |
 
-To sign the Android release, put `signing.properties` in `~/.bdu2k5-signing/`, outside the repository, with `bdu2k5.android.keystore.path`, `.keystore.password`, `.key.alias` and `.key.password`. The same names in capitals with `_` work as environment variables.
+To sign the Android release, put `signing.properties` in `~/.bomb2k5-signing/`, outside the repository, with `bomb2k5.android.keystore.path`, `.keystore.password`, `.key.alias` and `.key.password`. The same names in capitals with `_` work as environment variables.
 
 ### Run
 
@@ -58,7 +58,7 @@ To sign the Android release, put `signing.properties` in `~/.bdu2k5-signing/`, o
 | --- | --- |
 | `py build.py check legal [paths]` | Look for game data in the repository, or in the given folders and archives |
 | `py build.py check python` | Python tests |
-| `py build.py check cpp` | Compile and run the C++ tests. The one of the translator to ARM64 runs on ARM64 computers and is skipped on others, unless `BDU2K5_UNICORN` holds the path of the library of the [Unicorn](https://www.unicorn-engine.org) emulator |
+| `py build.py check cpp` | Compile and run the C++ tests. The one of the translator to ARM64 runs on ARM64 computers and is skipped on others, unless `BOMB2K5_UNICORN` holds the path of the library of the [Unicorn](https://www.unicorn-engine.org) emulator |
 | `py build.py check web` | Compare the translator to WebAssembly with the interpreter on thousands of random programs. Needs Emscripten and Node |
 
 ### Project

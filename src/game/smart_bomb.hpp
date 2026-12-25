@@ -8,7 +8,7 @@ struct AllegrexContext;
 class Runtime;
 }
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// Adds what Smart Bomb needs and hell2k's host lacks. Call it after Kernel::install, which it overrides.
 void install_smart_bomb(psprecomp::Runtime& rt);
@@ -20,4 +20,4 @@ void call_system(psprecomp::Runtime& rt, std::string_view library, std::uint32_t
 /// True once after the game has asked for a picture of a movie file.
 bool take_movie_picture();
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

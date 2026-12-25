@@ -1,24 +1,24 @@
-# bdu2k5
+# bomb2k5
 
 Cross-platform recompilation for *Smart Bomb*, the 2005 PSP game.
 
 | Main menu | Options |
 | :---: | :---: |
-| <a href="media/screenshots/screenshot-1.png"><img src="media/screenshots/screenshot-1.png" width="420" alt="Smart Bomb main menu running in bdu2k5" /></a> | <a href="media/screenshots/screenshot-2.png"><img src="media/screenshots/screenshot-2.png" width="420" alt="The game's OPTIONS menu with frame rate, FPS counter, resolution and full screen added" /></a> |
+| <a href="media/screenshots/screenshot-1.png"><img src="media/screenshots/screenshot-1.png" width="420" alt="Smart Bomb main menu running in bomb2k5" /></a> | <a href="media/screenshots/screenshot-2.png"><img src="media/screenshots/screenshot-2.png" width="420" alt="The game's OPTIONS menu with frame rate, FPS counter, resolution and full screen added" /></a> |
 | Gears | Mirrors |
-| <a href="media/screenshots/screenshot-3.png"><img src="media/screenshots/screenshot-3.png" width="420" alt="Gears and belts puzzle running in bdu2k5" /></a> | <a href="media/screenshots/screenshot-4.png"><img src="media/screenshots/screenshot-4.png" width="420" alt="Laser and mirrors puzzle running in bdu2k5" /></a> |
+| <a href="media/screenshots/screenshot-3.png"><img src="media/screenshots/screenshot-3.png" width="420" alt="Gears and belts puzzle running in bomb2k5" /></a> | <a href="media/screenshots/screenshot-4.png"><img src="media/screenshots/screenshot-4.png" width="420" alt="Laser and mirrors puzzle running in bomb2k5" /></a> |
 | Circuit | Marbles |
-| <a href="media/screenshots/screenshot-5.png"><img src="media/screenshots/screenshot-5.png" width="420" alt="Coloured wires puzzle running in bdu2k5" /></a> | <a href="media/screenshots/screenshot-6.png"><img src="media/screenshots/screenshot-6.png" width="420" alt="Marble maze puzzle running in bdu2k5" /></a> |
+| <a href="media/screenshots/screenshot-5.png"><img src="media/screenshots/screenshot-5.png" width="420" alt="Coloured wires puzzle running in bomb2k5" /></a> | <a href="media/screenshots/screenshot-6.png"><img src="media/screenshots/screenshot-6.png" width="420" alt="Marble maze puzzle running in bomb2k5" /></a> |
 
-<p align="center"><sub>Screenshots of <b>bdu2k5</b> running with a user-supplied copy of <i>Smart Bomb</i> (<code>ULUS-10016</code>). Click any image to view full size.</sub></p>
+<p align="center"><sub>Screenshots of <b>bomb2k5</b> running with a user-supplied copy of <i>Smart Bomb</i> (<code>ULUS-10016</code>). Click any image to view full size.</sub></p>
 
 **Work in progress:** it runs on Windows and in the browser. Every mode except multiplayer opens; most puzzles still wait for somebody to play them for real. [What works](docs/COMPATIBILITY.md) has the details. There is no public release yet.
 
-bdu2k5 contains no game files. It needs your own copy of the game, USA edition (`ULUS-10016`).
+bomb2k5 contains no game files. It needs your own copy of the game, USA edition (`ULUS-10016`).
 
 ## Playing
 
-On Windows start `bdu2k5.exe` and drop your ISO on the window. In the browser choose the ISO on the page. The copy and the saves stay on your computer. The page shows the progress of your three profiles, and keeps a copy of them in a ZIP file when you ask.
+On Windows start `bomb2k5.exe` and drop your ISO on the window. In the browser choose the ISO on the page. The copy and the saves stay on your computer. The page shows the progress of your three profiles, and keeps a copy of them in a ZIP file when you ask.
 
 | PSP | Keyboard |
 | --- | --- |
@@ -32,7 +32,7 @@ Gamepads work too. Three puzzles can also be played on the picture, with a finge
 
 On Windows, the OPTIONS menu of the game also has the frame rate, an FPS counter, the resolution and full screen; F1 opens them at any moment. F11 switches to full screen and Esc leaves.
 
-To play the same bomb again, or give it to a friend, start `bdu2k5.exe --seed 1234` or add `?seed=1234` to the address of the page. Any number works. Without it every bomb is new, as in the original.
+To play the same bomb again, or give it to a friend, start `bomb2k5.exe --seed 1234` or add `?seed=1234` to the address of the page. Any number works. Without it every bomb is new, as in the original.
 
 ## More
 

@@ -83,7 +83,7 @@ struct SystemKeyboard {
     std::string answer(const std::optional<std::string>& name) {
         status();
         status();
-        bdu2k5::answer_name(name);
+        bomb2k5::answer_name(name);
         status();
         check(status() == 3, "the keyboard has finished");
         call(rt, "sceUtility", 0x3DFAEBA9, {});
@@ -127,9 +127,9 @@ void test_menu_touch(psprecomp::Runtime& rt) {
     memory.store32(kObjects + 4, 0x773BBCDE);
     memory.store32(kObjects + 8, 0x783359B2);
 
-    bdu2k5::MenuTouch menus;
+    bomb2k5::MenuTouch menus;
     const auto frame = [&](bool finger, float x, float y) {
-        bdu2k5::Pad pad;
+        bomb2k5::Pad pad;
         pad.finger = finger, pad.finger_x = x, pad.finger_y = y;
         menus.apply(memory, pad);
         return pad.buttons;
@@ -221,28 +221,28 @@ void test_name(psprecomp::Runtime& rt) {
         SystemKeyboard kept(rt, "Ann", 11, 10);
         kept.status();
         kept.status();
-        check(kept.text() == "Ann" && !bdu2k5::name_request(), "or the name it was given");
+        check(kept.text() == "Ann" && !bomb2k5::name_request(), "or the name it was given");
     }
-    bdu2k5::let_player_type(true);
+    bomb2k5::let_player_type(true);
     {
         SystemKeyboard asked(rt, "Annabel", 6, 10);
-        check(!bdu2k5::name_request(), "not before the game looks");
+        check(!bomb2k5::name_request(), "not before the game looks");
         asked.status();
         for (int i = 0; i < 100; ++i) check(asked.status() == 2, "it waits for the player");
-        const auto request = bdu2k5::name_request();
+        const auto request = bomb2k5::name_request();
         check(request && request->text == "Annab" && request->limit == 5, "the room of the game is the limit");
     }
     {
         SystemKeyboard proposed(rt, "Player", 11, 10);
         proposed.status();
-        check(bdu2k5::name_request() && bdu2k5::name_request()->text.empty(), "our own default is not a text to delete");
+        check(bomb2k5::name_request() && bomb2k5::name_request()->text.empty(), "our own default is not a text to delete");
     }
     check(SystemKeyboard(rt, "", 11, 10).answer("  Dr. No\xC3\xA8 7 ") == "Dr. No 7", "spaces around and unknown letters go");
     check(SystemKeyboard(rt, "", 11, 10).answer("A very long name") == "A very lon", "and what is too long");
     check(SystemKeyboard(rt, "Ann", 11, 10).answer("   ") == "Player", "nothing is the default name");
     check(SystemKeyboard(rt, "Ann", 11, 10).answer(std::nullopt) == "result 1", "the player can give up");
-    check(!bdu2k5::name_request(), "nothing is asked any more");
-    bdu2k5::let_player_type(false);
+    check(!bomb2k5::name_request(), "nothing is asked any more");
+    bomb2k5::let_player_type(false);
 }
 
 }  // namespace
@@ -250,7 +250,7 @@ void test_name(psprecomp::Runtime& rt) {
 int main() {
     psprecomp::Runtime rt;
     auto& memory = rt.memory();
-    bdu2k5::install_smart_bomb(rt);
+    bomb2k5::install_smart_bomb(rt);
 
     const auto devctl = [&](std::uint32_t command) {
         memory.store32(kOut, 0xDEAD);
@@ -291,7 +291,7 @@ int main() {
         auto& ctx = rt.cpu();
         ctx.set_gpr(31, kReturn);
         ctx.set_gpr(4, 7);
-        bdu2k5::call_system(rt, io, nid, ctx);
+        bomb2k5::call_system(rt, io, nid, ctx);
         return ctx.gpr[2];
     };
     check(file_call(0x3251EA56) == 0x8002032A, "no read was started");
@@ -318,24 +318,24 @@ int main() {
     ctx.set_gpr(4, 7);
     ctx.set_gpr(6, 16384);
     ctx.set_gpr(31, kReturn);
-    bdu2k5::call_system(rt, io, 0x6A638D83, ctx);
+    bomb2k5::call_system(rt, io, 0x6A638D83, ctx);
     check(slept > 2000 && read_from == 0 && ctx.pc == kStub, "a read takes time before anything is read");
-    bdu2k5::call_system(rt, io, 0x6A638D83, ctx);
+    bomb2k5::call_system(rt, io, 0x6A638D83, ctx);
     check(read_from == 7 && ctx.gpr[2] == 16384 && ctx.pc == kReturn, "then it reads and returns");
 
-    check(!bdu2k5::take_movie_picture(), "no movie yet");
+    check(!bomb2k5::take_movie_picture(), "no movie yet");
     ctx = {};
     ctx.set_gpr(31, kReturn);
-    bdu2k5::call_system(rt, "sceMpeg", 0x0E3C2E9D, ctx);
-    check(bdu2k5::take_movie_picture() && !bdu2k5::take_movie_picture(), "a picture of a movie counts once");
+    bomb2k5::call_system(rt, "sceMpeg", 0x0E3C2E9D, ctx);
+    check(bomb2k5::take_movie_picture() && !bomb2k5::take_movie_picture(), "a picture of a movie counts once");
 
     // The cheats touch nothing unless they recognise the code.
-    check(!bdu2k5::install_cheats(memory) && memory.load32(0x0881FABC) == 0, "unknown code is left alone");
+    check(!bomb2k5::install_cheats(memory) && memory.load32(0x0881FABC) == 0, "unknown code is left alone");
     memory.store32(0x0881FABC, 0x27BDFF90);
     memory.store32(0x0881FAC0, 0xAFB00044);
     memory.store32(0x0881B450, 0x27BDFF90);
     memory.store32(0x0881B454, 0xAFB00054);
-    check(bdu2k5::install_cheats(memory), "known code is accepted");
+    check(bomb2k5::install_cheats(memory), "known code is accepted");
     check(memory.load32(0x0881FABC) == 0x0A200080, "the update goes through the cheat");  // j 0x08800200
 
     // A finger on the picture. The game's code would leave the module there at every update.
@@ -353,10 +353,10 @@ int main() {
         memory.store32(kPuzzleObject + 0x1234 + i * 0x20, kPiece + i * 0x100);
         put(kPiece + i * 0x100 + 0x30, {2 - static_cast<float>(i % 3), 0, 1 - static_cast<float>(i / 3)});
     }
-    bdu2k5::DirectTouch direct;
+    bomb2k5::DirectTouch direct;
     const auto touch = [&](bool finger, float x, float y) {
         memory.store32(0x088002F4, kModule);
-        bdu2k5::Pad pad;
+        bomb2k5::Pad pad;
         pad.finger = finger, pad.finger_x = x, pad.finger_y = y;
         direct.apply(memory, pad);
         return pad.buttons;
@@ -417,7 +417,7 @@ int main() {
     }
     const auto stick = [&](bool finger, float x, float y) {
         memory.store32(0x088002F4, kModule);
-        bdu2k5::Pad pad;
+        bomb2k5::Pad pad;
         pad.finger = finger, pad.finger_x = x, pad.finger_y = y;
         direct.apply(memory, pad);
         return pad.y;
@@ -436,7 +436,7 @@ int main() {
     check(direct.minigame().empty(), "and have no name if unknown");
 
     // The seed of a bomb: puzzles get their own numbers, the rest of the game keeps its generator.
-    check(!bdu2k5::install_bomb_seed(rt, 1234) && !rt.has_function(0x0886ECB8), "unknown code keeps its random numbers");
+    check(!bomb2k5::install_bomb_seed(rt, 1234) && !rt.has_function(0x0886ECB8), "unknown code keeps its random numbers");
     for (const auto& [address, instruction] : {std::pair{0x0886ECB8u, 0x27BDFFF0u}, {0x0886ECBCu, 0x3C040898u}, {0x0886C444u, 0x27BDFFF0u},
                                                {0x0886C448u, 0xAFBF0000u}, {0x08816710u, 0x8C8420A0u}, {0x08816714u, 0x34020001u},
                                                {0x08816290u, 0x8C8420A0u}, {0x08816294u, 0x34020001u}})
@@ -458,20 +458,20 @@ int main() {
         jump(command);
         check(ctx.gpr[4] == kOut && ctx.pc == command + 4, "the script goes on");
     };
-    check(bdu2k5::install_bomb_seed(rt, 1234), "known code gets a seed");
-    check(!ask(kPuzzle) && ctx.pc == 0x0886ECC0 && !bdu2k5::bomb_seed(), "nothing changes before a bomb");
+    check(bomb2k5::install_bomb_seed(rt, 1234), "known code gets a seed");
+    check(!ask(kPuzzle) && ctx.pc == 0x0886ECC0 && !bomb2k5::bomb_seed(), "nothing changes before a bomb");
     start_bomb(0x08816710);
     const auto first = ask(kPuzzle), second = ask(kPuzzle);
     check(first && second && *first != *second && *first < 0x80000000u, "a bomb gets its own numbers");
     check(!ask(kSparks), "sparks do not use them");
     start_bomb(0x08816290);
-    check(ask(kPuzzle) == first && ask(kPuzzle) == second && bdu2k5::bombs_started() == 2, "the next bomb is the same");
-    bdu2k5::install_bomb_seed(rt, {});
+    check(ask(kPuzzle) == first && ask(kPuzzle) == second && bomb2k5::bombs_started() == 2, "the next bomb is the same");
+    bomb2k5::install_bomb_seed(rt, {});
     start_bomb(0x08816710);
-    check(bdu2k5::bomb_seed().value_or(0) >= 1 && *bdu2k5::bomb_seed() <= 999'999, "without a fixed seed it gets a short one");
+    check(bomb2k5::bomb_seed().value_or(0) >= 1 && *bomb2k5::bomb_seed() <= 999'999, "without a fixed seed it gets a short one");
 
     // Debug mode: the code counts only in the menus, which their music gives away.
-    const auto enter = [](bdu2k5::KonamiCode& code, std::initializer_list<std::uint32_t> buttons, bool in_menu) {
+    const auto enter = [](bomb2k5::KonamiCode& code, std::initializer_list<std::uint32_t> buttons, bool in_menu) {
         bool done = false;
         for (const std::uint32_t button : buttons) {
             done = code.feed(button, in_menu);
@@ -479,12 +479,12 @@ int main() {
         }
         return done;
     };
-    bdu2k5::KonamiCode code;
+    bomb2k5::KonamiCode code;
     check(enter(code, {0x10, 0x10, 0x40, 0x40, 0x80, 0x20, 0x80, 0x20, 0x2000, 0x4000}, true), "the code works");
     check(enter(code, {0x10, 0x10, 0x10, 0x40, 0x40, 0x80, 0x20, 0x80, 0x20, 0x2000, 0x4000}, true), "also after one more up");
     check(!enter(code, {0x10, 0x10, 0x40, 0x40, 0x20, 0x80, 0x80, 0x20, 0x2000, 0x4000}, true), "a wrong order does not");
     check(!enter(code, {0x10, 0x10, 0x40, 0x40, 0x80, 0x20, 0x80, 0x20, 0x2000, 0x4000}, false), "nor outside the menus");
-    bdu2k5::MenuDetector detector;
+    bomb2k5::MenuDetector detector;
     check(!detector.in_menu(memory), "no music, no menu");
     constexpr std::uint32_t kMusic = 0x08D82860;
     memory.store32(kMusic, 0x4CE09CCE);
@@ -506,7 +506,7 @@ int main() {
     }
     memory.store32(kMenuData + 0x7D20, 2);
     memory.store32(kMenuData + 0x7D24, 2);
-    bdu2k5::OptionsMenu options;
+    bomb2k5::OptionsMenu options;
     const auto frame = [&](std::uint32_t buttons, const char* text = "ONE OFF") {
         const auto change = options.update(memory, buttons, {{text}, {"SECOND LINE", false}, {"TWO"}});
         return std::pair{change, buttons};
@@ -553,20 +553,20 @@ int main() {
     // Debug mode opens every mode, only in what is really a profile.
     constexpr std::uint32_t kHolder = 0x08C00000;
     constexpr std::uint32_t kTable = 0x08C01000;
-    bdu2k5::open_everything(memory);  // nothing there yet
+    bomb2k5::open_everything(memory);  // nothing there yet
     memory.store32(0x0897EA8C, kHolder);
     memory.store32(kHolder + 0x2C, kTable);
     memory.store32(kTable + 8, 0x130E7FF9);  // _ARCADE_MEDIUM
     memory.store32(kTable + 16, 0x12345678);  // not _ARCADE_HARD
-    bdu2k5::open_everything(memory);
+    bomb2k5::open_everything(memory);
     check(memory.load32(kTable + 12) == 0, "another object is left alone");
     memory.store32(kHolder + 0x20, 0x08986330);
-    bdu2k5::open_everything(memory);
+    bomb2k5::open_everything(memory);
     check(memory.load32(kTable + 12) == 1 && memory.load32(kTable + 20) == 0 && memory.load32(kTable + 4) == 0, "a profile is opened, by name");
 
     // The frame rate: 60 only while the computer keeps up.
-    using bdu2k5::RateMode;
-    bdu2k5::RateGovernor governor;
+    using bomb2k5::RateMode;
+    bomb2k5::RateGovernor governor;
     double pictures = 0;
     const auto play = [&](int vblanks, double busy_ms, double share = 1.0) {
         for (int i = 0; i < vblanks; ++i) {
@@ -580,20 +580,20 @@ int main() {
     check(play(600, 9.0) == 60, "and stays there while there is time");
     check(play(60, 20.0) == 30, "it goes back to 30 when late");
     check(play(600, 3.0) == 30, "without trying again at once");
-    bdu2k5::RateGovernor capped;
+    bomb2k5::RateGovernor capped;
     for (int i = 0; i < 300; ++i) capped.update(RateMode::kAutomatic, 3.0, static_cast<std::uint64_t>(i));
     check(capped.rate() == 60, "a second governor goes to 60 too");
-    for (int i = 0; i < 60; ++i) capped.update(RateMode::kAutomatic, bdu2k5::kFrameBudgetMs, 300 + static_cast<std::uint64_t>(i));
+    for (int i = 0; i < 60; ++i) capped.update(RateMode::kAutomatic, bomb2k5::kFrameBudgetMs, 300 + static_cast<std::uint64_t>(i));
     check(capped.rate() == 30, "frames that use up their budget count as late");
     check(play(60 * 60, 3.0) == 60, "but it does try again later");
     check(play(600, 3.0, 0.2) == 60, "a scene that stands still is not a slow one");
     check(play(600, 3.0, 0.75) == 30, "45 pictures a second are worse than 30");
     check(governor.update(RateMode::k30, 1.0, 0) == 30, "the player's choice wins");
     memory.store32(0x0897E000, 30);
-    bdu2k5::set_game_rate(memory, 60);
+    bomb2k5::set_game_rate(memory, 60);
     check(memory.load32(0x0897E000) == 30, "unknown code keeps its rate");
     memory.store32(0x088817A8, 0x34040BB8);
-    bdu2k5::set_game_rate(memory, 60);
+    bomb2k5::set_game_rate(memory, 60);
     check(memory.load32(0x0897E000) == 60, "known code changes rate");
     return failures == 0 ? 0 : 1;
 }

@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 namespace {
 
 namespace button = pspweb::pad;
@@ -197,4 +197,4 @@ void MenuTouch::press(Pad& pad) {
     --left_;
 }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

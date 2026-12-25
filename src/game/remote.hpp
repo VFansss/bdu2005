@@ -22,7 +22,7 @@
 #include <utility>
 #include <vector>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// Drives a running game with commands appended to a text file, one per line. Without the simulated
 /// clock runs are not repeatable frame by frame, so a tester looks at a picture, decides, and sends the next command:
@@ -191,4 +191,4 @@ private:
     int after_ = 0;
 };
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

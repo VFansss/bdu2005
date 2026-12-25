@@ -34,7 +34,7 @@ The game runs on an open-source PSP runtime, on the player's own copy. The site 
 
 ## Brand Commitments
 
-- Name: **bdu2k5**. The game is *Smart Bomb* (`ULUS-10016`). The project is unofficial and must not imply endorsement.
+- Name: **bomb2k5**. The game is *Smart Bomb* (`ULUS-10016`). The project is unofficial and must not imply endorsement.
 - License: AGPL-3.0-only. Version from the `VERSION` file.
 - Donations through the author's PayPal link, for the project's own code only.
 

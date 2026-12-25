@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <string_view>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 namespace {
 
 // Addresses of ULUS-10016. Both functions get the module (a "BSComponentObject") in a0.
@@ -104,4 +104,4 @@ std::uint32_t take_module(psprecomp::GuestMemory& memory) {
     return module;
 }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

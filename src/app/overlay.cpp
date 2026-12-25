@@ -8,7 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 namespace {
 
 /// On Android the frame rate is above the picture, with the buttons on the screen.
@@ -153,4 +153,4 @@ void Overlay::draw(const NameKeyboard& keyboard) {
     centred("Start: done  Circle: cancel  Or just type", 256, kQuiet);
 }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

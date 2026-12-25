@@ -14,7 +14,7 @@
 #include <string>
 #include <string_view>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// One run of the game: the PSP's memory, its emulated system and Smart Bomb loaded in it.
 /// The same object serves the window, the headless runner and the browser. One at a time: the runtime
@@ -75,4 +75,4 @@ private:
     bool typing_ = false;  // a name, see player_name.hpp
 };
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

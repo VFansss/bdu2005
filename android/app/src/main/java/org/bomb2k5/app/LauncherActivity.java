@@ -1,4 +1,4 @@
-package org.bdu2k5.app;
+package org.bomb2k5.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -501,7 +501,7 @@ public final class LauncherActivity extends Activity {
     }
 
     private void exportSaves() {
-        String name = "bdu2k5-" + (debug() ? "debug-" : "") + "saves-" + LocalDate.now() + ".zip";
+        String name = "bomb2k5-" + (debug() ? "debug-" : "") + "saves-" + LocalDate.now() + ".zip";
         ask(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/zip").putExtra(Intent.EXTRA_TITLE, name), SAVE_ZIP);
     }
 

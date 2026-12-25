@@ -7,7 +7,7 @@
 #include <iostream>
 #include <vector>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 namespace {
 
 constexpr int kRate = 44100;
@@ -98,4 +98,4 @@ void Audio::set_paused(bool paused) {
     }
 }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

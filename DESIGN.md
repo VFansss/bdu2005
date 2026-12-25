@@ -1,5 +1,5 @@
 ---
-name: bdu2k5
+name: bomb2k5
 description: The laboratory of Smart Bomb's main menu, with a bomb open on the bench
 colors:
   bronze-wall: "#443a30"
@@ -81,7 +81,7 @@ components:
     height: "44px"
 ---
 
-# Design System: bdu2k5
+# Design System: bomb2k5
 
 ## Overview
 

@@ -13,26 +13,26 @@ val gameVersionCode: Int = run {
 fun signingValue(name: String): String? =
     (findProperty(name) as String?) ?: System.getenv(name.uppercase().replace('.', '_'))
 
-val releaseKeystore = signingValue("bdu2k5.android.keystore.path")
+val releaseKeystore = signingValue("bomb2k5.android.keystore.path")
 
 android {
-    namespace = "org.bdu2k5.app"
+    namespace = "org.bomb2k5.app"
     compileSdk = 37
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
-        applicationId = "org.bdu2k5.app"
+        applicationId = "org.bomb2k5.app"
         minSdk = 29
         targetSdk = 37
         versionCode = maxOf(gameVersionCode, 1)
         versionName = gameVersion
 
         ndk {
-            abiFilters += (findProperty("bdu2k5.abis") as String).split(",").map { it.trim() }
+            abiFilters += (findProperty("bomb2k5.abis") as String).split(",").map { it.trim() }
         }
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DBDU2K5_BUILD_TESTS=OFF", "-DANDROID_STL=c++_static")
+                arguments += listOf("-DBOMB2K5_BUILD_TESTS=OFF", "-DANDROID_STL=c++_static")
                 val sdl = repoRoot.resolve("build/native/_deps/sdl3-src")  // already there after a desktop build
                 if (sdl.resolve("CMakeLists.txt").isFile) {
                     arguments += "-DFETCHCONTENT_SOURCE_DIR_SDL3=${sdl.invariantSeparatorsPath}"
@@ -40,7 +40,7 @@ android {
                 // Also in debug builds: without optimisation the game runs at about 1 FPS.
                 cFlags += listOf("-O3", "-DNDEBUG")
                 cppFlags += listOf("-O3", "-DNDEBUG")
-                targets += "bdu2k5"
+                targets += "bomb2k5"
             }
         }
     }
@@ -53,9 +53,9 @@ android {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = file(releaseKeystore)
-                storePassword = signingValue("bdu2k5.android.keystore.password")
-                keyAlias = signingValue("bdu2k5.android.key.alias")
-                keyPassword = signingValue("bdu2k5.android.key.password")
+                storePassword = signingValue("bomb2k5.android.keystore.password")
+                keyAlias = signingValue("bomb2k5.android.key.alias")
+                keyPassword = signingValue("bomb2k5.android.key.password")
             }
         }
     }

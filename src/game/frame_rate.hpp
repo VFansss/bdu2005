@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// The time the game may work for one vblank. What is left of the 16.7 ms goes to the picture and the sound; a scene
 /// that loads continues in the next vblank, and the threads of the sound get their turn in between.
@@ -40,4 +40,4 @@ private:
 /// started, or if the code in memory is not the one expected.
 void set_game_rate(psprecomp::GuestMemory& memory, int rate);
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

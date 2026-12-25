@@ -22,7 +22,7 @@ SHARED = build.HELL2K_DIR / "android" / "app" / "src" / "main" / "java" / "org" 
 EXE = ".exe" if os.name == "nt" else ""
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 # Another package than SaveSummary's, whose numbers are not public: it reads them by reflection.
-HARNESS = """package org.bdu2k5.app;
+HARNESS = """package org.bomb2k5.app;
 import java.io.*; import java.lang.reflect.*; import java.nio.file.*; import java.util.*;
 import org.hell2k.app.SaveSummary;
 public class Harness {
@@ -63,12 +63,12 @@ class AndroidSavesTests(unittest.TestCase):
         harness.write_text(HARNESS, encoding="utf-8")
         android = sorted((sdk / "platforms").glob("*/android.jar"))[-1]
         ours = [MAIN / "java/org/hell2k/app" / f"{n}.java" for n in ("SaveSummary", "MemoryCardConfig")]
-        ours += [MAIN / "java/org/bdu2k5/app" / f"{n}.java" for n in ("Backup", "Portal")]
+        ours += [MAIN / "java/org/bomb2k5/app" / f"{n}.java" for n in ("Backup", "Portal")]
         done = subprocess.run([str(java / f"javac{EXE}"), "-nowarn", "-proc:none", "-encoding", "UTF-8", "-cp", str(android),
                                "-d", str(classes), str(harness), *map(str, ours)], capture_output=True, text=True)
         if done.returncode:
             raise AssertionError(done.stderr)
-        cls.java = [str(java / f"java{EXE}"), "-cp", str(classes), "org.bdu2k5.app.Harness"]
+        cls.java = [str(java / f"java{EXE}"), "-cp", str(classes), "org.bomb2k5.app.Harness"]
         cls.files = {"": ""}
         for name, data in CASES.items():
             cls.files[name] = str(cls.temp / f"{name}.bin")

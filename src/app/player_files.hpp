@@ -3,7 +3,7 @@
 #include <filesystem>
 #include <string>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// "ULUS-10016" when the file is an image of that disc; empty for anything that is not a PSP disc.
 std::string disc_id(const std::filesystem::path& iso);
@@ -17,4 +17,4 @@ bool import_iso(const std::filesystem::path& iso, const std::filesystem::path& f
 /// The first ISO of Smart Bomb directly inside `folder`, or an empty path.
 std::filesystem::path find_iso(const std::filesystem::path& folder);
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

@@ -15,7 +15,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 namespace {
 
 constexpr UINT32 kWidth = 480;
@@ -213,14 +213,14 @@ std::shared_ptr<pspweb::MovieDecoder> make_system_movie_decoder() {
     return decoder;
 }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5
 
 #elif !defined(__ANDROID__)  // which has its own file
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 std::shared_ptr<pspweb::MovieDecoder> make_system_movie_decoder() { return nullptr; }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5
 
 #endif

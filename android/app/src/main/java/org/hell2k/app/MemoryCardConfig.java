@@ -2,7 +2,7 @@ package org.hell2k.app;
 
 import android.content.Context;
 
-import org.bdu2k5.app.Portal;
+import org.bomb2k5.app.Portal;
 
 import java.io.File;
 
@@ -12,7 +12,7 @@ import java.io.File;
  */
 public final class MemoryCardConfig {
     /** In the encryption labels: the same as `name` in web/saves.js, or page and app do not understand each other. */
-    static final String NAME = "bdu2k5";
+    static final String NAME = "bomb2k5";
     public static final String PREFS_NAME = "settings";
     public static final String SAVE_FOLDER = "ULUS10016";
     public static final String SAVE_FILE = "BOMBSAVE.BIN";

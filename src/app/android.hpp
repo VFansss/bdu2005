@@ -7,9 +7,9 @@
 #include <string>
 #include <string_view>
 
-namespace bdu2k5::android {
+namespace bomb2k5::android {
 
-/// Sends std::cout and std::cerr to the system log: adb logcat -s bdu2k5
+/// Sends std::cout and std::cerr to the system log: adb logcat -s bomb2k5
 void log_to_system();
 
 /// What the fingers hold on the buttons drawn by GameActivity.
@@ -27,4 +27,4 @@ void set_speed(const std::string& text);
 /// answer, for answer_name; the inner one is missing when the player gave up.
 [[nodiscard]] std::optional<std::optional<std::string>> ask_name(const NameRequest& request);
 
-}  // namespace bdu2k5::android
+}  // namespace bomb2k5::android

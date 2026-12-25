@@ -6,7 +6,7 @@
 #include <optional>
 #include <vector>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// The menu object of the game, which lives in its heap for as long as the menus do. Pauses, briefings and results
 /// are menus too.
@@ -68,4 +68,4 @@ private:
     std::uint32_t scan_ = 0;
 };
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

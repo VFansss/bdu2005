@@ -4,10 +4,10 @@
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
-const SAVES = "/bdu2k5/ms0";                   // also the name of the browser's database: sites of one owner share storage
-const DEBUG_SAVES = "/bdu2k5/ms0_debug";
-const ISO_COPY = "bdu2k5-disc.iso";
-const SETTINGS = "bdu2k5-settings";
+const SAVES = "/bomb2k5/ms0";                   // also the name of the browser's database: sites of one owner share storage
+const DEBUG_SAVES = "/bomb2k5/ms0_debug";
+const ISO_COPY = "bomb2k5-disc.iso";
+const SETTINGS = "bomb2k5-settings";
 const portal = document.documentElement.dataset;  // config/web-portal.json
 const testing = query.has("test");
 
@@ -99,7 +99,7 @@ async function mountDisc(file) {
   const id = files.get("umd_data.bin");
   const program = files.get("psp_game/sysdir/boot.bin");
   const found = id ? String.fromCharCode(...await slice(file, id.start, 10)) : "";
-  if (found !== portal.discId) throw new Error(`This is ${found || "another disc"}. bdu2k5 needs Smart Bomb, USA edition (${portal.discId}).`);
+  if (found !== portal.discId) throw new Error(`This is ${found || "another disc"}. bomb2k5 needs Smart Bomb, USA edition (${portal.discId}).`);
   if (!program) throw new Error("The disc image has no BOOT.BIN.");
   FS.mkdirTree("/disc/PSP_GAME/SYSDIR");
   FS.writeFile("/disc/PSP_GAME/SYSDIR/BOOT.BIN", await slice(file, program.start, program.size));
@@ -185,9 +185,9 @@ $("btn-start").addEventListener("click", async () => {
   const threads = query.has("threads") ? query.get("threads") !== "0" : !navigator.userAgent.includes("Firefox/");
   const offscreen = typeof OffscreenCanvas !== "undefined" && !!new OffscreenCanvas(1, 1).getContext("webgl2");
   const webgl = query.get("video") !== "software" && (offscreen || !!document.createElement("canvas").getContext("webgl2"));
-  Module._bdu_rate(Number($("rate").value));
+  Module._bomb_rate(Number($("rate").value));
   applyScale();
-  if (Module._bdu_start(webgl, threads && offscreen, debugging, $("jit").checked, fixedSeed())) $("canvas").focus({ preventScroll: true });
+  if (Module._bomb_start(webgl, threads && offscreen, debugging, $("jit").checked, fixedSeed())) $("canvas").focus({ preventScroll: true });
 });
 $("play-again").addEventListener("click", () => location.reload());
 
@@ -311,7 +311,7 @@ function applyScale() {
   const scale = fixed || Math.max(1, Math.min(4, fit));
   const fitting = Math.max(1, Math.min(4, fit));
   for (const list of [$("scale"), $("tm-scale")]) list.options[0].textContent = `Fit the screen (${480 * fitting}×${272 * fitting})`;
-  Module._bdu_scale?.(scale);
+  Module._bomb_scale?.(scale);
 }
 function setting(id, apply) {
   if (settings[id] !== undefined) $(id).value = settings[id];
@@ -343,11 +343,11 @@ function showDebug() {
   updateSaveSync();
 }
 option("counter", true, showCounter);
-option("jit", true, () => Module._bdu_jit?.($("jit").checked));
+option("jit", true, () => Module._bomb_jit?.($("jit").checked));
 option("debug", false, () => {
   if (state === "running" && $("debug").checked && !debugging) {
     debugging = true;
-    Module._bdu_debug();
+    Module._bomb_debug();
   }
   showDebug();
   showSave();
@@ -356,7 +356,7 @@ option("start-fullscreen", false, () => { $("opt-start-fs").checked = $("start-f
 $("opt-start-fs").addEventListener("change", () => { if ($("opt-start-fs").checked !== $("start-fullscreen").checked) $("start-fullscreen").click(); });
 setting("scale", applyScale);
 applyScale();
-setting("rate", () => Module._bdu_rate?.(Number($("rate").value)));
+setting("rate", () => Module._bomb_rate?.(Number($("rate").value)));
 new ResizeObserver(() => { if (state === "running") applyScale(); }).observe($("canvas"));
 
 let fullScreen = false;
@@ -416,8 +416,8 @@ for (const [id, close] of Object.entries(DIALOGS)) {
 }
 /** The game asked for the name of a profile, and waits. `null`: the player gave up. */
 function answerName(name) {
-  for (const letter of name ?? "") Module._bdu_name_letter(letter.charCodeAt(0));
-  Module._bdu_name_done(name === null ? 1 : 0);
+  for (const letter of name ?? "") Module._bomb_name_letter(letter.charCodeAt(0));
+  Module._bomb_name_done(name === null ? 1 : 0);
 }
 $("name-form").addEventListener("submit", (e) => {
   e.preventDefault();
@@ -478,7 +478,7 @@ compact.addEventListener("change", orderSections);
 
 /** ?notice=firefox, firefox-mobile or mobile shows that one on any browser. */
 (function showNotice() {
-  try { if (sessionStorage.getItem("bdu2k5-notice-dismissed")) return; } catch { /* storage is off */ }
+  try { if (sessionStorage.getItem("bomb2k5-notice-dismissed")) return; } catch { /* storage is off */ }
   const forced = query.get("notice");
   const firefox = forced ? forced.startsWith("firefox") : /Firefox\//.test(navigator.userAgent);
   const mobile = forced ? forced.endsWith("mobile") : matchMedia("(pointer: coarse)").matches;
@@ -497,13 +497,13 @@ compact.addEventListener("change", orderSections);
   $("portal-notice").hidden = false;
   $("portal-notice-close").addEventListener("click", () => {
     $("portal-notice").hidden = true;
-    try { sessionStorage.setItem("bdu2k5-notice-dismissed", "1"); } catch { /* the same */ }
+    try { sessionStorage.setItem("bomb2k5-notice-dismissed", "1"); } catch { /* the same */ }
   });
 })();
 
 $("copy-diag").addEventListener("click", async () => {
   const report = [
-    "=== bdu2k5 diagnostics ===", `Version: ${$("version-badge").textContent}`, `Browser: ${navigator.userAgent}`,
+    "=== bomb2k5 diagnostics ===", `Version: ${$("version-badge").textContent}`, `Browser: ${navigator.userAgent}`,
     `Isolated: ${window.crossOriginIsolated}`, `Status: ${$("status").textContent}`, `Speed: ${$("fps").textContent}`,
     `Options: ${JSON.stringify(settings)}`, "--- recent log ---", ...$("log").textContent.trim().split("\n").slice(-80),
   ].join("\n");
@@ -558,7 +558,7 @@ addEventListener("pointerdown", (e) => {
 /** Only the buttons that the minigame on the screen needs, so that the picture stays free. */
 function chooseButtons() {
   if (!controls || $("touch").hidden) return;
-  const now = Module.UTF8ToString(Module._bdu_minigame());
+  const now = Module.UTF8ToString(Module._bomb_minigame());
   if (now === minigame) return;
   minigame = now;
   const scene = now === "Scene";  // only a way to skip it
@@ -573,7 +573,7 @@ function onKey(event, down) {
   if (state !== "running" || dialogOpen() || event.ctrlKey || event.altKey || event.metaKey) return;
   if (/^(SELECT|INPUT|BUTTON|SUMMARY|A)$/.test(event.target.tagName)) return;
   if (down && !event.repeat && (event.code === "F11" || event.code === "KeyF")) { event.preventDefault(); toggleFullScreen(); return; }
-  if (down && !event.repeat && event.code === "F10" && debugging) { event.preventDefault(); Module._bdu_skip_module(); return; }
+  if (down && !event.repeat && event.code === "F10" && debugging) { event.preventDefault(); Module._bomb_skip_module(); return; }
   if (!(event.code in KEYS) && !(event.code in STICK)) return;
   event.preventDefault();
   showButtons(true);
@@ -587,7 +587,7 @@ function release() { held.clear(); touches.clear(); finger = null; centreStick()
 addEventListener("blur", release);
 
 function sendInput() {
-  if (dialogOpen()) { Module._bdu_pad?.(0, 128, 128, 0, 0, 0); return; }
+  if (dialogOpen()) { Module._bomb_pad?.(0, 128, 128, 0, 0, 0); return; }
   let buttons = 0, connected = false;
   let [x, y] = touchStick;
   for (const code of held) {
@@ -605,7 +605,7 @@ function sendInput() {
   }
   if (connected !== !!$("gamepad-pill").textContent) $("gamepad-pill").textContent = connected ? "Gamepad connected" : "";
   const axis = (v) => Math.round(Math.max(-1, Math.min(1, v)) * 127) + 128;
-  Module._bdu_pad?.(buttons, axis(x), axis(y), finger ? 1 : 0, finger?.x ?? 0, finger?.y ?? 0);
+  Module._bomb_pad?.(buttons, axis(x), axis(y), finger ? 1 : 0, finger?.x ?? 0, finger?.y ?? 0);
 }
 (function poll() {  // gamepads have no events
   if (state === "running") { sendInput(); chooseButtons(); }
@@ -645,7 +645,7 @@ $("stick").addEventListener("pointermove", (e) => { if ($("stick").hasPointerCap
 for (const type of ["pointerup", "pointercancel"])
   $("stick").addEventListener(type, centreStick);
 
-$("skip").addEventListener("click", () => { Module._bdu_skip_module(); backToGame(); });
+$("skip").addEventListener("click", () => { Module._bomb_skip_module(); backToGame(); });
 
 // ---- saves ---------------------------------------------------------------------------------------
 
@@ -677,7 +677,7 @@ $("export-saves").addEventListener("click", () => {
     .map((name) => ({ name: `${Saves.FOLDER}/${name}`, data: FS.readFile(`${folder}/${name}`) }));
   const link = document.createElement("a");
   link.href = URL.createObjectURL(Saves.makeZip(files));
-  link.download = `bdu2k5-${folder.startsWith(DEBUG_SAVES) ? "debug-" : ""}saves-${new Date().toISOString().slice(0, 10)}.zip`;
+  link.download = `bomb2k5-${folder.startsWith(DEBUG_SAVES) ? "debug-" : ""}saves-${new Date().toISOString().slice(0, 10)}.zip`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 });
@@ -716,7 +716,7 @@ if (typeof WebAssembly === "undefined" || typeof SharedArrayBuffer === "undefine
                                         : "Open this page over https: without it, browsers do not allow threads.", true), 3000);
 } else {
   const program = document.createElement("script");
-  program.src = "bdu2k5.js";
+  program.src = "bomb2k5.js";
   program.onerror = () => show("The program did not load. Check the connection and reload.", true);
   document.body.append(program);
 }

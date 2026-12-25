@@ -10,7 +10,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 - Memory Card Sync: the owner publishes the relay (`server/README.md`) and puts its address in `config/web-portal.json`.
 - Android: see the new launcher on a phone, with the saves in the Files app.
 - Propose `patches/0011` and `patches/0012` to hell2k: another game can then use its Memory Card without copies.
-- Android in CI and in the releases, when the owner has a signing key. Decide on the application id `org.bdu2k5.app` before the first public APK: it cannot change later.
+- Android in CI and in the releases, when the owner has a signing key. Decide on the application id `org.bomb2k5.app` before the first public APK: it cannot change later.
 - `src/jit/` is MIT and knows nothing of this game: propose it to hell2k in place of PSP-V-JIT, with `patches/0003`.
 - Try the page on a phone (touch controls, speed), in Safari, and on a PC with a graphics card: 60 FPS should hold there.
 - Publish the page with GitHub Pages when the owner wants it.

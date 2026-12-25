@@ -4,7 +4,7 @@
 
 #include <cstdint>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// Memory the cheats need: reserve it before the game starts, so that the game does not get it.
 constexpr std::uint32_t kCheatMemory = 0x08800200;
@@ -24,4 +24,4 @@ void open_everything(psprecomp::GuestMemory& memory);
 /// The module that the game has updated since the last call, 0 for none.
 std::uint32_t take_module(psprecomp::GuestMemory& memory);
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

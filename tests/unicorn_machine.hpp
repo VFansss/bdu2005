@@ -1,6 +1,6 @@
 // Runs the ARM64 code of region_jit on another processor, through the Unicorn CPU emulator. Tests only.
 // Unicorn is GPL-2.0, so nothing of it is here: these are the few declarations needed, and the library is loaded
-// only when BDU2K5_UNICORN holds its path (it comes with "pip install unicorn").
+// only when BOMB2K5_UNICORN holds its path (it comes with "pip install unicorn").
 #pragma once
 
 #include "region_jit.hpp"
@@ -25,9 +25,9 @@
 
 class UnicornMachine final : public regionjit::Arm64Machine {
 public:
-    /// Null when BDU2K5_UNICORN is not set.
+    /// Null when BOMB2K5_UNICORN is not set.
     static std::unique_ptr<UnicornMachine> create() {
-        const char* path = std::getenv("BDU2K5_UNICORN");
+        const char* path = std::getenv("BOMB2K5_UNICORN");
         if (path == nullptr || *path == '\0') return nullptr;
         return std::unique_ptr<UnicornMachine>(new UnicornMachine(path));
     }

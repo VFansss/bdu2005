@@ -9,7 +9,7 @@ namespace psprecomp {
 class Runtime;
 }
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// The PSP has a keyboard of the system, which the game opens to name a new profile. Here each platform shows its
 /// own. Everything is called from the thread that runs the game.
@@ -36,4 +36,4 @@ void answer_name(const std::optional<std::string>& name);
 
 void install_player_name(psprecomp::Runtime& rt);
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

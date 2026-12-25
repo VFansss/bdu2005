@@ -27,7 +27,7 @@ Criteria:
 
 | Option | Values | Where |
 | --- | --- | --- |
-| Frame rate | Automatic, 30 FPS (as on PSP), 60 FPS | Windows, web |
+| Frame rate | Automatic, 30 FPS (as on PSP), 60 FPS | Windows, web, Android |
 | FPS counter | On, off | Windows, web |
 | Resolution | Automatic, x1, x2, x3, x4, **always with the resulting size**: 480 x 272, 960 x 544, 1440 x 816, 1920 x 1088 | Windows, web |
 | Full screen | On, off | Windows, web |

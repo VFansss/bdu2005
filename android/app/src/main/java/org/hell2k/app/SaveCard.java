@@ -9,7 +9,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import org.bdu2k5.app.Look;
+import org.bomb2k5.app.Look;
 
 import java.time.Instant;
 import java.time.ZoneId;

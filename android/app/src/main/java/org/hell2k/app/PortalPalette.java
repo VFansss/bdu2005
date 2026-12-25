@@ -1,6 +1,6 @@
 package org.hell2k.app;
 
-import org.bdu2k5.app.Look;
+import org.bomb2k5.app.Look;
 
 /** The colours of this app under the names that hell2k's Memory Card uses. */
 final class PortalPalette {

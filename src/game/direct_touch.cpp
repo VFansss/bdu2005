@@ -12,7 +12,7 @@
 #include <cstring>
 #include <vector>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 namespace {
 
 using psprecomp::GuestMemory;
@@ -387,4 +387,4 @@ void DirectTouch::drag(const GuestMemory& memory, Pad& pad, std::uint32_t puzzle
     if (left < -0.15F) pad.buttons |= pspweb::pad::kLeft;
 }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

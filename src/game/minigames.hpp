@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string_view>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// A minigame is known by the first word of its object: the table of functions of its class. In ULUS-10016 the
 /// tables of the nineteen classes stand in a row, in this order.
@@ -25,4 +25,4 @@ constexpr std::string_view minigame_name(std::uint32_t table) {
     return {};
 }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

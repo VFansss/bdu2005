@@ -49,7 +49,7 @@ struct Options {
     bool jit = regionjit::available();
     bool jit_in_background = false;  // as in the app: a few regions at a time
     bool count = false;  // instructions that the translator leaves to the interpreter
-    bdu2k5::InputScript script;
+    bomb2k5::InputScript script;
     std::filesystem::path remote;  // file with commands, see remote.hpp
 };
 
@@ -91,7 +91,7 @@ void write_ppm(const std::filesystem::path& path, const std::vector<std::uint8_t
 }
 
 int run(const Options& o) {
-    bdu2k5::Session session({.disc = o.disc, .memstick = o.memstick, .debug = o.debug, .jit = o.jit, .jit_in_background = o.jit_in_background, .seed = o.seed, .simulated_clock = o.simulated_clock});
+    bomb2k5::Session session({.disc = o.disc, .memstick = o.memstick, .debug = o.debug, .jit = o.jit, .jit_in_background = o.jit_in_background, .seed = o.seed, .simulated_clock = o.simulated_clock});
     regionjit::count_helpers(o.count);
     auto& rt = session.runtime();
     auto& kernel = session.kernel();
@@ -111,7 +111,7 @@ int run(const Options& o) {
         kernel.ge_worker().call([&] { kernel.read_framebuffer(rgba.data()); });
         write_ppm(file, rgba);
     };
-    bdu2k5::Remote remote(o.remote, session, take_picture);
+    bomb2k5::Remote remote(o.remote, session, take_picture);
     const auto began = Clock::now();
     auto window = began;
     double worst = 0;
@@ -120,14 +120,14 @@ int run(const Options& o) {
     int frame = 0;
     bool alive = true;
     while (alive && frame < o.frames && ms_since(began) < o.seconds * 1000.0) {
-        bdu2k5::Pad pad = o.script.at(frame);
+        bomb2k5::Pad pad = o.script.at(frame);
         if (!o.remote.empty() && !remote.next(pad)) break;
         session.read_finger(pad);
         session.set_pad(pad);
         const auto frame_began = Clock::now();
         const std::uint64_t interpreted_before = regionjit::stats().interpreted;
         alive = session.frame(50.0);
-        bdu2k5::set_game_rate(rt.memory(), o.fps);
+        bomb2k5::set_game_rate(rt.memory(), o.fps);
         worst = std::max(worst, ms_since(frame_began));
         worst_interpreted = std::max(worst_interpreted, regionjit::stats().interpreted - interpreted_before);
         ++frame;
@@ -172,9 +172,9 @@ int run(const Options& o) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::cout << "bdu2k5 " << bdu2k5::version() << " headless" << std::endl;
+    std::cout << "bomb2k5 " << bomb2k5::version() << " headless" << std::endl;
 #ifndef __EMSCRIPTEN__
-    // With BDU2K5_UNICORN another processor runs the ARM64 translation too, slowly.
+    // With BOMB2K5_UNICORN another processor runs the ARM64 translation too, slowly.
     const auto machine = UnicornMachine::create();
     regionjit::set_arm64_machine(machine.get());
 #endif

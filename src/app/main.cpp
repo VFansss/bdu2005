@@ -45,7 +45,7 @@ constexpr std::chrono::nanoseconds kVblank{16'683'333};  // 59.94 Hz, whatever t
 
 fs::path from_utf8(const char* text) { return fs::path(reinterpret_cast<const char8_t*>(text)); }
 
-using bdu2k5::Settings;
+using bomb2k5::Settings;
 
 /// The settings in the game's OPTIONS menu, in order. The resolution takes two lines.
 constexpr std::array<std::size_t, 5> kOptionRows{Settings::kRate, Settings::kFps, Settings::kScale, Settings::kScale, Settings::kFull};
@@ -56,12 +56,12 @@ constexpr bool kAlwaysFull = false;
 #endif
 
 /// Short texts, in the capitals of the game's menus.
-std::vector<bdu2k5::OptionsMenu::Row> option_rows(const Settings& s, const bdu2k5::Screen& screen) {
-    using bdu2k5::RateMode;
+std::vector<bomb2k5::OptionsMenu::Row> option_rows(const Settings& s, const bomb2k5::Screen& screen) {
+    using bomb2k5::RateMode;
     const auto on_off = [](bool on) { return std::string(on ? "ON" : "OFF"); };
     const bool fixed = screen.max_scale() <= 1;
     const int scale = fixed ? 1 : s.scale == 0 ? screen.scale() : s.scale;
-    std::vector<bdu2k5::OptionsMenu::Row> rows{
+    std::vector<bomb2k5::OptionsMenu::Row> rows{
         {std::string("FRAME RATE ") + (s.rate == RateMode::k30 ? "30" : s.rate == RateMode::k60 ? "60" : "AUTO")},
         {"FPS COUNTER " + on_off(s.show_fps)},
         {"RESOLUTION " + (s.scale == 0 && !fixed ? "AUTO" : std::to_string(scale) + "X")},
@@ -84,15 +84,15 @@ struct Options {
     fs::path dump;       // prefix of test pictures
     int dump_every = 0;
     int frames = 0;      // 0: until the player leaves
-    bdu2k5::Screen::Options screen;
-    std::optional<bdu2k5::RateMode> rate;  // instead of the one in the settings
+    bomb2k5::Screen::Options screen;
+    std::optional<bomb2k5::RateMode> rate;  // instead of the one in the settings
     bool debug = false;  // start in debug mode
     bool jit = regionjit::available();
     std::optional<std::uint32_t> seed;  // the same for every bomb
     bool fast = false;   // tests: do not wait for the clock
     bool keyboard = false;  // tests: ask for the name of a profile, as in a real game
     bool simulated_clock = false;  // tests: equal runs, see Session::Config
-    bdu2k5::InputScript script;
+    bomb2k5::InputScript script;
     fs::path remote;     // file with commands, see remote.hpp
 };
 
@@ -115,9 +115,9 @@ bool parse(int argc, char** argv, Options& o) {
         else if (flag == "--frames") o.frames = std::atoi(value);
         else if (flag == "--fps") {
             const std::string rate = value;
-            if (rate == "30") o.rate = bdu2k5::RateMode::k30;
-            else if (rate == "60") o.rate = bdu2k5::RateMode::k60;
-            else if (rate == "auto") o.rate = bdu2k5::RateMode::kAutomatic;
+            if (rate == "30") o.rate = bomb2k5::RateMode::k30;
+            else if (rate == "60") o.rate = bomb2k5::RateMode::k60;
+            else if (rate == "auto") o.rate = bomb2k5::RateMode::kAutomatic;
             else return false;
         }
         else if (flag == "--jit") o.jit = std::atoi(value) != 0;
@@ -136,7 +136,7 @@ bool g_silent = false;  // tests: nobody is there to close a message
 void show_error(SDL_Window* window, const std::string& text) {
     std::cerr << "[app] " << text << std::endl;
     if (!g_silent)
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "bdu2k5", text.c_str(), window);
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "bomb2k5", text.c_str(), window);
 }
 
 // ---- input ------------------------------------------------------------------------------------
@@ -161,8 +161,8 @@ constexpr PadBinding kPadButtons[] = {
 };
 
 /// `typing`: the keys of the keyboard are letters, not buttons.
-bdu2k5::Pad read_input(SDL_Gamepad* gamepad, bool typing) {
-    bdu2k5::Pad pad;
+bomb2k5::Pad read_input(SDL_Gamepad* gamepad, bool typing) {
+    bomb2k5::Pad pad;
     static constexpr bool kNoKeys[SDL_SCANCODE_COUNT] = {};
     const bool* keys = typing ? kNoKeys : SDL_GetKeyboardState(nullptr);
     if ((SDL_GetModState() & SDL_KMOD_ALT) == 0)
@@ -185,8 +185,8 @@ bdu2k5::Pad read_input(SDL_Gamepad* gamepad, bool typing) {
     return pad;
 }
 
-std::optional<bdu2k5::Overlay::Key> menu_key(const SDL_Event& event) {
-    using Key = bdu2k5::Overlay::Key;
+std::optional<bomb2k5::Overlay::Key> menu_key(const SDL_Event& event) {
+    using Key = bomb2k5::Overlay::Key;
     if (event.type == SDL_EVENT_KEY_DOWN) {
         switch (event.key.scancode) {
             case SDL_SCANCODE_UP: return Key::kUp;
@@ -214,7 +214,7 @@ std::optional<bdu2k5::Overlay::Key> menu_key(const SDL_Event& event) {
 
 /// A key pressed or a text typed while the keyboard for the name is open. `fresh`: a key was pressed since it opened;
 /// before that, letters come from the key held to open it.
-void type_name(const SDL_Event& event, bdu2k5::NameKeyboard& keyboard, bool& fresh) {
+void type_name(const SDL_Event& event, bomb2k5::NameKeyboard& keyboard, bool& fresh) {
     if (event.type == SDL_EVENT_TEXT_INPUT && fresh)
         for (const char* letter = event.text.text; *letter != 0; ++letter) keyboard.type(*letter);
     if (event.type != SDL_EVENT_KEY_DOWN || (event.key.repeat && !fresh)) return;
@@ -266,7 +266,7 @@ bool ask_for_iso(SDL_Window* window, const fs::path& disc) {
             SDL_RenderClear(renderer);
             SDL_SetRenderScale(renderer, 2, 2);
             SDL_SetRenderDrawColor(renderer, 230, 230, 235, 255);
-            SDL_RenderDebugText(renderer, 16, 24, "bdu2k5 needs your own copy of the game:");
+            SDL_RenderDebugText(renderer, 16, 24, "bomb2k5 needs your own copy of the game:");
             SDL_RenderDebugText(renderer, 16, 40, "Smart Bomb for PSP, USA edition (ULUS-10016).");
             SDL_SetRenderDrawColor(renderer, 255, 120, 90, 255);
             for (std::size_t at = 0, line = 0; at < text.size(); ++line) {  // lines of at most 56 letters
@@ -279,7 +279,7 @@ bool ask_for_iso(SDL_Window* window, const fs::path& disc) {
         };
         if (!file.empty()) {
             draw("Copying the game, one moment...");
-            ready = bdu2k5::import_iso(from_utf8(file.c_str()), disc, message);
+            ready = bomb2k5::import_iso(from_utf8(file.c_str()), disc, message);
         }
         draw(message);
         SDL_Delay(15);
@@ -326,7 +326,7 @@ public:
             break;
         }
     }
-    void add_to(bdu2k5::Pad& pad) {
+    void add_to(bomb2k5::Pad& pad) {
         pad.finger = id_ || touched_;  // also when it was too quick for a frame
         touched_ = false;
         pad.finger_x = x_;
@@ -361,7 +361,7 @@ private:
 /// The finger of the tests: sends SDL the events of a touch screen. `pad` as in Remote.
 class TestFinger {
 public:
-    void set(SDL_Window* window, const bdu2k5::Pad& pad) {
+    void set(SDL_Window* window, const bomb2k5::Pad& pad) {
         if (!pad.finger && !down_) return;
         int width = 0;
         int height = 0;
@@ -395,64 +395,64 @@ fs::path find_game(SDL_Window* window, const Options& o, const fs::path& data) {
     const fs::path disc = data / "disc";
     std::string error;
     if (!o.iso.empty()) {
-        if (bdu2k5::import_iso(o.iso, disc, error)) return disc;
+        if (bomb2k5::import_iso(o.iso, disc, error)) return disc;
         show_error(window, error);
     }
-    if (bdu2k5::has_game(disc)) return disc;
+    if (bomb2k5::has_game(disc)) return disc;
     const char* base = SDL_GetBasePath();
-    const fs::path nearby = bdu2k5::find_iso(base != nullptr ? from_utf8(base) : fs::current_path());
-    if (!nearby.empty() && bdu2k5::import_iso(nearby, disc, error)) return disc;
+    const fs::path nearby = bomb2k5::find_iso(base != nullptr ? from_utf8(base) : fs::current_path());
+    if (!nearby.empty() && bomb2k5::import_iso(nearby, disc, error)) return disc;
     if (o.screen.hidden) return {};
     return ask_for_iso(window, disc) ? disc : fs::path{};
 }
 
 // ---- main loop ----------------------------------------------------------------------------------
 
-bdu2k5::Audio* g_audio = nullptr;  // the kernel's sink is a plain function
+bomb2k5::Audio* g_audio = nullptr;  // the kernel's sink is a plain function
 
 int play(const Options& o, const fs::path& disc, const fs::path& data) {
     const bool testing = o.frames > 0 || !o.remote.empty();
     const fs::path settings_file = data / "settings.txt";
-    bdu2k5::Settings settings;
+    bomb2k5::Settings settings;
     if (!testing) settings.load(settings_file);
-    bdu2k5::Screen::Options screen_options = o.screen;
+    bomb2k5::Screen::Options screen_options = o.screen;
     if (o.screen.scale == 0) screen_options.scale = settings.scale;
 
-    bdu2k5::Session session({.disc = disc, .memstick = data / "ms0", .debug_memstick = data / "ms0_debug", .debug = o.debug, .jit = o.jit, .seed = o.seed, .simulated_clock = o.simulated_clock});
-    session.kernel().set_movie_decoder(bdu2k5::make_system_movie_decoder());
-    const auto screen = bdu2k5::Screen::create(session, screen_options);
+    bomb2k5::Session session({.disc = disc, .memstick = data / "ms0", .debug_memstick = data / "ms0_debug", .debug = o.debug, .jit = o.jit, .seed = o.seed, .simulated_clock = o.simulated_clock});
+    session.kernel().set_movie_decoder(bomb2k5::make_system_movie_decoder());
+    const auto screen = bomb2k5::Screen::create(session, screen_options);
     SDL_Window* window = screen->window();
-    bdu2k5::Audio audio;
+    bomb2k5::Audio audio;
     g_audio = &audio;
     if (!o.fast)
         session.kernel().set_audio_sink([](const std::int16_t* samples, std::uint32_t frames) { g_audio->play(samples, frames); });
 
     TestFinger test_finger;
-    bdu2k5::Remote remote(o.remote, session, [&](const fs::path& file) { screen->capture(file); },
-                          [&](const bdu2k5::Pad& pad) { test_finger.set(window, pad); });
+    bomb2k5::Remote remote(o.remote, session, [&](const fs::path& file) { screen->capture(file); },
+                          [&](const bomb2k5::Pad& pad) { test_finger.set(window, pad); });
     SDL_Gamepad* gamepad = nullptr;
     bool running = true;
-    bdu2k5::RateGovernor governor;
-    bdu2k5::Overlay overlay;
-    bdu2k5::OptionsMenu options;
-    bdu2k5::KonamiCode konami;
-    bdu2k5::MenuDetector menus;
+    bomb2k5::RateGovernor governor;
+    bomb2k5::Overlay overlay;
+    bomb2k5::OptionsMenu options;
+    bomb2k5::KonamiCode konami;
+    bomb2k5::MenuDetector menus;
     std::uint32_t buttons_before = 0;
     std::uint32_t ignored = 0;  // buttons the game must not see until they are released
     int fps = 0;
     int speed = 100;
     int bombs = 0;  // those whose seed was already shown
-    const auto set_title = [&] { SDL_SetWindowTitle(window, session.debug() ? "bdu2k5 [DEBUG]" : "bdu2k5"); };
+    const auto set_title = [&] { SDL_SetWindowTitle(window, session.debug() ? "bomb2k5 [DEBUG]" : "bomb2k5"); };
     const auto apply = [&] {
         screen->set_scale(settings.scale);
         SDL_SetWindowFullscreen(window, settings.fullscreen || kAlwaysFull);
         if (!testing) settings.save(settings_file);
     };
-    std::optional<bdu2k5::NameKeyboard> keyboard;  // open while the game waits for a name
+    std::optional<bomb2k5::NameKeyboard> keyboard;  // open while the game waits for a name
     bool typed = false;
-    bdu2k5::let_player_type(!testing || o.keyboard);
+    bomb2k5::let_player_type(!testing || o.keyboard);
     const auto show_overlay = [&] {
-        if (overlay.update({settings, screen->scale(), screen->max_scale(), fps, speed, session.debug(), bdu2k5::bomb_seed(), keyboard ? &*keyboard : nullptr}))
+        if (overlay.update({settings, screen->scale(), screen->max_scale(), fps, speed, session.debug(), bomb2k5::bomb_seed(), keyboard ? &*keyboard : nullptr}))
             screen->set_overlay(overlay.picture());
     };
     const auto show_menu = [&](bool open) {
@@ -516,16 +516,16 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
                 gamepad = nullptr;
             }
         }
-        bdu2k5::Pad pad = testing ? o.script.at(frame) : read_input(gamepad, keyboard.has_value());
+        bomb2k5::Pad pad = testing ? o.script.at(frame) : read_input(gamepad, keyboard.has_value());
         finger.add_to(pad);
 #ifdef __ANDROID__
-        if (pad.buttons != 0 || std::abs(pad.x - 128) > 40 || std::abs(pad.y - 128) > 40) bdu2k5::android::physical_input();
-        bdu2k5::android::set_minigame(session.minigame());
-        if (!settings.show_fps) bdu2k5::android::set_speed("");
+        if (pad.buttons != 0 || std::abs(pad.x - 128) > 40 || std::abs(pad.y - 128) > 40) bomb2k5::android::physical_input();
+        bomb2k5::android::set_minigame(session.minigame());
+        if (!settings.show_fps) bomb2k5::android::set_speed("");
         else if (frame % 30 == 0)
-            bdu2k5::android::set_speed(std::to_string(fps) + " FPS \u2022 " + (o.jit ? "JIT " + std::to_string(regionjit::stats().blocks) + "b" : "INT"));
-        if (bdu2k5::android::exit_requested()) break;
-        const bdu2k5::Pad touch = bdu2k5::android::touch();
+            bomb2k5::android::set_speed(std::to_string(fps) + " FPS \u2022 " + (o.jit ? "JIT " + std::to_string(regionjit::stats().blocks) + "b" : "INT"));
+        if (bomb2k5::android::exit_requested()) break;
+        const bomb2k5::Pad touch = bomb2k5::android::touch();
         pad.buttons |= touch.buttons;
         if (touch.x != 128 || touch.y != 128) {
             pad.x = touch.x;
@@ -547,10 +547,10 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             continue;
         }
         session.read_finger(pad);  // before what follows, which hides from the game the buttons of our own entries
-        const auto request = bdu2k5::name_request();
+        const auto request = bomb2k5::name_request();
 #ifdef __ANDROID__
         if (request) {
-            if (const auto name = bdu2k5::android::ask_name(*request)) bdu2k5::answer_name(*name);
+            if (const auto name = bomb2k5::android::ask_name(*request)) bomb2k5::answer_name(*name);
             pad = {};
         }
 #else
@@ -560,11 +560,11 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             SDL_StartTextInput(window);
         }
         if (keyboard) {
-            using State = bdu2k5::NameKeyboard::State;
+            using State = bomb2k5::NameKeyboard::State;
             keyboard->update(pad);
             pad = {};
             if (keyboard->state() != State::kOpen) {
-                bdu2k5::answer_name(keyboard->state() == State::kDone ? std::optional(keyboard->text()) : std::nullopt);
+                bomb2k5::answer_name(keyboard->state() == State::kDone ? std::optional(keyboard->text()) : std::nullopt);
                 keyboard.reset();
                 SDL_StopTextInput(window);
                 ignored = ~0u;  // the button that closed it is not for the game
@@ -591,15 +591,15 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         session.set_pad(pad);
 
         const auto began = Clock::now();
-        const bool alive = session.frame(o.fast ? 1000.0 : bdu2k5::kFrameBudgetMs);
+        const bool alive = session.frame(o.fast ? 1000.0 : bomb2k5::kFrameBudgetMs);
         const auto rate = o.rate.value_or(settings.rate);
-        bdu2k5::set_game_rate(session.runtime().memory(),
+        bomb2k5::set_game_rate(session.runtime().memory(),
                                governor.update(rate, o.simulated_clock ? 0 : std::chrono::duration<double, std::milli>(Clock::now() - began).count(),
                                                session.kernel().display().flips));
-        if (bdu2k5::bombs_started() != bombs) {
-            bombs = bdu2k5::bombs_started();
-            std::cerr << "[app] bomb with seed " << *bdu2k5::bomb_seed() << std::endl;
-            if (session.debug()) overlay.say("SEED " + std::to_string(*bdu2k5::bomb_seed()), 360);
+        if (bomb2k5::bombs_started() != bombs) {
+            bombs = bomb2k5::bombs_started();
+            std::cerr << "[app] bomb with seed " << *bomb2k5::bomb_seed() << std::endl;
+            if (session.debug()) overlay.say("SEED " + std::to_string(*bomb2k5::bomb_seed()), 360);
         }
         overlay.tick();
         show_overlay();
@@ -645,7 +645,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
 int run(const Options& o) {
     fs::path data = o.data;
     if (data.empty()) {
-        char* folder = SDL_GetPrefPath("bdu2k5", "bdu2k5");
+        char* folder = SDL_GetPrefPath("bomb2k5", "bomb2k5");
         if (folder == nullptr) throw std::runtime_error(std::string("no folder for the saves: ") + SDL_GetError());
         data = from_utf8(folder);
         SDL_free(folder);
@@ -653,7 +653,7 @@ int run(const Options& o) {
     const SDL_WindowFlags hidden = o.screen.hidden ? SDL_WINDOW_HIDDEN : 0;
     if (!o.disc.empty()) return play(o, o.disc, data);
     // The renderer of the import screen may replace the window's graphics, so the game gets its own window.
-    SDL_Window* first = SDL_CreateWindow("bdu2k5", kWidth * 2, kHeight * 2, hidden);
+    SDL_Window* first = SDL_CreateWindow("bomb2k5", kWidth * 2, kHeight * 2, hidden);
     const fs::path disc = find_game(first, o, data);
     SDL_DestroyWindow(first);
     if (disc.empty()) return o.screen.hidden ? 1 : 0;
@@ -665,13 +665,13 @@ int run(const Options& o) {
 
 int main(int argc, char** argv) {
 #ifdef __ANDROID__
-    bdu2k5::android::log_to_system();
+    bomb2k5::android::log_to_system();
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");  // HOLD MENU leaves the game, never a swipe
 #endif
-    std::cout << "bdu2k5 " << bdu2k5::version() << std::endl;
+    std::cout << "bomb2k5 " << bomb2k5::version() << std::endl;
     Options options;
     if (!parse(argc, argv, options)) {
-        std::cerr << "usage: bdu2k5 [game.iso] [--data folder] [--scale n] [--software] [--fps auto|30|60] [--seed n] [--jit 0|1] [--debug]\n"
+        std::cerr << "usage: bomb2k5 [game.iso] [--data folder] [--scale n] [--software] [--fps auto|30|60] [--seed n] [--jit 0|1] [--debug]\n"
                      "tests: --frames n [--hidden] [--fast] [--ask-name] [--simulated-clock] [--disc folder] [--dump prefix] [--dump-every n] [--press frame:hex:length] [--remote file] [--threads 0]\n";
         return 2;
     }

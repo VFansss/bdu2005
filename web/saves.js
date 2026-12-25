@@ -217,8 +217,8 @@ if (typeof module !== "undefined") module.exports = Saves;
 
 // How hell2k's memory_card.js, which syncs a save between two devices, works for this game.
 if (typeof window !== "undefined") window.Hell2kMemoryCardConfig = {
-  name: "bdu2k5",
-  saveDir: `/bdu2k5/ms0/PSP/SAVEDATA/${Saves.FOLDER}`,
+  name: "bomb2k5",
+  saveDir: `/bomb2k5/ms0/PSP/SAVEDATA/${Saves.FOLDER}`,
   saveFile: Saves.FILE,
   relayUrl: document.documentElement.dataset.relayUrl,
   parser: Saves,

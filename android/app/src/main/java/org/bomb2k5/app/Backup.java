@@ -1,4 +1,4 @@
-package org.bdu2k5.app;
+package org.bomb2k5.app;
 
 import org.hell2k.app.MemoryCardConfig;
 import org.hell2k.app.SaveSummary;

@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// A decoded picture: brightness, and two colours at half the size. Rows are `pitch` and `colour_pitch` bytes apart,
 /// colours of the same row `step` bytes (2 when they are mixed, as in NV12).
@@ -40,4 +40,4 @@ inline void to_rgba(const YuvPicture& p, std::uint32_t width, std::uint32_t heig
     }
 }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

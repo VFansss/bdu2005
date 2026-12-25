@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <utility>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 namespace {
 
 using Runtime = psprecomp::Runtime;
@@ -121,4 +121,4 @@ void install_player_name(Runtime& rt) {
     });
 }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

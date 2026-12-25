@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// What the PSP pad says: SceCtrl button bits and the stick, 128 = centre.
 struct Pad {
@@ -63,4 +63,4 @@ private:
     std::vector<Entry> entries_;
 };
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

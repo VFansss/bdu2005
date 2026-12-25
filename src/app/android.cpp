@@ -1,4 +1,4 @@
-// The C++ side of android/app/src/main/java/org/bdu2k5/app/GameActivity.java.
+// The C++ side of android/app/src/main/java/org/bomb2k5/app/GameActivity.java.
 #include "android.hpp"
 
 #include <android/log.h>
@@ -13,7 +13,7 @@
 #include <string>
 #include <utility>
 
-namespace bdu2k5::android {
+namespace bomb2k5::android {
 namespace {
 
 std::atomic<std::uint32_t> g_touch{128u << 16 | 128u << 24};  // buttons, then x and y of the stick
@@ -36,7 +36,7 @@ protected:
     int overflow(int c) override {
         const std::lock_guard lock(mutex_);
         if (c == '\n' || line_.size() > 900) {
-            __android_log_write(ANDROID_LOG_INFO, "bdu2k5", line_.c_str());
+            __android_log_write(ANDROID_LOG_INFO, "bomb2k5", line_.c_str());
             line_.clear();
         }
         if (c != '\n' && c != traits_type::eof()) line_.push_back(static_cast<char>(c));
@@ -86,29 +86,29 @@ std::optional<std::optional<std::string>> ask_name(const NameRequest& request) {
     return std::exchange(g_name.answer, {});
 }
 
-}  // namespace bdu2k5::android
+}  // namespace bomb2k5::android
 
 extern "C" {
 
-JNIEXPORT void JNICALL Java_org_bdu2k5_app_GameActivity_nativeSetTouch(JNIEnv*, jclass, jint buttons, jint x, jint y) {
-    bdu2k5::android::g_touch = (static_cast<std::uint32_t>(buttons) & 0xFFFF) | (static_cast<std::uint32_t>(x) & 0xFF) << 16 |
+JNIEXPORT void JNICALL Java_org_bomb2k5_app_GameActivity_nativeSetTouch(JNIEnv*, jclass, jint buttons, jint x, jint y) {
+    bomb2k5::android::g_touch = (static_cast<std::uint32_t>(buttons) & 0xFFFF) | (static_cast<std::uint32_t>(x) & 0xFF) << 16 |
                                (static_cast<std::uint32_t>(y) & 0xFF) << 24;
 }
-JNIEXPORT void JNICALL Java_org_bdu2k5_app_GameActivity_nativeRequestExit(JNIEnv*, jclass) { bdu2k5::android::g_exit = true; }
-JNIEXPORT jboolean JNICALL Java_org_bdu2k5_app_GameActivity_nativeTakePhysical(JNIEnv*, jclass) {
-    return bdu2k5::android::g_physical.exchange(false) ? JNI_TRUE : JNI_FALSE;
+JNIEXPORT void JNICALL Java_org_bomb2k5_app_GameActivity_nativeRequestExit(JNIEnv*, jclass) { bomb2k5::android::g_exit = true; }
+JNIEXPORT jboolean JNICALL Java_org_bomb2k5_app_GameActivity_nativeTakePhysical(JNIEnv*, jclass) {
+    return bomb2k5::android::g_physical.exchange(false) ? JNI_TRUE : JNI_FALSE;
 }
-JNIEXPORT jstring JNICALL Java_org_bdu2k5_app_GameActivity_nativeMinigame(JNIEnv* env, jclass) {
-    return env->NewStringUTF(bdu2k5::android::g_minigame);
+JNIEXPORT jstring JNICALL Java_org_bomb2k5_app_GameActivity_nativeMinigame(JNIEnv* env, jclass) {
+    return env->NewStringUTF(bomb2k5::android::g_minigame);
 }
-JNIEXPORT jstring JNICALL Java_org_bdu2k5_app_GameActivity_nativeSpeed(JNIEnv* env, jclass) {
-    const std::lock_guard lock(bdu2k5::android::g_speed_mutex);
-    return env->NewStringUTF(bdu2k5::android::g_speed.c_str());
+JNIEXPORT jstring JNICALL Java_org_bomb2k5_app_GameActivity_nativeSpeed(JNIEnv* env, jclass) {
+    const std::lock_guard lock(bomb2k5::android::g_speed_mutex);
+    return env->NewStringUTF(bomb2k5::android::g_speed.c_str());
 }
 
 /// "limit text", once for each name the game asks for, or null.
-JNIEXPORT jstring JNICALL Java_org_bdu2k5_app_GameActivity_nativeTakeNameRequest(JNIEnv* env, jclass) {
-    auto& name = bdu2k5::android::g_name;
+JNIEXPORT jstring JNICALL Java_org_bomb2k5_app_GameActivity_nativeTakeNameRequest(JNIEnv* env, jclass) {
+    auto& name = bomb2k5::android::g_name;
     const std::lock_guard lock(name.mutex);
     if (!name.request) return nullptr;
     const std::string text = std::to_string(name.request->limit) + ' ' + name.request->text;
@@ -116,7 +116,7 @@ JNIEXPORT jstring JNICALL Java_org_bdu2k5_app_GameActivity_nativeTakeNameRequest
     return env->NewStringUTF(text.c_str());
 }
 /// Null: the player gave up.
-JNIEXPORT void JNICALL Java_org_bdu2k5_app_GameActivity_nativeAnswerName(JNIEnv* env, jclass, jstring text) {
+JNIEXPORT void JNICALL Java_org_bomb2k5_app_GameActivity_nativeAnswerName(JNIEnv* env, jclass, jstring text) {
     std::optional<std::string> answer;
     if (text != nullptr) {
         const char* letters = env->GetStringUTFChars(text, nullptr);
@@ -124,7 +124,7 @@ JNIEXPORT void JNICALL Java_org_bdu2k5_app_GameActivity_nativeAnswerName(JNIEnv*
         answer = letters;
         env->ReleaseStringUTFChars(text, letters);
     }
-    auto& name = bdu2k5::android::g_name;
+    auto& name = bomb2k5::android::g_name;
     const std::lock_guard lock(name.mutex);
     name.answer = std::move(answer);
 }

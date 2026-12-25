@@ -13,7 +13,7 @@
 #include <string>
 #include <string_view>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 namespace {
 
 using Runtime = psprecomp::Runtime;
@@ -193,4 +193,4 @@ void call_system(Runtime& rt, std::string_view library, std::uint32_t nid, Ctx& 
 
 bool take_movie_picture() { return std::exchange(g_movie_picture, false); }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

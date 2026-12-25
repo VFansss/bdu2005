@@ -1,18 +1,18 @@
 cmake_minimum_required(VERSION 3.24)
 
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" BDU2K5_VERSION)
-string(STRIP "${BDU2K5_VERSION}" BDU2K5_VERSION)
-if(NOT BDU2K5_VERSION MATCHES "^([0-9]+\\.[0-9]+\\.[0-9]+)(-.+)?$")
-    message(FATAL_ERROR "Invalid VERSION: '${BDU2K5_VERSION}'")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" BOMB2K5_VERSION)
+string(STRIP "${BOMB2K5_VERSION}" BOMB2K5_VERSION)
+if(NOT BOMB2K5_VERSION MATCHES "^([0-9]+\\.[0-9]+\\.[0-9]+)(-.+)?$")
+    message(FATAL_ERROR "Invalid VERSION: '${BOMB2K5_VERSION}'")
 endif()
-project(bdu2k5 VERSION "${CMAKE_MATCH_1}" LANGUAGES C CXX)
+project(bomb2k5 VERSION "${CMAKE_MATCH_1}" LANGUAGES C CXX)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(BDU2K5_BUILD_TESTS "Build the C++ tests" ON)
+option(BOMB2K5_BUILD_TESTS "Build the C++ tests" ON)
 
 if(EMSCRIPTEN)
     add_compile_options(-pthread -fwasm-exceptions -msimd128)  # as in hell2k: every object must agree
@@ -37,61 +37,61 @@ endif()
 add_subdirectory("${HELL2K_DIR}" "${CMAKE_BINARY_DIR}/hell2k" EXCLUDE_FROM_ALL)
 
 # Our own targets build warning-free; vendored code is not held to this.
-add_library(bdu2k5_warnings INTERFACE)  # hell2k's headers have warnings of their own
-target_compile_options(bdu2k5_warnings INTERFACE
+add_library(bomb2k5_warnings INTERFACE)  # hell2k's headers have warnings of their own
+target_compile_options(bomb2k5_warnings INTERFACE
     $<$<CXX_COMPILER_ID:MSVC>:/W4 /utf-8>
     $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-Wall -Wextra -Wpedantic>)
 
 # Portable core: standard C++20 only, no SDL or OS headers.
-add_library(bdu2k5_core STATIC src/core/version.cpp)
-target_include_directories(bdu2k5_core PUBLIC src/core)
-target_compile_definitions(bdu2k5_core PRIVATE BDU2K5_VERSION="${BDU2K5_VERSION}")
-target_link_libraries(bdu2k5_core PRIVATE bdu2k5_warnings)
+add_library(bomb2k5_core STATIC src/core/version.cpp)
+target_include_directories(bomb2k5_core PUBLIC src/core)
+target_compile_definitions(bomb2k5_core PRIVATE BOMB2K5_VERSION="${BOMB2K5_VERSION}")
+target_link_libraries(bomb2k5_core PRIVATE bomb2k5_warnings)
 
 # Translates the game's code to WebAssembly or ARM64 while it runs. Elsewhere it only says that it is not available.
-add_library(bdu2k5_jit STATIC src/jit/arm64_compiler.cpp src/jit/region_jit.cpp src/jit/region_translator.cpp)
-target_include_directories(bdu2k5_jit PUBLIC src/jit)
-target_link_libraries(bdu2k5_jit PUBLIC psprecomp_core PRIVATE bdu2k5_warnings)
+add_library(bomb2k5_jit STATIC src/jit/arm64_compiler.cpp src/jit/region_jit.cpp src/jit/region_translator.cpp)
+target_include_directories(bomb2k5_jit PUBLIC src/jit)
+target_link_libraries(bomb2k5_jit PUBLIC psprecomp_core PRIVATE bomb2k5_warnings)
 
 # The game's own side of the runtime, shared by every program below.
-add_library(bdu2k5_game STATIC src/game/bomb_seed.cpp src/game/cheats.cpp src/game/debug_mode.cpp src/game/direct_touch.cpp src/game/frame_rate.cpp src/game/game_state.cpp src/game/menu_touch.cpp src/game/options_menu.cpp src/game/player_name.cpp src/game/session.cpp src/game/smart_bomb.cpp)
-target_include_directories(bdu2k5_game PUBLIC src/game)
-target_link_libraries(bdu2k5_game PUBLIC hell2k_host bdu2k5_jit PRIVATE bdu2k5_warnings)
+add_library(bomb2k5_game STATIC src/game/bomb_seed.cpp src/game/cheats.cpp src/game/debug_mode.cpp src/game/direct_touch.cpp src/game/frame_rate.cpp src/game/game_state.cpp src/game/menu_touch.cpp src/game/options_menu.cpp src/game/player_name.cpp src/game/session.cpp src/game/smart_bomb.cpp)
+target_include_directories(bomb2k5_game PUBLIC src/game)
+target_link_libraries(bomb2k5_game PUBLIC hell2k_host bomb2k5_jit PRIVATE bomb2k5_warnings)
 
 if(NOT EMSCRIPTEN)
     set(APP_SOURCES src/app/main.cpp src/app/audio.cpp src/app/name_keyboard.cpp src/app/overlay.cpp src/app/player_files.cpp
         src/app/screen.cpp src/app/settings.cpp src/app/system_movie_decoder.cpp)
     if(ANDROID)  # built by android/: GameActivity loads libmain.so
-        add_library(bdu2k5 SHARED ${APP_SOURCES} src/app/android.cpp src/app/android_movie_decoder.cpp)
-        target_link_libraries(bdu2k5 PRIVATE mediandk)
-        set_target_properties(bdu2k5 PROPERTIES OUTPUT_NAME main)
+        add_library(bomb2k5 SHARED ${APP_SOURCES} src/app/android.cpp src/app/android_movie_decoder.cpp)
+        target_link_libraries(bomb2k5 PRIVATE mediandk)
+        set_target_properties(bomb2k5 PROPERTIES OUTPUT_NAME main)
         set_target_properties(hell2k_sdl3 PROPERTIES OUTPUT_NAME hell2k_unused)  # never built, but it would have the same name
     else()
-        add_executable(bdu2k5 WIN32 ${APP_SOURCES})
+        add_executable(bomb2k5 WIN32 ${APP_SOURCES})
     endif()
-    target_include_directories(bdu2k5 PRIVATE "${HELL2K_DIR}/src/platform")
-    target_link_libraries(bdu2k5 PRIVATE bdu2k5_core bdu2k5_game SDL3::SDL3 bdu2k5_warnings)
+    target_include_directories(bomb2k5 PRIVATE "${HELL2K_DIR}/src/platform")
+    target_link_libraries(bomb2k5 PRIVATE bomb2k5_core bomb2k5_game SDL3::SDL3 bomb2k5_warnings)
     if(MINGW)
-        target_link_options(bdu2k5 PRIVATE -static)  # no libstdc++/libgcc DLLs to ship
+        target_link_options(bomb2k5 PRIVATE -static)  # no libstdc++/libgcc DLLs to ship
     endif()
     if(WIN32)
-        target_link_libraries(bdu2k5 PRIVATE mfuuid ole32)
-        add_custom_command(TARGET bdu2k5 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:bdu2k5>")
+        target_link_libraries(bomb2k5 PRIVATE mfuuid ole32)
+        add_custom_command(TARGET bomb2k5 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:bomb2k5>")
     endif()
 endif()
 
 # Development tool, not installed: the game without a window, reading files extracted into work/.
-add_executable(bdu2k5_headless src/headless/main.cpp)
-target_include_directories(bdu2k5_headless PRIVATE tests)  # unicorn_machine.hpp
-target_link_libraries(bdu2k5_headless PRIVATE bdu2k5_core bdu2k5_game ${CMAKE_DL_LIBS} bdu2k5_warnings)
+add_executable(bomb2k5_headless src/headless/main.cpp)
+target_include_directories(bomb2k5_headless PRIVATE tests)  # unicorn_machine.hpp
+target_link_libraries(bomb2k5_headless PRIVATE bomb2k5_core bomb2k5_game ${CMAKE_DL_LIBS} bomb2k5_warnings)
 if(MINGW)
-    target_link_options(bdu2k5_headless PRIVATE -static)
+    target_link_options(bomb2k5_headless PRIVATE -static)
 endif()
 if(EMSCRIPTEN)
     # Runs in Node, to measure WebAssembly on the same scenes without a browser.
-    target_compile_options(bdu2k5_headless PRIVATE -O3)
-    target_link_options(bdu2k5_headless PRIVATE
+    target_compile_options(bomb2k5_headless PRIVATE -O3)
+    target_link_options(bomb2k5_headless PRIVATE
         "--pre-js=${CMAKE_CURRENT_SOURCE_DIR}/src/headless/node_window.js"
         -O2 -pthread -fwasm-exceptions -sENVIRONMENT=node,worker -sNODERAWFS=1 -sEXIT_RUNTIME=1
         -sINITIAL_MEMORY=268435456 -sSTACK_SIZE=8388608 -sPTHREAD_POOL_SIZE=2
@@ -100,18 +100,18 @@ if(EMSCRIPTEN)
 endif()
 
 if(EMSCRIPTEN)
-    add_executable(bdu2k5_jit_tests tests/test_region_jit.cpp)
-    target_link_libraries(bdu2k5_jit_tests PRIVATE bdu2k5_jit bdu2k5_warnings)
-    target_link_options(bdu2k5_jit_tests PRIVATE
+    add_executable(bomb2k5_jit_tests tests/test_region_jit.cpp)
+    target_link_libraries(bomb2k5_jit_tests PRIVATE bomb2k5_jit bomb2k5_warnings)
+    target_link_options(bomb2k5_jit_tests PRIVATE
         -O2 -pthread -fwasm-exceptions -sENVIRONMENT=node,worker -sEXIT_RUNTIME=1 -sINITIAL_MEMORY=268435456
         -sSTACK_SIZE=8388608 -sALLOW_TABLE_GROWTH=1 -sEXPORTED_RUNTIME_METHODS=wasmMemory,wasmTable)
 
     # The program of the web page. build.py puts it beside web/ to make the site.
-    add_executable(bdu2k5_web src/web/main.cpp)
-    set_target_properties(bdu2k5_web PROPERTIES OUTPUT_NAME bdu2k5)
-    target_link_libraries(bdu2k5_web PRIVATE bdu2k5_core bdu2k5_game bdu2k5_warnings)
-    target_compile_options(bdu2k5_web PRIVATE -O3)
-    target_link_options(bdu2k5_web PRIVATE
+    add_executable(bomb2k5_web src/web/main.cpp)
+    set_target_properties(bomb2k5_web PROPERTIES OUTPUT_NAME bomb2k5)
+    target_link_libraries(bomb2k5_web PRIVATE bomb2k5_core bomb2k5_game bomb2k5_warnings)
+    target_compile_options(bomb2k5_web PRIVATE -O3)
+    target_link_options(bomb2k5_web PRIVATE
         -O2 -pthread -fwasm-exceptions -sENVIRONMENT=web,worker -sEXIT_RUNTIME=0 -sFORCE_FILESYSTEM=1 -lidbfs.js
         -sINITIAL_MEMORY=335544320 -sSTACK_SIZE=8388608 -sPTHREAD_POOL_SIZE=1 -sDEFAULT_PTHREAD_STACK_SIZE=2097152
         -sOFFSCREENCANVAS_SUPPORT=1 -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
@@ -120,7 +120,7 @@ if(EMSCRIPTEN)
 endif()
 
 if(NOT EMSCRIPTEN AND NOT ANDROID)
-    install(TARGETS bdu2k5 RUNTIME DESTINATION .)
+    install(TARGETS bomb2k5 RUNTIME DESTINATION .)
     if(WIN32)
         install(FILES "$<TARGET_FILE:SDL3::SDL3>" DESTINATION .)
     endif()
@@ -129,31 +129,31 @@ endif()
 install(FILES THIRD_PARTY_LICENSES.md README.md DESTINATION .)
 install(FILES LICENSE DESTINATION . OPTIONAL)  # build.py makes no package without it
 
-if(BDU2K5_BUILD_TESTS)
+if(BOMB2K5_BUILD_TESTS)
     enable_testing()
-    add_executable(bdu2k5_tests tests/test_core.cpp)
-    target_link_libraries(bdu2k5_tests PRIVATE bdu2k5_core bdu2k5_warnings)
-    add_test(NAME core COMMAND bdu2k5_tests)
-    add_executable(bdu2k5_game_tests tests/test_smart_bomb.cpp)
-    target_link_libraries(bdu2k5_game_tests PRIVATE bdu2k5_game bdu2k5_warnings)
+    add_executable(bomb2k5_tests tests/test_core.cpp)
+    target_link_libraries(bomb2k5_tests PRIVATE bomb2k5_core bomb2k5_warnings)
+    add_test(NAME core COMMAND bomb2k5_tests)
+    add_executable(bomb2k5_game_tests tests/test_smart_bomb.cpp)
+    target_link_libraries(bomb2k5_game_tests PRIVATE bomb2k5_game bomb2k5_warnings)
     if(MINGW)
-        target_link_options(bdu2k5_game_tests PRIVATE -static)
+        target_link_options(bomb2k5_game_tests PRIVATE -static)
     endif()
-    add_test(NAME smart_bomb COMMAND bdu2k5_game_tests)
+    add_test(NAME smart_bomb COMMAND bomb2k5_game_tests)
     if(NOT EMSCRIPTEN)
-        add_executable(bdu2k5_settings_tests tests/test_settings.cpp src/app/name_keyboard.cpp src/app/overlay.cpp src/app/settings.cpp)
-        target_include_directories(bdu2k5_settings_tests PRIVATE src/app)
-        target_link_libraries(bdu2k5_settings_tests PRIVATE bdu2k5_game SDL3::SDL3 bdu2k5_warnings)
+        add_executable(bomb2k5_settings_tests tests/test_settings.cpp src/app/name_keyboard.cpp src/app/overlay.cpp src/app/settings.cpp)
+        target_include_directories(bomb2k5_settings_tests PRIVATE src/app)
+        target_link_libraries(bomb2k5_settings_tests PRIVATE bomb2k5_game SDL3::SDL3 bomb2k5_warnings)
         if(MINGW)
-            target_link_options(bdu2k5_settings_tests PRIVATE -static)
+            target_link_options(bomb2k5_settings_tests PRIVATE -static)
         endif()
-        add_test(NAME settings COMMAND bdu2k5_settings_tests)
-        add_executable(bdu2k5_jit_tests tests/test_region_jit.cpp)
-        target_link_libraries(bdu2k5_jit_tests PRIVATE bdu2k5_jit ${CMAKE_DL_LIBS} bdu2k5_warnings)
+        add_test(NAME settings COMMAND bomb2k5_settings_tests)
+        add_executable(bomb2k5_jit_tests tests/test_region_jit.cpp)
+        target_link_libraries(bomb2k5_jit_tests PRIVATE bomb2k5_jit ${CMAKE_DL_LIBS} bomb2k5_warnings)
         if(MINGW)
-            target_link_options(bdu2k5_jit_tests PRIVATE -static)
+            target_link_options(bomb2k5_jit_tests PRIVATE -static)
         endif()
-        add_test(NAME jit COMMAND bdu2k5_jit_tests)
+        add_test(NAME jit COMMAND bomb2k5_jit_tests)
         set_tests_properties(jit PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 endif()

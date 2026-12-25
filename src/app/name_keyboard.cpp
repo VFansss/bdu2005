@@ -10,7 +10,7 @@
 #include <string_view>
 #include <utility>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 namespace {
 
 namespace button = pspweb::pad;
@@ -129,4 +129,4 @@ std::vector<NameKeyboard::Key> NameKeyboard::keys() const {
     return keys;
 }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

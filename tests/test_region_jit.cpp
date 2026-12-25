@@ -1,5 +1,5 @@
 // The translator against the interpreter: random programs must leave the same registers and memory.
-// In Node it tests WebAssembly, on an ARM64 processor its own code. On others it needs BDU2K5_UNICORN, see
+// In Node it tests WebAssembly, on an ARM64 processor its own code. On others it needs BOMB2K5_UNICORN, see
 // unicorn_machine.hpp, and otherwise it is skipped. An argument changes the random seed.
 #include "region_jit.hpp"
 
@@ -348,7 +348,7 @@ int main(int argc, char** argv) {
     const auto machine = UnicornMachine::create();
     regionjit::set_arm64_machine(machine.get());
     if (!regionjit::available()) {
-        std::cout << "SKIPPED: this processor is not ARM64, and BDU2K5_UNICORN is not set\n";
+        std::cout << "SKIPPED: this processor is not ARM64, and BOMB2K5_UNICORN is not set\n";
         return 77;
     }
 #endif

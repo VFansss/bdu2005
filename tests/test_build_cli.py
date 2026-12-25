@@ -171,17 +171,17 @@ class BuildCliTests(unittest.TestCase):
             file = Path(folder) / "signing.properties"
             with mock.patch.object(build, "SIGNING_FILE", file), mock.patch.dict("os.environ", clear=True):
                 self.assertEqual(build.signing_values(), {}, "no key: an unsigned package")
-                file.write_text("bdu2k5.android.keystore.path=my.jks\nbdu2k5.android.keystore.password=a=b\n", encoding="utf-8")
+                file.write_text("bomb2k5.android.keystore.path=my.jks\nbomb2k5.android.keystore.password=a=b\n", encoding="utf-8")
                 with self.assertRaisesRegex(build.ToolError, "key.alias"):
                     build.signing_values()
                 with file.open("a", encoding="utf-8") as f:
-                    f.write("bdu2k5.android.key.alias=me\nbdu2k5.android.key.password=c\n")
+                    f.write("bomb2k5.android.key.alias=me\nbomb2k5.android.key.password=c\n")
                 with self.assertRaisesRegex(build.ToolError, "not found"):
                     build.signing_values()
                 (Path(folder) / "my.jks").touch()
                 values = build.signing_values()
-        self.assertEqual(values["BDU2K5_ANDROID_KEYSTORE_PASSWORD"], "a=b")
-        self.assertEqual(Path(values["BDU2K5_ANDROID_KEYSTORE_PATH"]).name, "my.jks")
+        self.assertEqual(values["BOMB2K5_ANDROID_KEYSTORE_PASSWORD"], "a=b")
+        self.assertEqual(Path(values["BOMB2K5_ANDROID_KEYSTORE_PATH"]).name, "my.jks")
 
     def test_android_backs_up_the_saves_but_not_the_disc(self) -> None:
         for name, times in (("backup_rules", 1), ("data_extraction_rules", 2)):

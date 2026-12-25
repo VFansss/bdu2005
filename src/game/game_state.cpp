@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <bit>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 namespace {
 
 using psprecomp::GuestMemory;
@@ -100,4 +100,4 @@ GameState::Place GameState::update(const GuestMemory& memory) {
     return exists(memory, objects_ + kBombAt, kBombClass) ? Place::kBomb : Place::kOther;
 }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

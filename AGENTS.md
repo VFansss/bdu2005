@@ -1,4 +1,4 @@
-# AGENTS.md: bdu2k5
+# AGENTS.md: bomb2k5
 
 Rules for contributors and coding agents.
 

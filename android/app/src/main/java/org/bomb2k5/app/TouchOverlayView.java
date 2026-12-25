@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Adapted from TouchOverlayView.java of hell2k: one set of buttons for each minigame instead of LITE/FULL.
 // The buttons hide while real ones are used, and after some taps on the picture.
-package org.bdu2k5.app;
+package org.bomb2k5.app;
 
 import android.content.Context;
 import android.graphics.Canvas;

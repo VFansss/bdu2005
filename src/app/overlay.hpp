@@ -12,7 +12,7 @@ struct SDL_FRect;
 struct SDL_Renderer;
 struct SDL_Surface;
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// What the program writes over the game: the settings menu, the keyboard for a name, the FPS counter and short messages.
 /// A picture as large as the PSP's screen, with transparency.
@@ -67,4 +67,4 @@ private:
     int row_ = 0;
 };
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

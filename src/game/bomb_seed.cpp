@@ -3,7 +3,7 @@
 #include <random>
 #include <utility>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 namespace {
 
 using Runtime = psprecomp::Runtime;
@@ -81,4 +81,4 @@ bool install_bomb_seed(Runtime& runtime, std::optional<std::uint32_t> fixed) {
 std::optional<std::uint32_t> bomb_seed() { return g_seed; }
 int bombs_started() { return g_bombs; }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

@@ -12,7 +12,7 @@ A small server that lets two devices of the same player find each other. Saves p
 It needs a Cloudflare account; the free plan is enough. Only the owner of the project does this.
 
 1. In this folder: `npm install`, then `npx wrangler login`.
-2. `npm run check` prepares everything without publishing. `npm run deploy` publishes, and prints the address: `https://bdu2k5-server.<account>.workers.dev`.
+2. `npm run check` prepares everything without publishing. `npm run deploy` publishes, and prints the address: `https://bomb2k5-server.<account>.workers.dev`.
 3. `npx wrangler secret put MONITOR_TOKEN` asks for the password of the `/monitor` page. It never goes in a file.
 4. Write the address in `relayUrl` in `config/web-portal.json`. From the next build, Memory Card Sync appears in the page and in the Android app. While `relayUrl` is empty both hide it.
 

@@ -11,7 +11,7 @@
 #include <utility>
 #include <vector>
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 namespace {
 
 constexpr std::int32_t kWidth = 480;
@@ -152,4 +152,4 @@ private:
 
 std::shared_ptr<pspweb::MovieDecoder> make_system_movie_decoder() { return std::make_shared<AndroidMovieDecoder>(); }
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

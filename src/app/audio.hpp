@@ -5,7 +5,7 @@
 
 struct SDL_AudioStream;
 
-namespace bdu2k5 {
+namespace bomb2k5 {
 
 /// Plays the game's sound (44.1 kHz stereo) with a small reserve. The game's clock and the sound card's
 /// never agree exactly: the playback speed follows the reserve by at most 0.5%, which nobody can hear. Only when the computer
@@ -39,4 +39,4 @@ private:
     bool primed_ = false;
 };
 
-}  // namespace bdu2k5
+}  // namespace bomb2k5

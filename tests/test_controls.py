@@ -35,12 +35,12 @@ class ControlsTests(unittest.TestCase):
 
     def test_a_scene_only_has_the_button_that_skips_it(self) -> None:
         self.assertEqual(self.controls["scenes"], ["start"])
-        java = (ROOT / "android/app/src/main/java/org/bdu2k5/app/GameActivity.java").read_text(encoding="utf-8")
+        java = (ROOT / "android/app/src/main/java/org/bomb2k5/app/GameActivity.java").read_text(encoding="utf-8")
         for source in (java, (ROOT / "web/app.js").read_text(encoding="utf-8"), (ROOT / "src/game/menu_touch.cpp").read_text(encoding="utf-8")):
             self.assertIn('"Scene"', source)
 
     def test_android_and_the_page_know_the_same_buttons(self) -> None:
-        java = (ROOT / "android/app/src/main/java/org/bdu2k5/app/TouchOverlayView.java").read_text(encoding="utf-8")
+        java = (ROOT / "android/app/src/main/java/org/bomb2k5/app/TouchOverlayView.java").read_text(encoding="utf-8")
         page = (ROOT / "web/index.html").read_text(encoding="utf-8")
         for name in BUTTONS:
             with self.subTest(name=name):

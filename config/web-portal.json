@@ -1,9 +1,9 @@
 {
-  "projectName": "bdu2k5",
+  "projectName": "bomb2k5",
   "gameTitle": "Smart Bomb",
   "discId": "ULUS-10016",
   "isoLabel": "Smart Bomb (USA).iso",
-  "repository": "https://github.com/VFansss/bdu2k5",
+  "repository": "https://github.com/VFansss/bomb2k5",
   "donationUrl": "https://paypal.me/VFansss",
   "theme": "lab",
   "relayUrl": "",

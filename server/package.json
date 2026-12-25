@@ -1,5 +1,5 @@
 {
-  "name": "bdu2k5-server",
+  "name": "bomb2k5-server",
   "private": true,
   "description": "Publishes hell2k's relay under the name of this project, for Memory Card Sync.",
   "scripts": {
