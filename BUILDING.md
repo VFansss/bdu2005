@@ -7,7 +7,7 @@ Everything goes through `build.py`: run it without arguments for a menu, or as `
 - Python 3.11+, Git, CMake 3.24+, Ninja
 - A C++20 compiler: GCC, Clang or MSVC
 - On Linux only: the development packages of X11, Wayland, OpenGL and sound that SDL needs. For Ubuntu they are listed in `.github/actions/setup-build/action.yml`
-- For WebAssembly only: Emscripten (`emsdk`, in `PATH`, `EMSDK`, `~/tools/emsdk` or `~/emsdk`) and Node
+- For WebAssembly only: Emscripten 7.0.1 (`emsdk`, in `PATH`, `EMSDK`, `~/tools/emsdk` or `~/emsdk`) and Node
 - For Android only: a JDK 21, and the Android SDK (in `ANDROID_HOME`, `~/tools/android-sdk` or where Android Studio puts it) with platform 37, NDK 29.0.14206865 and CMake 4.1.2
 
 `py build.py install tools` says what is missing and how to install it.
@@ -112,6 +112,21 @@ No game data is needed to build or test. Only `run headless` needs your own copy
 The Windows program is built with the same `relayUrl`: after a change, build all three. To try another service, such as relay-save-now running on this computer, add `?relay=http://127.0.0.1:8787/v1/games/bomb2k5` to the address of the page, or start the program with `--relay` and that address. The service is a project of its own: there is no server here.
 
 The Android app reads the same names, links and `relayUrl`; its theme is `Look.java`, to be changed together with the one of the page. To see a notice without its browser, add `?notice=firefox`, `firefox-mobile` or `mobile` to the address.
+
+## Publishing
+
+| Workflow | When | What it does |
+| --- | --- | --- |
+| `ci.yml` | Every push | Checks, then Windows, Linux, macOS, Android and the page |
+| `deploy-web.yml` | CI passed on `master` | Publishes on GitHub Pages the same page that CI built. In the repository's settings, the source of Pages must be "GitHub Actions" |
+| `release.yml` | A tag `v` + `VERSION` on `master` | Publishes the Windows package and the signed APK, with checksums. Started by hand it only builds them |
+
+The release needs four secrets in the repository. Without them a tag stops, because an APK with another key could not update the installed ones:
+
+| Secret | Value |
+| --- | --- |
+| `BOMB2K5_ANDROID_KEYSTORE_BASE64` | The key file, as base64 |
+| `BOMB2K5_ANDROID_KEYSTORE_PASSWORD`, `BOMB2K5_ANDROID_KEY_ALIAS`, `BOMB2K5_ANDROID_KEY_PASSWORD` | As in `signing.properties` |
 
 ## The PSP runtime
 

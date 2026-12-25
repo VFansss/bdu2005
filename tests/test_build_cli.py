@@ -124,6 +124,11 @@ class BuildCliTests(unittest.TestCase):
                         except SystemExit:
                             self.fail("build.py does not accept this command")
 
+    def test_the_release_workflow_makes_the_release_builds(self) -> None:
+        text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        wanted = build.read_groups(ROOT / "config" / "build-for.json", ["testing", "release"])["release"]
+        self.assertEqual(sorted(re.findall(r"build\.py build (\S+)", text)), sorted(wanted))
+
     def test_each_build_has_its_own_folder(self) -> None:
         self.assertEqual(build.output_dir(build.Command("web", "", print)), ROOT / "dist" / "web")
         self.assertEqual(build.output_dir(build.Command("web-private", "", print, private=True)),

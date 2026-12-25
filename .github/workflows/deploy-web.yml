@@ -1,0 +1,51 @@
+name: Deploy Web
+
+# Publishes to GitHub Pages the exact site that CI built and checked on master (artifact `web-site`).
+# Nothing is compiled here. To publish again without a new commit, re-run this workflow's last run.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy-web:
+    name: Deploy - Web
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: web-site
+          path: site
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      # GitHub may list a new artifact a few seconds late, and deploy-pages gives up at once.
+      - name: Wait until the uploaded site is visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in {1..30}; do
+            found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" --jq .total_count) || found=0
+            [ "$found" -gt 0 ] && exit 0
+            sleep 4
+          done
+          echo "::error::GitHub does not list the uploaded site after two minutes: re-run this workflow"
+          exit 1
+      - id: deployment
+        uses: actions/deploy-pages@v5

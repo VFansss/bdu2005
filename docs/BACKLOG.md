@@ -14,12 +14,11 @@ Broad next steps and problems found along the way. One line each, with enough co
 - Android: draw on a thread of its own, as Windows does, if phones need it.
 - Android: see the new launcher on a phone, with the saves in the Files app.
 - Memory Card Sync: try it on a real phone, with the page and with Windows. Android has been tried only on a computer.
-- Memory Card Sync in the Linux and macOS programs: hell2k's client uses the network and the encryption of Windows.
+- Linux and macOS later, not in 1.0.0 (owner, 2026-12-25). Memory Card Sync there: hell2k's client uses the network and the encryption of Windows.
 - Propose `patches/0011`, `patches/0012` and `patches/0016` to hell2k: another game can then use its Memory Card without copies.
-- Android in CI and in the releases, when the owner has a signing key. Decide on the application id `org.bomb2k5.app` before the first public APK: it cannot change later.
 - `src/jit/` is MIT and knows nothing of this game: propose it to hell2k in place of PSP-V-JIT, with `patches/0003`.
 - Try the page on a phone (touch controls, speed), in Safari, and on a PC with a graphics card: 60 FPS should hold there.
-- Publish the page with GitHub Pages when the owner wants it.
+- Before the first release (owner): the signing secrets in the repository, and GitHub Pages with "GitHub Actions" as its source. `org.bomb2k5.app` becomes final with the first public APK.
 - Decide whether to ship ANGLE with the Windows package, for computers without OpenGL 3.3 (software drawing covers them for now).
 - Ad hoc multiplayer: not now (owner, 2026-12-24). The wireless switch is reported as off.
 - Play the puzzles for real, above all the ones not yet tested by hand in `COMPATIBILITY.md`. The browser has seen only Bombs 1 and 2.
