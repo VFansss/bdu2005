@@ -66,6 +66,7 @@ To sign the Android release, put `signing.properties` in `~/.bomb2k5-signing/`, 
 | Command | Purpose |
 | --- | --- |
 | `py build.py project info` | Versions and detected tools |
+| `py build.py project icons` | Regenerate `packaging/windows/bomb2k5.ico` and the Android vector drawables from `media/logo.svg` |
 | `py build.py project bump-patch` | Next `VERSION` for a fix |
 | `py build.py project bump-minor` | Next `VERSION` for a feature |
 

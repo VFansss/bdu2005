@@ -46,6 +46,7 @@ SYSTEMS = {"windows": "Windows", "linux": "Linux", "macos": "macOS"}
 
 sys.path.insert(0, str(ROOT / "tools"))
 import disc  # noqa: E402
+import icons  # noqa: E402
 import publish_check  # noqa: E402
 
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?")
@@ -335,6 +336,7 @@ def stage_page(folder: Path) -> None:
     for path in (ROOT / "web").iterdir():
         if path.is_file():
             shutil.copy2(path, folder)
+    shutil.copy2(ROOT / "media" / "logo.svg", folder / "icon.svg")
     (folder / "index.html").write_text(page, encoding="utf-8", newline="\n")
     (folder / "theme.css").write_text(theme, encoding="utf-8", newline="\n")
     for name, source in WEB_FROM_HELL2K.items():
@@ -737,6 +739,7 @@ COMMANDS: dict[str, list[Command]] = {
     ],
     "project": [
         Command("info", "Info", cmd_info),
+        Command("icons", "Regenerate Windows and Android icons from media/logo.svg", lambda _args: icons.main([])),
         Command("bump-patch", "Version + fix", lambda _args: cmd_bump("patch")),
         Command("bump-minor", "Version + feature", lambda _args: cmd_bump("minor")),
         Command("save-patch", "Save edits to hell2k as a patch", cmd_save_patch,
