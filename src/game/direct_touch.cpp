@@ -55,8 +55,8 @@ constexpr std::uint32_t kRodInFront = 0x14E8;
 constexpr std::uint32_t kMostRods = 24;
 // In a rod: 0 when it is out, 1 for a good one, 2 for a red one.
 constexpr std::uint32_t kRodState = 0xC;
-// On the screen. The rod in front has the whole height of the picture between these two.
-constexpr float kFrontLeft = 165, kFrontRight = 315;
+// On the screen. The rod in front has the whole height of the picture between these two, and the ones beside it are outside.
+constexpr float kFrontLeft = 185, kFrontRight = 295;
 constexpr float kTurnStart = 45, kStill = 12;
 constexpr int kPullStart = 6;  // vblanks: before them it may still be a swipe
 constexpr int kTurnPress = 4;

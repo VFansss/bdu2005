@@ -88,6 +88,11 @@ std::string_view MenuTouch::name() const {
 }
 
 void MenuTouch::leave() {
+    forget();
+    asked_profile_ = false;
+}
+
+void MenuTouch::forget() {
     place_ = Place::kOther;
     waiting_.clear();
     button_ = 0;
@@ -103,9 +108,12 @@ void MenuTouch::apply(const psprecomp::GuestMemory& memory, Pad& pad) {
     const std::uint32_t menu = now == Place::kMenu ? memory.load32(state_.menu()) : 0;
     if (now != place_ || menu != menu_) {  // the finger must come down again: it was for what is gone
         if (menu_ == menu::kProfileMenu) asked_profile_ = true;
-        leave();
+        forget();
         place_ = now;
         menu_ = menu;
+        profile_wait_ = 0;
+        released_ = false;
+        if (now == Place::kBomb || now == Place::kScene) asked_profile_ = false;
     }
     const bool down = pad.finger && !finger_;
     if (pad.finger) x_ = pad.finger_x, y_ = pad.finger_y;
@@ -137,7 +145,8 @@ void MenuTouch::in_menu(const psprecomp::GuestMemory& memory, Pad& pad) {
     if (menu_ == menu::kVolumeMenu) on_volume(memory, pad);
     if (menu_ == menu::kProfileMenu && !asked_profile_) {
         // The player who touches or presses something chooses alone. At the beginning the menu does not listen: again and again.
-        if (ours_ || pad.buttons != 0 || profile_wait_ > kProfileTries * kProfileWait) {
+        released_ = released_ || pad.buttons == 0;
+        if (ours_ || (released_ && pad.buttons != 0) || profile_wait_ > kProfileTries * kProfileWait) {
             asked_profile_ = true;
         } else if (const std::uint32_t only = only_profile(memory); only != 0 && ++profile_wait_ % kProfileWait == 0) {
             goal_ = only;

@@ -5,7 +5,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 ## Next steps
 
 - Android: confirm on the phone that the black screen before a bomb is short now (it was the loading of sounds), and listen to sound and movies.
-- Touch for Pulleys: the owner likes Mirrors, so it is the next one.
+- Android: confirm on the phone the touch commands of Pulleys, the fixed stick, the turning of Maze Chase, one SKIP for all the movies, and the only profile after a challenge.
 - Debug mode only: the seed is drawn over a black picture between LOADING and PRESS START. The owner leaves it so, and suspects that it is drawn while the game draws too.
 - Android: confirm on the phone the touch commands of 2026-12-25 (`TOUCH.md`), and that Robot opened from Special is soon at 60.
 - Follow Sequence: the program knows eight buttons, but only four were seen on the board. The other four are taken from its code: Up, Right, Down, Left.
@@ -21,11 +21,12 @@ Broad next steps and problems found along the way. One line each, with enough co
 - Publish the page with GitHub Pages when the owner wants it.
 - Decide whether to ship ANGLE with the Windows package, for computers without OpenGL 3.3 (software drawing covers them for now).
 - Ad hoc multiplayer: not now (owner, 2026-12-24). The wireless switch is reported as off.
-- Play the puzzles for real, above all the ones not yet tested by hand in `COMPATIBILITY.md`, and listen to Audio Pulse. The browser has seen only Bombs 1 and 2.
+- Play the puzzles for real, above all the ones not yet tested by hand in `COMPATIBILITY.md`. The browser has seen only Bombs 1 and 2.
 - Try a save copied from a real PSP: it may be encrypted.
 
 ## Known problems
 
+- Android: in Challenge 6 (laser mirrors) the sound crackled, and in Challenge 10 some puzzles had none, or crackled and were mute back at the bomb. The crackle is probably the mix of music and effects passing 16 bits, now limited (`patches/0014`): to be confirmed by ear. The silence was not reproduced on Windows, also with the processor slowed down. If it comes back, note whether `×2` is shown after the JIT number.
 - Web: while one long frame loads a level, new code waits in the interpreter, because the browser hands over compiled modules only between frames. ARM64 translates during the frame too.
 - The web build shows a warning of hell2k's own `kernel.cpp` (`is_steady` unused) when that file is compiled again.
 - Movies are skipped on Linux and macOS, and in browsers without H.264: `src/app/system_movie_decoder.cpp` knows only Windows. Android has MediaCodec, macOS VideoToolbox.

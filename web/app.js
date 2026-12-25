@@ -586,12 +586,13 @@ function chooseButtons() {
   $("touch-defuse").hidden = !(debugging && now !== "Bomb" && now in controls.minigames);
   if (now === minigame) return;
   minigame = now;
-  const scene = now === "Scene";  // only a way to skip it
+  const skipping = now === "Skipping";  // nothing to press until the title screen
+  const scene = now === "Scene" || skipping;  // only a way to skip it
   $("touch").classList.toggle("scene", scene);
   $("btn-touch-start").textContent = scene ? "Skip" : "Start";
   if (now && !scene) $("touch").classList.toggle("away", onPicture && controls.touch.includes(now));  // not while loading
   nameMenu();
-  const shown = scene ? controls.scenes : [...controls.always, ...(controls.minigames[now] ?? controls.menus)];
+  const shown = skipping ? [] : scene ? controls.scenes : [...controls.always, ...(controls.minigames[now] ?? controls.menus)];
   if (controls.cancel.includes(now)) shown.push("cancel");
   for (const element of document.querySelectorAll("#touch [data-name]")) {
     element.classList.toggle("unused", !shown.includes(element.dataset.name));

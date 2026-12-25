@@ -45,10 +45,19 @@ int main(int argc, char** argv) {
     std::ofstream(file) << "resolution=lots\nnonsense\nframe_rate=1000\n";
     again = {};
     again.load(file);
-    check(again.scale == 0 && again.rate == RateMode::kAutomatic, "wrong lines keep the default");
+    check(again.scale == 0 && again.rate == RateMode::k60, "wrong lines keep the default");
+    std::ofstream(file) << "frame_rate=auto\n";
+    again.load(file);
+    check(again.rate == RateMode::k60, "the automatic that nobody chose became 60");
+    again.rate = RateMode::kAutomatic;
+    again.save(file);
+    again.rate = RateMode::k30;
+    again.load(file);
+    check(again.rate == RateMode::kAutomatic, "the one that was chosen stays");
     std::filesystem::remove(file);
 
     settings = {};
+    settings.rate = RateMode::kAutomatic;
     bomb2k5::Overlay overlay;
     const auto state = [&](int max_scale, bool debug) { return bomb2k5::Overlay::State{settings, 2, max_scale, 30, 100, debug, debug ? std::optional<std::uint32_t>(1234) : std::nullopt}; };
     check(!overlay.update(state(4, false)) && overlay.picture() == nullptr, "nothing covers the game");

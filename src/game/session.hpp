@@ -47,8 +47,12 @@ public:
     bool frame(double budget_ms);
 
     /// The minigame being played, or "Menu", "Bomb" or "Scene", for the buttons on the screen. See DirectTouch.
-    /// A movie file is a scene too: Start skips both.
-    [[nodiscard]] std::string_view minigame() const { return movie_left_ > 0 ? "Scene" : touch_.minigame(); }
+    /// A movie file is a scene too: Start skips both. From the start to the title screen it is all one scene, and "Skipping"
+    /// once Start was pressed: that skips every movie until the title, and there is nothing to show meanwhile.
+    [[nodiscard]] std::string_view minigame() const {
+        if (starting_) return skipping_ ? "Skipping" : "Scene";
+        return movie_left_ > 0 ? "Scene" : touch_.minigame();
+    }
 
     /// The stick that a finger on the picture is moving, to show where its middle is.
     [[nodiscard]] std::optional<FingerStick> finger_stick() const { return touch_.stick(); }
@@ -75,6 +79,11 @@ private:
     bool debug_ = false;
     bool translating_ = false;
     int movie_left_ = 0;   // vblanks for which the last picture of a movie counts as playing
+    bool starting_ = true;    // the title screen was not reached yet
+    bool skipping_ = false;   // and the player does not want to see what comes before
+    int waited_ = 0;          // vblanks without a movie, while starting
+    int settled_ = 0;         // vblanks of a menu, while starting
+    int presses_ = 0;         // vblanks spent pressing Start
     bool typing_ = false;  // a name, see player_name.hpp
 };
 

@@ -370,8 +370,8 @@ public final class LauncherActivity extends Activity {
 
         GameSettings game = new GameSettings(this);
         LinearLayout group = group(column, R.string.group_play);
-        choice(group, game, "frame_rate", R.string.rate, R.string.rate_info, new String[] {"auto", "30", "60"},
-                new String[] {getString(R.string.automatic), "30 FPS", "60 FPS"});
+        choice(group, game, "frame_rate", R.string.rate, R.string.rate_info, new String[] {"60", "automatic", "30"},
+                new String[] {"60 FPS", getString(R.string.automatic), "30 FPS"});
         choice(group, game, "resolution", R.string.resolution, R.string.resolution_info, new String[] {"auto", "1", "2", "3", "4"},
                 new String[] {getString(R.string.fit), "1× (480×272)", "2× (960×544)", "3× (1440×816)", "4× (1920×1088)"});
         group = group(column, R.string.group_runtime);

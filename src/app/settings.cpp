@@ -6,6 +6,9 @@
 namespace bomb2k5 {
 namespace {
 
+// Until version 0.1.0 "auto" was written without the player choosing it, so that word now means the default, 60.
+constexpr const char* kAutomatic = "automatic";
+
 std::string size(int scale) { return std::to_string(480 * scale) + " x " + std::to_string(272 * scale); }
 
 }  // namespace
@@ -48,7 +51,7 @@ void Settings::load(const std::filesystem::path& file) {
         if (equal == std::string::npos) continue;
         const std::string name = line.substr(0, equal);
         const std::string value = line.substr(equal + 1);
-        if (name == "frame_rate") rate = value == "30" ? RateMode::k30 : value == "60" ? RateMode::k60 : RateMode::kAutomatic;
+        if (name == "frame_rate") rate = value == "30" ? RateMode::k30 : value == kAutomatic ? RateMode::kAutomatic : RateMode::k60;
         else if (name == "resolution") scale = value.size() == 1 && value[0] >= '1' && value[0] <= '9' ? value[0] - '0' : 0;
         else if (name == "fps_counter") show_fps = value == "1";
         else if (name == "full_screen") fullscreen = value == "1";
@@ -57,7 +60,7 @@ void Settings::load(const std::filesystem::path& file) {
 
 void Settings::save(const std::filesystem::path& file) const {
     std::ofstream out(file, std::ios::trunc);
-    out << "frame_rate=" << (rate == RateMode::k30 ? "30" : rate == RateMode::k60 ? "60" : "auto") << '\n'
+    out << "frame_rate=" << (rate == RateMode::k30 ? "30" : rate == RateMode::k60 ? "60" : kAutomatic) << '\n'
         << "resolution=" << (scale == 0 ? "auto" : std::to_string(scale)) << '\n'
         << "fps_counter=" << show_fps << '\n'
         << "full_screen=" << fullscreen << '\n';

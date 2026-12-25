@@ -26,6 +26,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -43,6 +44,7 @@ struct Options {
     int dump_every = 60;
     int seconds = 60;  // wall-clock limit, so that a stuck game never blocks a script
     bool debug = false;
+    double budget_ms = 50;  // of each vblank: a small one shows what a slow device does
     int fps = 30;
     bool simulated_clock = false;  // equal runs, see Session::Config
     std::optional<std::uint32_t> seed;  // the same for every bomb
@@ -69,6 +71,7 @@ bool parse(int argc, char** argv, Options& o) {
         else if (flag == "--seconds") o.seconds = std::stoi(value);
         else if (flag == "--debug") o.debug = value != "0";
         else if (flag == "--fps") o.fps = std::stoi(value);
+        else if (flag == "--budget") o.budget_ms = std::stod(value);
         else if (flag == "--simulated-clock") o.simulated_clock = value != "0";
         else if (flag == "--seed") o.seed = static_cast<std::uint32_t>(std::stoul(value));
         else if (flag == "--count-helpers") o.count = value != "0";
@@ -112,6 +115,19 @@ int run(const Options& o) {
         write_ppm(file, rgba);
     };
     bomb2k5::Remote remote(o.remote, session, take_picture);
+    // How loud the game is, 0 to 32768: the loudest sample since the last line of the report.
+    // `cut`: how many samples were at the limit like the one before them, a wave with its top cut off, which crackles.
+    static int loudest = 0;
+    static int cut = 0;
+    static int before[2] = {};
+    kernel.set_audio_sink([](const std::int16_t* samples, std::uint32_t frames) {
+        for (std::uint32_t i = 0; i < frames * 2; ++i) {
+            const int level = std::abs(static_cast<int>(samples[i]));
+            loudest = std::max(loudest, level);
+            if (level >= 32767 && before[i % 2] >= 32767) ++cut;
+            before[i % 2] = level;
+        }
+    });
     const auto began = Clock::now();
     auto window = began;
     double worst = 0;
@@ -126,7 +142,7 @@ int run(const Options& o) {
         session.set_pad(pad);
         const auto frame_began = Clock::now();
         const std::uint64_t interpreted_before = regionjit::stats().interpreted;
-        alive = session.frame(50.0);
+        alive = session.frame(o.budget_ms);
         bomb2k5::set_game_rate(rt.memory(), o.fps);
         worst = std::max(worst, ms_since(frame_began));
         worst_interpreted = std::max(worst_interpreted, regionjit::stats().interpreted - interpreted_before);
@@ -137,7 +153,7 @@ int run(const Options& o) {
                       << " ge_ms/frame=" << (kernel.ge_worker().busy_ms() - ge_before) / 60 << " lists=" << ge.lists
                       << " tris=" << ge.triangles << " sprites=" << ge.sprites
                       << " fb=" << psprecomp::hex32(kernel.display().framebuffer)
-                      << " flips=" << kernel.display().flips << std::endl;
+                      << " flips=" << kernel.display().flips << " sound=" << std::exchange(loudest, 0) << " cut=" << std::exchange(cut, 0) << std::endl;
             kernel.ge().reset_stats();
             ge_before = kernel.ge_worker().busy_ms();
             window = Clock::now();
@@ -182,7 +198,7 @@ int main(int argc, char** argv) {
     try {
         if (!parse(argc, argv, options)) {
             std::cerr << "usage: --disc <folder> --ms <folder> [--frames n] [--seconds n] [--dump prefix]"
-                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--fps 30|60] [--seed n] [--simulated-clock 0|1] [--debug 0|1] [--jit 0|1] [--jit-background 0|1] [--count-helpers 0|1]\n";
+                         " [--dump-every n] [--press frame:hex:length] [--remote file] [--fps 30|60] [--budget ms] [--seed n] [--simulated-clock 0|1] [--debug 0|1] [--jit 0|1] [--jit-background 0|1] [--count-helpers 0|1]\n";
             return 2;
         }
         return run(options);

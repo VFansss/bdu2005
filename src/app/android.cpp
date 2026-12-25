@@ -21,7 +21,7 @@ namespace {
 std::atomic<std::uint32_t> g_touch{128u << 16 | 128u << 24};  // buttons, then x and y of the stick
 std::atomic<bool> g_exit{false};
 std::atomic<bool> g_physical{false};
-std::atomic<const char*> g_minigame{""};
+std::atomic<const char*> g_minigame{"Skipping"};
 std::atomic<std::uint64_t> g_stick{0};  // four numbers of 16 bits, in eighths of a pixel from -1024; 0 for none
 std::mutex g_speed_mutex;
 std::string g_speed;

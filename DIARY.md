@@ -176,3 +176,9 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - Matching Pairs, Moving Cups and Nodes can be touched now, and Audio Pulse keeps its four buttons. A detonator rod is pulled by holding a finger on it, as anyone would try first.
 - With one profile the game no longer asks who is playing. It took three attempts, because the menu is deaf when it appears and says nothing about it.
 - My automatic player lost its way once more, because the menu it expected was not there any more. I also left some of its scripts running, and they slowed everything down until I noticed.
+
+### Christmas evening: Pulleys, and a sound that crackles
+- Six more puzzles came back from the phone as perfect. Pulleys was the last one without a finger: tap a gear, tap where it goes, turn the crank going round. The way through the grid was already there, from the mirrors.
+- The robot of Maze Chase "went mad" at some touches. It did: it was turning left and right for ever, because I asked it which way it was facing while it was still turning.
+- The stick of Balls now stays where the finger came down. The skipped movies no longer make the buttons flash, and a lone profile is chosen every time.
+- The owner suspected that a full cache made the sound crackle with the laser mirrors. The number at the top only counts, so it could not say. What I found instead is that music and effects together were too loud for 16 bits and were cut. The volume now goes down for a moment. The silence after Challenge 10, though, I never managed to hear, not even slowing everything down: it stays in the backlog.

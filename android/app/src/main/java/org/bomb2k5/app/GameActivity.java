@@ -32,7 +32,8 @@ public final class GameActivity extends SDLActivity {
     private JSONObject controls;
     private static final String ON_PICTURE = "on_picture";
     private static final String SCENE = "Scene";  // the name in menu_touch.cpp
-    private String minigame = "";
+    private static final String SKIPPING = "Skipping";  // in session.hpp: nothing to press until the title screen
+    private String minigame = SKIPPING;
 
     private static native void nativeSetTouch(int buttons, int x, int y);
     private static native void nativeRequestExit();
@@ -51,7 +52,7 @@ public final class GameActivity extends SDLActivity {
             String now = nativeMinigame();
             if (!now.equals(minigame)) {
                 minigame = now;
-                buttons.setShown(shownIn(now), keptIn(now), isIn("touch", now), now.isEmpty(), now.equals(SCENE));
+                buttons.setShown(shownIn(now), keptIn(now), isIn("touch", now), now.isEmpty(), now.equals(SCENE) || now.equals(SKIPPING));
             }
             String request = nativeTakeNameRequest();
             if (request != null) {
@@ -125,6 +126,7 @@ public final class GameActivity extends SDLActivity {
     }
 
     private List<String> shownIn(String name) {
+        if (name.equals(SKIPPING)) return new ArrayList<>();
         JSONObject minigames = controls.optJSONObject("minigames");
         JSONArray own = minigames == null ? null : minigames.optJSONArray(name);
         List<String> names = new ArrayList<>();
@@ -180,7 +182,7 @@ public final class GameActivity extends SDLActivity {
             }
         });
         controls = Portal.read(this, "controls.json");
-        buttons.setShown(shownIn(minigame), keptIn(minigame), false, true, false);
+        buttons.setShown(shownIn(minigame), keptIn(minigame), false, true, true);
         buttons.restoreMode(getPreferences(MODE_PRIVATE).getBoolean(ON_PICTURE, false));
         mLayout.addView(buttons, new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

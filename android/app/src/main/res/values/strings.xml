@@ -68,7 +68,7 @@
     <string name="group_play">Play</string>
     <string name="group_runtime">Runtime</string>
     <string name="rate">Frame rate</string>
-    <string name="rate_info">Automatic uses 60 FPS and goes back to the 30 of the PSP when your device cannot keep up.</string>
+    <string name="rate_info">The PSP had 30. Automatic goes back to that when your device cannot keep up with 60.</string>
     <string name="automatic">Automatic</string>
     <string name="resolution">Resolution</string>
     <string name="resolution_info">How sharp the picture is. Lower it if the game slows down.</string>

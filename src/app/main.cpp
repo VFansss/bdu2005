@@ -524,7 +524,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         bomb2k5::android::set_finger_stick(session.finger_stick());
         if (!settings.show_fps) bomb2k5::android::set_speed("");
         else if (frame % 30 == 0)
-            bomb2k5::android::set_speed(std::to_string(fps) + " FPS \u2022 " + (o.jit ? "JIT " + std::to_string(regionjit::stats().blocks) + "b" : "INT"));
+            bomb2k5::android::set_speed(std::to_string(fps) + " FPS \u2022 " + (o.jit ? "JIT " + std::to_string(regionjit::stats().blocks) + "b" + (regionjit::stats().restarts > 0u ? " \u00d7" + std::to_string(regionjit::stats().restarts + 1u) : "") : "INT"));
         if (bomb2k5::android::exit_requested()) break;
         const bomb2k5::Pad touch = bomb2k5::android::touch();
         pad.buttons |= touch.buttons;

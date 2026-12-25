@@ -121,7 +121,19 @@ void Session::read_finger(Pad& pad) {
 }
 
 void Session::set_pad(const Pad& pad) {
-    kernel_->set_pad(pad.buttons, pad.x, pad.y);
+    std::uint32_t buttons = pad.buttons;
+    if (starting_) {
+        constexpr int kTooLong = 60 * 20;  // something is not as expected: the buttons must not stay hidden
+        waited_ = movie_left_ > 0 ? 0 : waited_ + 1;
+        const std::string_view place = touch_.minigame();
+        constexpr int kSettled = 30;  // before the title a menu exists for a few vblanks, and is never seen
+        settled_ = place.empty() || place == "Scene" ? 0 : settled_ + 1;
+        starting_ = settled_ < kSettled && cheats_ready_ && waited_ < kTooLong;
+        skipping_ = skipping_ || (buttons & pspweb::pad::kStart) != 0;
+        constexpr int kPeriod = 16;
+        if (starting_ && skipping_ && movie_left_ > 0 && ++presses_ % kPeriod < kPeriod / 2) buttons |= pspweb::pad::kStart;
+    }
+    kernel_->set_pad(buttons, pad.x, pad.y);
 }
 
 bool Session::frame(double budget_ms) {

@@ -226,7 +226,9 @@ void test_board_touch(psprecomp::Runtime& rt) {
 
     open(14);
     check(frame(true, 1, 1).x == 128 && frame(true, 1.5F, 1).x > 170 && frame(true, 1.5F, 1).y == 128, "evasion: a stick begins under the finger");
-    check(frame(true, 5, 1).x == 255 && frame(true, 4.5F, 1).x < 210, "its middle follows a finger that goes too far");
+    check(frame(true, 5, 1).x == 255 && frame(true, 4.5F, 1).x == 255 && frame(true, 1.5F, 1).x < 200, "its middle stays there when the finger goes too far");
+    (void)frame(true, 5, 1);
+    check(boards.stick() && std::abs(boards.stick()->x - (240 + 32.8F)) < 0.1F && std::abs(boards.stick()->knob_x - boards.stick()->x - 36) < 0.1F, "and the knob at the edge");
     check(frame(false).x == 128, "and it is let go with the finger");
 
     open(5);
@@ -341,6 +343,18 @@ void test_board_touch(psprecomp::Runtime& rt) {
     memory.store32(kData + 0xAC, 7);
     check(frame(true, 0.9F, 0).buttons == 0, "a wall beside it is as near as it gets");
     (void)frame(false);
+    for (int row = 1; row < 11; ++row) memory.store8(kData + static_cast<std::uint32_t>(row * 15 + 8), 0);
+    memory.store32(kData + 0xA8 + 0xC, 3);
+    memory.store32(kData + 0xA8 + 0x20, 1);  // it looks right and turns up
+    check(frame(true, 3, -2).buttons == 0x10, "of two equal ways, the one it is turning to");
+    memory.store32(kData + 0xA8 + 0xC, 0);
+    memory.store32(kData + 0xA8 + 0x20, ~0u);
+    check(frame(true, 3, -2).buttons == 0x20, "to the other side too");
+    memory.store32(kData + 0xA8 + 0x20, 0);
+    memory.store32(kData + 0xAC, 13);
+    check(frame(true, 9, 0).buttons == 0x20, "beside the board counts as its edge");
+    memory.store32(kData + 0xAC, 14);
+    (void)frame(false);
 
     open(0);
     memory.store32(kData + 0x348, 3);
@@ -373,6 +387,41 @@ void test_board_touch(psprecomp::Runtime& rt) {
     check(steps.size() == 3 && memory.load32(kData + 0x10) == 9 && memory.load32(kData + 0x14) == 4, "and goes to the cell that is touched");
     check(tap(-3, 0, mirrors).empty(), "a fixed one does nothing");
     check(frame(true, -6, 0).buttons == 0x2000 && frame(true, -5, 0).buttons == 0x2000 && frame(false).buttons == 0, "a laser charges while it is held");
+
+    open(8);
+    // The crank, a gear to move and a fixed one.
+    memory.store32(kData + 0x18, 3);
+    const auto gear = [&](std::uint32_t number, int column, int row, std::uint8_t loose) {
+        const std::uint32_t at = kData + 0xA4 + number * 0x28;
+        memory.store32(at, piece(number, static_cast<float>(column - 7), static_cast<float>(row - 3)));
+        memory.store32(at + 4, static_cast<std::uint32_t>(column));
+        memory.store32(at + 8, static_cast<std::uint32_t>(row));
+        memory.store8(at + 0x14, loose);
+        memory.store32(kData + 0x5CC + static_cast<std::uint32_t>(row * 15 + column) * 4, 2);
+    };
+    gear(0, 10, 6, 0);
+    gear(1, 7, 3, 1);
+    gear(2, 4, 3, 0);
+    const auto pulleys = [&](std::uint32_t button) {
+        const std::uint32_t at = kData + 0xA4 + memory.load32(kData + 0x5BC) * 0x28;
+        const bool taken = memory.load8(kData + 0x5C0) != 0;
+        if (button == 0x4000) memory.store8(kData + 0x5C0, taken ? 0 : 1);
+        else if (!taken) memory.store32(kData + 0x5BC, chosen());
+        else if (button == 0x20 || button == 0x80) memory.store32(at + 4, memory.load32(at + 4) + (button == 0x20 ? 1 : ~0u));
+        else memory.store32(at + 8, memory.load32(at + 8) + (button == 0x40 ? 1 : ~0u));
+    };
+    check(tap(0, 0, pulleys) == Buttons{0x20, 0x4000} && memory.load32(kData + 0x5BC) == 1, "pulleys: a gear is taken");
+    check(tap(2, -1, pulleys).size() == 3 && memory.load32(kData + 0xCC + 4) == 9 && memory.load32(kData + 0xCC + 8) == 2, "and goes to the cell that is touched");
+    check(tap(-3, 0, pulleys).empty(), "a fixed one stays where it is");
+    check(tap(3, 3, pulleys) == Buttons{0x4000, 0x20, 0x4000} && memory.load32(kData + 0x5BC) == 0, "then the crank");
+    (void)frame(true, -4, 0);
+    check(frame(true, -3, 0).x > 200 && frame(true, -4, 1).y > 200, "which turns with a stick anywhere on the picture");
+    check(boards.stick() && std::abs(boards.stick()->x - (240 - 4 * 32.8F)) < 0.1F, "that is drawn where the finger came down");
+    for (int i = 0; i < 40; ++i) check(frame(false).buttons == 0, "it stays in the hand");
+    memory.store32(kPieces + 1 * 0x2000 + 0x30, std::bit_cast<std::uint32_t>(2.0F));
+    memory.store32(kPieces + 1 * 0x2000 + 0x38, std::bit_cast<std::uint32_t>(-1.0F));
+    check(tap(-5, 2, pulleys).empty(), "a tap beside the gears does nothing");
+    check(tap(2, -1, pulleys) == Buttons{0x4000, 0x20, 0x4000} && memory.load32(kData + 0x5BC) == 1, "and one on a gear takes that");
     boards.leave(memory);
 }
 
@@ -504,7 +553,12 @@ void test_menu_touch(psprecomp::Runtime& rt) {
     memory.store32(kData, 1);
     frame(false, 0, 0);
     profiles();
-    check(play(60, wait).empty(), "but not when the player comes back to it");
+    check(play(60, wait).empty(), "but not when the player comes back to it from the main menu");
+    memory.store32(kData, 1);
+    frame(false, 0, 0);
+    menus.leave();  // a puzzle was played
+    profiles();
+    check(play(28, wait) == Buttons{0x40, 0x4000}, "after a game it is chosen again");
     menus = {};
     for (int i = 0; i < 60; ++i) (void)frame(i == 50, 20, 20);
     memory.store32(0x0897EA8C, 0);
@@ -755,7 +809,8 @@ int main() {
     check(stick(true, 240, 200) == 128 && stick(false, 0, 0) == 128, "nor when it is out");
     for (int i = 0; i < 10; ++i) (void)touch(false, 0, 0);
     check(tap(400, 160) == Buttons{0x20} && tap(80, 160) == Buttons{0x80} && tap(240, 160).empty(), "a tap beside it turns to the next one");
-    touch(true, 300, 150);
+    check(tap(325, 160) == Buttons{0x20} && tap(150, 160) == Buttons{0x80} && tap(305, 160) == Buttons{0x20}, "also on the rods beside it");
+    touch(true, 290, 150);
     check(touch(true, 200, 150) == 0x20 && tap(240, 160) == Buttons{0x20}, "a swipe turns with the finger");
     memory.store32(kPuzzleObject, 0x12345678);
     check(touch(false, 0, 0) == 0 && touch(true, 240, 136) == 0, "other puzzles ignore it");

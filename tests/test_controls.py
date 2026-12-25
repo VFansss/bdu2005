@@ -50,6 +50,11 @@ class ControlsTests(unittest.TestCase):
         for source in (java, (ROOT / "web/app.js").read_text(encoding="utf-8"), (ROOT / "src/game/menu_touch.cpp").read_text(encoding="utf-8")):
             self.assertIn('"Scene"', source)
 
+    def test_nothing_is_shown_while_the_introduction_is_skipped(self) -> None:
+        for name in ("android/app/src/main/java/org/bomb2k5/app/GameActivity.java", "web/app.js", "src/game/session.hpp", "src/app/android.cpp"):
+            with self.subTest(name=name):
+                self.assertIn('"Skipping"', (ROOT / name).read_text(encoding="utf-8"))
+
     def test_android_and_the_page_know_the_same_buttons(self) -> None:
         java = (ROOT / "android/app/src/main/java/org/bomb2k5/app/TouchOverlayView.java").read_text(encoding="utf-8")
         page = (ROOT / "web/index.html").read_text(encoding="utf-8")

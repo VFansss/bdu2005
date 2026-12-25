@@ -11,7 +11,7 @@ namespace bomb2k5 {
 
 /// What the player chooses in the settings menu, kept in a text file beside the saves.
 struct Settings {
-    RateMode rate = RateMode::kAutomatic;
+    RateMode rate = RateMode::k60;
     int scale = 0;  // internal resolution in PSP screens; 0: as sharp as the window needs
 #ifdef __ANDROID__
     bool show_fps = true;

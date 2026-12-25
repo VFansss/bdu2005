@@ -17,7 +17,7 @@ struct FingerStick {
 };
 
 /// Plays with a finger the puzzles where it chooses a piece, shows a place to go to, or takes the place of the
-/// stick: Follow Sequence, Evasion, Balls, Train, Robot, Maze Chase, Mirrors, Matching Pairs, Moving Cups and Nodes. Used by DirectTouch, and like it
+/// stick: Follow Sequence, Evasion, Balls, Train, Robot, Maze Chase, Mirrors, Pulleys, Matching Pairs, Moving Cups and Nodes. Used by DirectTouch, and like it
 /// only presses buttons of the PSP; what is on the board is read from the game at every touch.
 class BoardTouch {
 public:
@@ -59,13 +59,17 @@ private:
     void robot(psprecomp::GuestMemory& memory, const Pad& pad, std::uint32_t data, bool touched);
     void maze(const psprecomp::GuestMemory& memory, Pad& pad, std::uint32_t data);
     void mirrors(psprecomp::GuestMemory& memory, Pad& pad, std::uint32_t data, bool touched);
+    void pulleys(psprecomp::GuestMemory& memory, Pad& pad, std::uint32_t data, bool touched);
+    /// The next step of a piece on a board of 15 by 7 cells, from its place to `goal_`.
+    void walk(const psprecomp::GuestMemory& memory, const Pad& pad, std::uint32_t board, Cell from);
     /// The stick moves around the place where the finger came down.
     void move_stick(Pad& pad, bool touched);
     /// Moves the cursor to a piece with a direction, until the number at `cursor` is `number`.
     void select(psprecomp::GuestMemory& memory, std::uint32_t cursor, std::uint32_t number, std::uint32_t piece);
     void press(psprecomp::GuestMemory& memory, Pad& pad);
     void forget(psprecomp::GuestMemory& memory);  // all that waits
-    [[nodiscard]] std::optional<Cell> cell_under(const psprecomp::GuestMemory& memory, const Pad& pad, int columns, int rows) const;
+    /// `nearest`: beside the board, the cell at its edge.
+    [[nodiscard]] std::optional<Cell> cell_under(const psprecomp::GuestMemory& memory, const Pad& pad, int columns, int rows, bool nearest = false) const;
     /// The first step of the shortest way to `goal`, or to the nearest place that can be reached: 0 up, 1 left,
     /// 2 down, 3 right. Of two ways the one that begins with `ahead`.
     template <typename Free>
@@ -86,8 +90,9 @@ private:
     bool took_ = false;          // this touch took a ball, a card or a mirror
     bool charging_ = false;      // the finger is on a laser
     std::uint32_t taken_ = 0;    // the card
-    std::optional<Cell> goal_;   // where the robot of the maze or the mirror goes
-    int tries_ = 0;              // steps towards it
+    std::optional<Cell> goal_;   // where the robot of the maze, the mirror or the gear goes
+    Cell place_{};               // where that was at the last step
+    int tries_ = 0;              // steps since then
     bool robot_moves_ = false;
 };
 

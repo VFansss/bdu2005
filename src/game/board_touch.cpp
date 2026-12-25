@@ -25,12 +25,13 @@ constexpr std::uint32_t kNodes = minigame_table(2);
 constexpr std::uint32_t kRobot = minigame_table(3);
 constexpr std::uint32_t kTrain = minigame_table(5);
 constexpr std::uint32_t kSequence = minigame_table(7);
+constexpr std::uint32_t kPulleys = minigame_table(8);
 constexpr std::uint32_t kPairs = minigame_table(9);
 constexpr std::uint32_t kCups = minigame_table(13);
 constexpr std::uint32_t kEvasion = minigame_table(14);
 constexpr std::uint32_t kMaze = minigame_table(17);
 static_assert(minigame_name(kMirrors) == "Mirror" && minigame_name(kBalls) == "Ball" && minigame_name(kRobot) == "Robot");
-static_assert(minigame_name(kTrain) == "Train" && minigame_name(kSequence) == "FollowSequence");
+static_assert(minigame_name(kTrain) == "Train" && minigame_name(kSequence) == "FollowSequence" && minigame_name(kPulleys) == "Pulley");
 static_assert(minigame_name(kNodes) == "NodeGraph" && minigame_name(kPairs) == "MatchingPairs" && minigame_name(kCups) == "MovingCups");
 static_assert(minigame_name(kEvasion) == "Connections" && minigame_name(kMaze) == "MazeChaseFollow");
 
@@ -68,6 +69,7 @@ constexpr float kCardLeft = 15, kCardStep = 30, kCardTop = 236, kPlayRight = 48,
 constexpr int kMazeColumns = 15, kMazeRows = 11;
 constexpr std::uint32_t kRunner = 0xA8;
 constexpr std::uint32_t kColumn = 0x4, kRow = 0x8, kFacing = 0xC, kMoving = 0x14, kStepX = 0x18, kStepY = 0x1C;
+constexpr std::uint32_t kTurning = 0x20;  // -1 or 1 while it turns; kFacing changes only at the end
 constexpr std::array kDirections{button::kUp, button::kLeft, button::kDown, button::kRight};  // in the order of kFacing
 constexpr std::array<std::array<int, 2>, 4> kSteps{{{0, -1}, {-1, 0}, {0, 1}, {1, 0}}};
 
@@ -78,6 +80,12 @@ constexpr std::uint32_t kMovable = 1, kTurnable = 2;
 // The lasers, a word for each cell of the board, and if they are shooting.
 constexpr std::uint32_t kLaser = 0xFDC, kLaserSize = 0x18, kLaserCount = 0x103C, kShooting = 0x1040, kBoard = 0x1044;
 constexpr int kBoardColumns = 15, kBoardRows = 7;
+
+// Pulleys: how many gears there are, then each: pointer, column, row and a byte that is 1 when it can be moved. The first has the
+// crank. Then the selected one, if it is taken, and the board.
+constexpr std::uint32_t kGearCount = 0x18, kGear = 0xA4, kGearSize = 0x28, kGearColumn = 0x4, kGearRow = 0x8, kGearLoose = 0x14;
+constexpr std::uint32_t kGearSelected = 0x5BC, kGearTaken = 0x5C0, kGearBoard = 0x5CC;
+constexpr std::uint32_t kCrank = 0;
 
 constexpr std::uint32_t kMost = 32;  // pieces of one kind: more than this is not a list
 
@@ -122,7 +130,7 @@ int load_int(const GuestMemory& memory, std::uint32_t address) { return static_c
 
 bool BoardTouch::plays(std::uint32_t kind) {
     return kind == kMirrors || kind == kBalls || kind == kRobot || kind == kTrain || kind == kSequence || kind == kEvasion || kind == kMaze ||
-           kind == kNodes || kind == kPairs || kind == kCups;
+           kind == kNodes || kind == kPairs || kind == kCups || kind == kPulleys;
 }
 
 void BoardTouch::leave(GuestMemory& memory) {
@@ -157,6 +165,7 @@ void BoardTouch::apply(GuestMemory& memory, Pad& pad, std::uint32_t puzzle, bool
         if (touched) presses_ = {{button::kCross}};  // it is all in the moment
     } else if (kind == kRobot) robot(memory, pad, data, touched);
     else if (kind == kMaze) maze(memory, pad, data);
+    else if (kind == kPulleys) pulleys(memory, pad, data, touched);
     else mirrors(memory, pad, data, touched);
     press(memory, pad);
     finger_ = pad.finger;
@@ -197,10 +206,9 @@ void BoardTouch::move_stick(Pad& pad, bool touched) {
     float x = pad.finger_x - centre_.x;
     float y = pad.finger_y - centre_.y;
     const float length = std::hypot(x, y);
-    if (length > kReach) {  // the middle comes along, so that turning back works at once
+    if (length > kReach) {  // the middle stays where the player saw it appear
         x *= kReach / length;
         y *= kReach / length;
-        centre_ = {pad.finger_x - x, pad.finger_y - y};
     }
     pad.x = static_cast<std::uint8_t>(std::lround(128 + x / kReach * 127));
     pad.y = static_cast<std::uint8_t>(std::lround(128 + y / kReach * 127));
@@ -329,11 +337,12 @@ void BoardTouch::robot(GuestMemory& memory, const Pad& pad, std::uint32_t data, 
     choose(card);
 }
 
-std::optional<BoardTouch::Cell> BoardTouch::cell_under(const GuestMemory& memory, const Pad& pad, int columns, int rows) const {
+std::optional<BoardTouch::Cell> BoardTouch::cell_under(const GuestMemory& memory, const Pad& pad, int columns, int rows, bool nearest) const {
     const auto place = Camera(memory, puzzle_).under(pad.finger_x, pad.finger_y);
     if (!place) return std::nullopt;
-    const float column = std::round((*place)[0]) + static_cast<float>(columns / 2);
-    const float row = std::round((*place)[2]) + static_cast<float>(rows / 2);
+    float column = std::round((*place)[0]) + static_cast<float>(columns / 2);
+    float row = std::round((*place)[2]) + static_cast<float>(rows / 2);
+    if (nearest) column = std::clamp(column, 0.0F, static_cast<float>(columns - 1)), row = std::clamp(row, 0.0F, static_cast<float>(rows - 1));
     if (!(column >= 0 && row >= 0 && column < static_cast<float>(columns) && row < static_cast<float>(rows))) return std::nullopt;
     return Cell{static_cast<int>(column), static_cast<int>(row)};
 }
@@ -380,7 +389,7 @@ std::optional<int> BoardTouch::way(int columns, int rows, const Free& free, Cell
 
 void BoardTouch::maze(const GuestMemory& memory, Pad& pad, std::uint32_t data) {
     if (pad.finger)
-        if (const auto cell = cell_under(memory, pad, kMazeColumns, kMazeRows)) goal_ = cell;
+        if (const auto cell = cell_under(memory, pad, kMazeColumns, kMazeRows, true)) goal_ = cell;
     if (!goal_) return;
     const std::uint32_t runner = data + kRunner;
     Cell from{load_int(memory, runner + kColumn), load_int(memory, runner + kRow)};
@@ -389,7 +398,9 @@ void BoardTouch::maze(const GuestMemory& memory, Pad& pad, std::uint32_t data) {
         from.row += load_int(memory, runner + kStepY);
     }
     const auto free = [&](int column, int row) { return memory.load8(data + static_cast<std::uint32_t>(row * kMazeColumns + column)) == 0; };
-    const auto direction = way(kMazeColumns, kMazeRows, free, from, *goal_, load_int(memory, runner + kFacing));
+    // Of two ways of the same length, the one where it will look when it has turned. Any other choice turns it back, for ever.
+    const int ahead = (load_int(memory, runner + kFacing) + load_int(memory, runner + kTurning)) & 3;
+    const auto direction = way(kMazeColumns, kMazeRows, free, from, *goal_, ahead);
     if (direction) pad.buttons |= kDirections[static_cast<std::size_t>(*direction)];
     else if (!pad.finger) goal_.reset();
 }
@@ -434,18 +445,61 @@ void BoardTouch::mirrors(GuestMemory& memory, Pad& pad, std::uint32_t data, bool
         const auto cell = cell_under(memory, pad, kBoardColumns, kBoardRows);
         if (cell && cell != goal_) goal_ = cell, tries_ = 0;
     }
+    if (!taken || memory.load32(at(selected)) != kMovable) goal_.reset();
+    walk(memory, pad, data + kBoard, {load_int(memory, at(selected) + kMirrorColumn), load_int(memory, at(selected) + kMirrorRow)});
+}
+
+void BoardTouch::walk(const GuestMemory& memory, const Pad& pad, std::uint32_t board, Cell from) {
+    constexpr int kMostTries = 12;  // presses that move nothing
     if (!goal_ || !presses_.empty()) return;
-    if (!taken || memory.load32(at(selected)) != kMovable || ++tries_ > kBoardColumns * kBoardRows) {
-        goal_.reset();
-        return;
-    }
+    if (from != place_) place_ = from, tries_ = 0;
     const auto free = [&](int column, int row) {
-        const std::uint32_t cell = memory.load32(data + kBoard + static_cast<std::uint32_t>(row * kBoardColumns + column) * 4);
+        const std::uint32_t cell = memory.load32(board + static_cast<std::uint32_t>(row * kBoardColumns + column) * 4);
         return cell == 0 || cell == 6;  // 6 holds a bonus
     };
-    const Cell from{load_int(memory, at(selected) + kMirrorColumn), load_int(memory, at(selected) + kMirrorRow)};
-    if (const auto direction = way(kBoardColumns, kBoardRows, free, from, *goal_, -1)) presses_.push_back({kDirections[static_cast<std::size_t>(*direction)]});
-    else if (!pad.finger) goal_.reset();
+    const auto direction = way(kBoardColumns, kBoardRows, free, from, *goal_, -1);
+    if (direction && ++tries_ <= kMostTries) presses_.push_back({kDirections[static_cast<std::size_t>(*direction)]});
+    else if (!direction && !pad.finger) goal_.reset();
+}
+
+void BoardTouch::pulleys(GuestMemory& memory, Pad& pad, std::uint32_t data, bool touched) {
+    const std::uint32_t selected = memory.load32(data + kGearSelected);
+    const std::uint32_t count = memory.load32(data + kGearCount);
+    if (selected >= count || count > kMost) return;
+    const auto is_taken = [&memory, data] { return memory.load8(data + kGearTaken) != 0; };
+    const bool taken = is_taken();
+    const bool cranking = taken && selected == kCrank;
+    const auto at = [&](std::uint32_t number) { return data + kGear + number * kGearSize; };
+    // With the crank in hand the whole picture is a stick, and only a tap can be for a gear.
+    if (cranking) move_stick(pad, touched);
+    const bool tapped = finger_ && !pad.finger && !moved_ && !took_ && down_ <= kTapLength;
+    if (cranking ? tapped : touched) {
+        Pad finger = pad;
+        finger.finger_x = last_.x;
+        finger.finger_y = last_.y;
+        const auto gear = piece_at(memory, Camera(memory, puzzle_), finger, data + kGear, kGearSize, count, 0.9F);
+        goal_.reset();
+        if (gear && (gear->number == kCrank || memory.load8(at(gear->number) + kGearLoose) == 1)) {
+            took_ = true;
+            centre_ = from_;  // if this finger stays on the crank, the stick begins there
+            if (gear->number != selected || !taken) {
+                forget(memory);
+                if (taken) presses_.push_back({button::kCross, [is_taken] { return !is_taken(); }});
+                if (gear->number != selected) select(memory, data + kGearSelected, gear->number, memory.load32(at(gear->number)));
+                presses_.push_back({button::kCross, is_taken});
+            }
+        } else if (taken && !cranking && !gear) {
+            goal_ = cell_under(memory, pad, kBoardColumns, kBoardRows);
+        }
+        tries_ = 0;
+    }
+    if (selected == kCrank) return;
+    if (pad.finger && took_ && moved_ && presses_.empty()) {  // it can also be dragged
+        const auto cell = cell_under(memory, pad, kBoardColumns, kBoardRows);
+        if (cell && cell != goal_) goal_ = cell, tries_ = 0;
+    }
+    if (!taken) goal_.reset();
+    walk(memory, pad, data + kGearBoard, {load_int(memory, at(selected) + kGearColumn), load_int(memory, at(selected) + kGearRow)});
 }
 
 }  // namespace bomb2k5

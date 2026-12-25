@@ -3,7 +3,7 @@
   "always": ["start", "cross", "triangle", "dpad"],
   "menus": ["circle", "square", "select"],
   "scenes": ["start"],
-  "touch": ["Menu", "Bomb", "Wires", "Deflections", "Hex", "DetonatorRods", "Mirror", "Ball", "Robot", "RobotMoving", "Train", "FollowSequence", "Connections", "MazeChaseFollow", "MatchingPairs", "MovingCups", "Pulse", "NodeGraph"],
+  "touch": ["Menu", "Bomb", "Wires", "Deflections", "Hex", "DetonatorRods", "Mirror", "Ball", "Robot", "RobotMoving", "Train", "FollowSequence", "Connections", "MazeChaseFollow", "MatchingPairs", "MovingCups", "Pulse", "NodeGraph", "Pulley"],
   "kept": {"Pulse": ["triangle", "circle", "cross", "square"]},
   "cancel": ["RobotMoving"],
   "minigames": {
