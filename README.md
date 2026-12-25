@@ -37,7 +37,7 @@
 | **Downloads** | [GitHub Releases](https://github.com/VFansss/bomb2k5/releases) (Windows ZIP & Android APK) |
 | **License** | [AGPL-3.0-only](LICENSE) (with MIT-licensed JIT in `src/jit/`): see [Credits, Third-Party Libraries & Licensing](#credits-third-party-libraries--licensing) |
 | **Repository** | <https://github.com/VFansss/bomb2k5> |
-| **Platforms** | Web (`WebAssembly` + `WebGL 2`), Windows (`SDL3` + `OpenGL 3.3`), Android (`SDL3` + `GLES 3`), macOS / Linux (from source) |
+| **Platforms** | Web (`WebAssembly` + `WebGL 2`), Windows (`SDL3` + `OpenGL 3.3`), Android (`SDL3` + `GLES 3`), macOS / Linux later (from source, not checked for now) |
 | **Original Assets** | `0 bytes` — Bring Your Own ISO |
 
 > [!IMPORTANT]

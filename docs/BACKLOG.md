@@ -13,7 +13,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 - Buttons on the screen: the owner will say, game by game, what `config/controls.json` must show.
 - Android: draw on a thread of its own, as Windows does, if phones need it.
 - Android: see the new launcher on a phone, with the saves in the Files app.
-- Linux and macOS later, not in 1.0.0 (owner, 2026-12-25). Memory Card Sync there: hell2k's client uses the network and the encryption of Windows.
+- Linux and macOS later, not in 1.0.0 (owner, 2026-12-25), and out of CI since 2026-12-26. To resume: put their jobs back in `ci.yml` and in `testing` of `config/build-for.json`; the Linux build stopped on a name clash fixed since, but not built again there. Memory Card Sync there: hell2k's client uses the network and the encryption of Windows.
 - Propose `patches/0011`, `patches/0012` and `patches/0016` to hell2k: another game can then use its Memory Card without copies.
 - `src/jit/` is MIT and knows nothing of this game: propose it to hell2k in place of PSP-V-JIT, with `patches/0003`.
 - Try the page on a phone (touch controls, speed), in Safari, and on a PC with a graphics card: 60 FPS should hold there.
