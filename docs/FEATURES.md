@@ -82,7 +82,7 @@ Criteria:
 - A file says what each minigame shows.
 - Using real buttons (gamepad or keyboard) hides them all. On Android HOLD MENU and the frame rate stay. A touch anywhere else brings them back.
 - Only where the picture itself can be touched (menus, the choice of a module, and the minigames of "Touching the game"), four taps on it, or a finger that stays on it for about two seconds, without using a button in between, make them fade away. Then a gamepad at the top left brings them back for good, and START is one button with HOLD MENU at the top right, "START - HOLD MENU": a tap is START, holding it opens the menu. With the other buttons on the screen the two are apart. In the other minigames the buttons come back by themselves, and go away again after them. So the player also learns which minigames can be touched.
-- The game remembers if the buttons were away, and starts again like that. Using real buttons does not change it.
+- The first time the buttons are away already: touching the picture is the natural way to play (owner). Then the game remembers if they were away, and starts again like that. Using real buttons does not change it.
 - Some buttons stay also when the others are away: DEFUSE in debug mode, and the four that Audio Pulse is played with.
 - The frame rate at the top does not stop a finger: what is under it can be touched.
 - While the robot of Robot moves there is a CANCEL button in the middle, which is Triangle, also when the others are away.
@@ -118,6 +118,7 @@ How it is made:
 - Tried with a simulated finger on the first puzzle of Special for each, and on a later and larger one for Mirrors, Balls, Robot, Train, Maze Chase and Pulleys.
 - A detector is selected with L and moved with the D-pad, five places on each rail.
 - Menus: `src/game/menu_touch.cpp` reads the entries, where they are, which are grey and which lies beside which, and presses the directions of the shortest way, then Cross. A tap while a menu appears waits for it. On the bomb, up to three steps wait, because the game ignores the buttons while it turns.
+- Android: the game is always on its side, also when the phone does not turn its screen by itself.
 - The rods: a finger that stays a tenth of a second in the middle of the picture holds the stick down; before that it may still be a swipe.
 - The stick under the finger is drawn by the page and by the Android app, from `Session::finger_stick`.
 - A tap outside the board does nothing.

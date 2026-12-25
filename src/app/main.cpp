@@ -738,6 +738,7 @@ int main(int argc, char** argv) {
 #ifdef __ANDROID__
     bomb2k5::android::log_to_system();
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");  // HOLD MENU leaves the game, never a swipe
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");  // also when the phone keeps its screen upright: without it SDL replaces what the manifest asks
 #endif
     std::cout << "bomb2k5 " << bomb2k5::version() << std::endl;
     Options options;

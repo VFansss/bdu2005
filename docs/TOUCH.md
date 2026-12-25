@@ -41,4 +41,4 @@ A tap outside the board does nothing.
 
 ## The buttons on the screen
 
-Where the picture can be touched, the buttons go away after four taps on it, or about two seconds of a finger that stays. Then there are only two things: the gamepad at the top left, which brings the buttons back, and START - HOLD MENU at the top right, where a tap is START and holding it opens the menu. In debug mode DEFUSE stays too. The next time the game starts as it was left.
+Where the picture can be touched, the first game starts without the buttons. Once brought back, they go away after four taps on the picture, or about two seconds of a finger that stays. Without them there are only two things: the gamepad at the top left, which brings the buttons back, and START - HOLD MENU at the top right, where a tap is START and holding it opens the menu. In debug mode DEFUSE stays too. The next time the game starts as it was left.

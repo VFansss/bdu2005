@@ -545,7 +545,7 @@ let minigame = null;  // the one whose buttons are shown
 fetch("controls.json").then((r) => r.json()).then((c) => { controls = c; }, (e) => console.warn("controls.json:", e));
 let finger = null;  // on the picture: { id, x, y } in pixels of 480x272, for the puzzles that can be touched
 
-let onPicture = !!settings.onPicture;  // the player touches the picture, and wants no buttons where it can be touched
+let onPicture = settings.onPicture ?? true;  // the player touches the picture, and wants no buttons where it can be touched
 $("touch").classList.toggle("away", onPicture);
 
 /** Where the picture itself can be touched, touching it sends the buttons away. Start goes into HOLD MENU, and the gamepad brings them back. */

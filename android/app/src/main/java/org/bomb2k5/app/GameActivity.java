@@ -183,7 +183,7 @@ public final class GameActivity extends SDLActivity {
         });
         controls = Portal.read(this, "controls.json");
         buttons.setShown(shownIn(minigame), keptIn(minigame), false, true, true);
-        buttons.restoreMode(getPreferences(MODE_PRIVATE).getBoolean(ON_PICTURE, false));
+        buttons.restoreMode(getPreferences(MODE_PRIVATE).getBoolean(ON_PICTURE, true));
         mLayout.addView(buttons, new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         handler.postDelayed(watchGame, 100);
