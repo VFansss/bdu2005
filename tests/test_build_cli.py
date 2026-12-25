@@ -17,6 +17,18 @@ import build  # noqa: E402
 
 
 class BuildCliTests(unittest.TestCase):
+    def test_dev_servers_open_to_others_only_when_asked(self) -> None:
+        parser = build.build_parser()
+        self.assertFalse(parser.parse_args(["run", "dev"]).lan)
+        self.assertTrue(parser.parse_args(["run", "dev-lan"]).lan)
+
+    def test_tailscale_names(self) -> None:
+        answer = mock.Mock(stdout='{"Self": {"DNSName": "pc.example.ts.net.", "TailscaleIPs": ["100.64.0.1", "fd7a::1"]}}')
+        with mock.patch.object(build.shutil, "which", return_value="tailscale"), mock.patch.object(build.subprocess, "run", return_value=answer):
+            self.assertEqual(build.tailscale_names(), ["pc.example.ts.net", "100.64.0.1"])
+        with mock.patch.object(build.shutil, "which", return_value=None):
+            self.assertEqual(build.tailscale_names(), [])
+
     def test_chains_use_existing_commands(self) -> None:
         parser = build.build_parser()
         for category, commands in build.all_commands().items():

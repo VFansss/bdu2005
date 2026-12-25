@@ -39,6 +39,7 @@ HELL2K_DIR = ROOT / "src" / "third_party" / "hell2k"  # submodule: Git pins the 
 RUNTIME_STAMP = ".bomb2k5-patches"
 NAME = "bomb2k5"
 SERVE_PORT = 8080
+DEV_PORT = 5173
 SYSTEM = {"Windows": "windows", "Darwin": "macos", "Linux": "linux"}.get(platform.system(), "unknown")
 MACHINE = platform.machine().lower()
 MACHINE = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64"}.get(MACHINE, MACHINE)
@@ -573,6 +574,42 @@ def lan_addresses() -> list[str]:
     return sorted({str(i[4][0]) for i in infos if not str(i[4][0]).startswith("127.")})
 
 
+def tailscale_names() -> list[str]:
+    """How the other devices of the owner's Tailscale network call this computer, if it is in one."""
+    program = shutil.which("tailscale")
+    if not program:
+        return []
+    try:
+        status = subprocess.run([program, "status", "--json"], capture_output=True, text=True, encoding="utf-8", timeout=8)
+        me = json.loads(status.stdout).get("Self") or {}
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return []
+    names = [str(me.get("DNSName") or "").rstrip("."), *(ip for ip in me.get("TailscaleIPs") or [] if ":" not in ip)]
+    return [name for name in names if name]
+
+
+def cmd_run_dev(args: argparse.Namespace) -> int:
+    """Vite: the page reloads while you edit it. With --lan over HTTPS, which browsers want before giving threads to other devices."""
+    folder = Path(args.dir).resolve()
+    if not (folder / "index.html").is_file():
+        raise ToolError(f"no index.html in {folder}: build the web target first or pass --dir")
+    if not (ROOT / "node_modules").is_dir():
+        run([tool("npm"), "ci"])
+    hosts = ["localhost", *(tailscale_names() + lan_addresses() if args.lan else [])]
+    for host in dict.fromkeys(hosts):
+        print(f"[build.py] {'https' if args.lan else 'http'}://{host}:{args.port}/")
+    if args.lan:
+        print("[build.py] The certificate is made here: accept the browser's warning once.")
+    print("[build.py] Ctrl+C stops the server.", flush=True)
+    env = os.environ | {"BOMB2K5_WEB_DIR": str(folder), "BOMB2K5_PYTHON": sys.executable, "BOMB2K5_HTTPS": "1" if args.lan else "0"}
+    command = [tool("node"), str(ROOT / "node_modules" / "vite" / "bin" / "vite.js"), "--config", str(ROOT / "vite.config.mjs"),
+               "--port", str(args.port), "--host", "0.0.0.0" if args.lan else "localhost"]
+    try:
+        return subprocess.run(command, cwd=ROOT, env=env).returncode
+    except KeyboardInterrupt:
+        return 0
+
+
 def cmd_run_web(args: argparse.Namespace) -> int:
     folder = Path(args.dir).resolve()
     if not (folder / "index.html").is_file():
@@ -588,7 +625,7 @@ def cmd_run_web(args: argparse.Namespace) -> int:
         for host in ["localhost", *(lan_addresses() if args.lan else [])]:
             print(f"[build.py] http://{host}:{args.port}/")
         if args.lan:
-            print("[build.py] Over plain HTTP, browsers allow SharedArrayBuffer only on localhost.")
+            print("[build.py] Over plain HTTP, browsers allow SharedArrayBuffer only on localhost. For other devices: run dev-lan.")
         print("[build.py] Ctrl+C stops the server.", flush=True)
         try:
             server.serve_forever()
@@ -645,6 +682,12 @@ def abis_option(p: argparse.ArgumentParser) -> None:
 
 def program_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("args", nargs="*", help="Passed to the program; put -- before options")
+
+
+def dev_options(p: argparse.ArgumentParser, lan: bool = False) -> None:
+    p.add_argument("--dir", default=str(DIST_DIR / "web"))
+    p.add_argument("--port", type=int, default=DEV_PORT)
+    p.set_defaults(lan=lan)
 
 
 def web_options(p: argparse.ArgumentParser) -> None:
@@ -710,6 +753,8 @@ COMMANDS: dict[str, list[Command]] = {
         Command("headless-web", "Headless boot in WebAssembly (Node)",
                 functools.partial(cmd_run_headless, web=True), program_args),
         Command("web", "Web", cmd_run_web, web_options),
+        Command("dev", "Web dev (Vite)", cmd_run_dev, dev_options),
+        Command("dev-lan", "Web dev + network and Tailscale", cmd_run_dev, functools.partial(dev_options, lan=True)),
     ],
     "install": [
         Command("tools", "Find missing tools", cmd_install_tools),

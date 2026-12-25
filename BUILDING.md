@@ -44,6 +44,8 @@ To sign the Android release, put `signing.properties` in `~/.bomb2k5-signing/`, 
 | `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--fps 60`, `--seed n`, `--simulated-clock 1`, `--debug 1`, `--jit 0` or `1` (translate the game while it runs: on in WebAssembly and on ARM64, not available elsewhere), `--count-helpers 1` (what the translator leaves to the interpreter) |
 | `py build.py run headless-web [-- <options>]` | The same in WebAssembly, in Node: it measures the web build without a browser. Needs Emscripten and Node |
 | `py build.py run web [--dir <folder>]` | Serve the web build on `http://localhost` (`--port`, `--lan` for other devices). Options in the address: `?threads=0`, `?video=software`, `?rate=60`, `?scale=1`, `?debug`, `?seed=1234` (every bomb the same), `?counter`, `?jit=0` (interpreter only), `?test` (measures in the console) |
+| `py build.py run dev` | The same through [Vite](https://vite.dev), which reloads the page while you edit `web/` and `config/`. Build the site first: the program itself comes from `dist/web/`. Needs Node.js 20 or later |
+| `py build.py run dev-lan` | `run dev` over HTTPS for phones and other computers, on the network or on Tailscale: the addresses are printed at the start. The certificate is made here, so accept the browser's warning once |
 
 ### Install
 

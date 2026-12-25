@@ -187,6 +187,8 @@ Date, decision, reason. Include deliberate differences from the usual method.
 - 2026-12-25: a save received while the game runs is written to disk, and the program starts again. The game keeps its save in memory, and the next time it saves it would put the old one back.
 - 2026-12-25: **Reusable:** keep a screen that depends on the network apart from the network: one class with states in and actions out, tried with a pretended device in milliseconds. The real service then needs only a few trials, two devices in each direction, comparing files byte by byte.
 
+- 2026-12-25: the owner tries the page from other devices with `run dev-lan`, as in hell2k: Vite over HTTPS with a certificate made on the spot. **Reusable:** `tailscale serve` also gives HTTPS, but must first be enabled in the account; this works at once on every Tailscale name and address. Vite answers the files of the built site untouched, so what is tried is what gets published.
+
 ## Confirmed facts
 
 Edition, hashes, entry point, memory map. Move them to their own document when they grow. Mark anything unverified as a hypothesis.
