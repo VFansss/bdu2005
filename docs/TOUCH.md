@@ -23,22 +23,22 @@ The names are those of [COMPATIBILITY.md](COMPATIBILITY.md#minigames).
 | ![Wires](../media/minigames/wires.png) | Wires (`Wires`) | **Yes** | Tap a tile: it turns by 90 degrees clockwise. Hold it for about half a second: it turns the other way |
 | ![Mirrors](../media/minigames/mirrors.png) | Mirrors (`Mirror`) | **Yes** | Hold a laser to charge it, lift the finger to shoot. Tap a mirror on a round base: it turns, once for each tap. Tap a mirror on a square base to select it, then tap the cell where it must go: it finds the way by itself. It can also be dragged. Touching another mirror selects that one |
 | ![Pulleys, gears and belts](../media/minigames/pulleys.png) | Pulleys, gears and belts (`Pulley`) | No | Buttons only |
-| ![Balls](../media/minigames/balls.png) | Balls (`Ball`) | **Yes** | Tap a ball to take it. Then the finger is a stick, anywhere on the picture: the farther it goes from where it came down, the more the board leans. Tap without moving to leave the ball, when it is almost still |
-| ![Detonator Rods](../media/minigames/detonator-rods.png) | Detonator Rods (`DetonatorRods`) | **Yes** | Drag down to pull the rod in front, as far as the finger goes; released too early, it slides back. Swipe sideways, or tap to the left or right of the rod, to turn to the next one |
+| ![Balls](../media/minigames/balls.png) | Balls (`Ball`) | **Yes** | Tap a ball to take it. Then a stick appears wherever the finger comes down: the farther it goes, the more the board leans. Tap without moving to leave the ball, when it is almost still. With no ball taken, a tap beside the balls goes to the next one, also when it is out of the picture, and dragging the finger takes the one that is selected |
+| ![Detonator Rods](../media/minigames/detonator-rods.png) | Detonator Rods (`DetonatorRods`) | **Yes** | Hold a finger on the rod in front, anywhere in the middle of the picture, until it is out; released too early, it slides back. Swipe sideways, or tap to the left or right of the rod, to turn to the next one |
 | ![Robot](../media/minigames/robot.png) | Robot (`Robot`) | **Yes** | Tap a card at the bottom, then another: they change places. A card can also be dragged onto another. Tap the play sign to start. While the robot moves, the CANCEL button calls it back |
 | ![Train](../media/minigames/train.png) | Train (`Train`) | **Yes** | Tap a junction to switch it. While the train is on it the game refuses |
 | ![Maze Chase](../media/minigames/maze-chase.png) | Maze Chase (`MazeChaseFollow`) | **Yes** | Touch a place: the robot goes there by the shortest way. Keep the finger down and move it to lead the robot |
-| ![Matching Pairs](../media/minigames/matching-pairs.png) | Matching Pairs (`MatchingPairs`) | No | Buttons only |
-| ![Moving Cups](../media/minigames/moving-cups.png) | Moving Cups (`MovingCups`) | No | Buttons only |
+| ![Matching Pairs](../media/minigames/matching-pairs.png) | Matching Pairs (`MatchingPairs`) | **Yes** | Tap a card to turn it |
+| ![Moving Cups](../media/minigames/moving-cups.png) | Moving Cups (`MovingCups`) | **Yes** | When the cups stand still, tap the one to open |
 | ![Deflector](../media/minigames/deflector.png) | Deflector (`Deflections`) | **Yes** | Hold a finger on the picture and move it sideways: the mirror follows, at its own speed in the game |
-| ![Evasion](../media/minigames/evasion.png) | Evasion (`Connections`) | **Yes** | Touch anywhere and move: the finger is a stick, with its middle where it came down |
+| ![Evasion](../media/minigames/evasion.png) | Evasion (`Connections`) | **Yes** | Touch anywhere: a stick appears there, and goes away with the finger |
 | ![Detonator Lasers](../media/minigames/detonator-lasers.png) | Detonator Lasers (`Hex`) | **Yes** | Tap a cell: it is Cross on that cell. Touch the rail around the board: the nearest detector goes there and follows the finger |
 | ![Follow Sequence](../media/minigames/follow-sequence.png) | Follow Sequence (`FollowSequence`) | **Yes** | Tap the buttons on the board |
-| ![Audio Pulse](../media/minigames/audio-pulse.png) | Audio Pulse (`Pulse`) | No | Buttons only |
-| ![Nodes](../media/minigames/nodes.png) | Nodes (`NodeGraph`) | No | Buttons only |
+| ![Audio Pulse](../media/minigames/audio-pulse.png) | Audio Pulse (`Pulse`) | **Yes** | The four buttons Triangle, Circle, Cross and Square stay on the screen |
+| ![Nodes](../media/minigames/nodes.png) | Nodes (`NodeGraph`) | **Yes** | Tap anywhere: it is Cross |
 
 A tap outside the board does nothing.
 
 ## The buttons on the screen
 
-Where the picture can be touched, the buttons go away after four taps on it, or about two seconds of a finger that stays. Then there are only two things: the gamepad at the top left, which brings the buttons back, and START - HOLD MENU at the top right, where a tap is START and holding it opens the menu.
+Where the picture can be touched, the buttons go away after four taps on it, or about two seconds of a finger that stays. Then there are only two things: the gamepad at the top left, which brings the buttons back, and START - HOLD MENU at the top right, where a tap is START and holding it opens the menu. In debug mode DEFUSE stays too. The next time the game starts as it was left.

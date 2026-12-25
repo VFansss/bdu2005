@@ -4,7 +4,9 @@
 #include <android/log.h>
 #include <jni.h>
 
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <iostream>
 #include <mutex>
@@ -20,6 +22,7 @@ std::atomic<std::uint32_t> g_touch{128u << 16 | 128u << 24};  // buttons, then x
 std::atomic<bool> g_exit{false};
 std::atomic<bool> g_physical{false};
 std::atomic<const char*> g_minigame{""};
+std::atomic<std::uint64_t> g_stick{0};  // four numbers of 16 bits, in eighths of a pixel from -1024; 0 for none
 std::mutex g_speed_mutex;
 std::string g_speed;
 
@@ -69,6 +72,18 @@ bool exit_requested() { return g_exit; }
 void physical_input() { g_physical = true; }
 void set_minigame(std::string_view name) { g_minigame = name.empty() ? "" : name.data(); }
 
+void set_finger_stick(const std::optional<FingerStick>& stick) {
+    std::uint64_t packed = 0;
+    if (stick) {
+        int shift = 0;
+        for (const float value : {stick->x, stick->y, stick->knob_x, stick->knob_y}) {
+            packed |= static_cast<std::uint64_t>(std::clamp(std::lround(value * 8) + 8192, 1L, 0x7FFFL)) << shift;
+            shift += 16;
+        }
+    }
+    g_stick = packed;
+}
+
 void set_speed(const std::string& text) {
     const std::lock_guard lock(g_speed_mutex);
     g_speed = text;
@@ -101,6 +116,7 @@ JNIEXPORT jboolean JNICALL Java_org_bomb2k5_app_GameActivity_nativeTakePhysical(
 JNIEXPORT jstring JNICALL Java_org_bomb2k5_app_GameActivity_nativeMinigame(JNIEnv* env, jclass) {
     return env->NewStringUTF(bomb2k5::android::g_minigame);
 }
+JNIEXPORT jlong JNICALL Java_org_bomb2k5_app_GameActivity_nativeFingerStick(JNIEnv*, jclass) { return static_cast<jlong>(bomb2k5::android::g_stick.load()); }
 JNIEXPORT jstring JNICALL Java_org_bomb2k5_app_GameActivity_nativeSpeed(JNIEnv* env, jclass) {
     const std::lock_guard lock(bomb2k5::android::g_speed_mutex);
     return env->NewStringUTF(bomb2k5::android::g_speed.c_str());

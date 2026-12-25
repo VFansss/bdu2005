@@ -11,8 +11,13 @@
 
 namespace bomb2k5 {
 
+struct FingerStick {
+    float x, y;
+    float knob_x, knob_y;
+};
+
 /// Plays with a finger the puzzles where it chooses a piece, shows a place to go to, or takes the place of the
-/// stick: Follow Sequence, Evasion, Balls, Train, Robot, Maze Chase and Mirrors. Used by DirectTouch, and like it
+/// stick: Follow Sequence, Evasion, Balls, Train, Robot, Maze Chase, Mirrors, Matching Pairs, Moving Cups and Nodes. Used by DirectTouch, and like it
 /// only presses buttons of the PSP; what is on the board is read from the game at every touch.
 class BoardTouch {
 public:
@@ -24,6 +29,8 @@ public:
     void leave(psprecomp::GuestMemory& memory);
     /// The robot follows its cards: only Triangle, which calls it back, does something.
     [[nodiscard]] bool robot_moves() const { return robot_moves_; }
+    /// The stick that the finger is moving, to draw it: its middle and the knob, in pixels of 480x272.
+    [[nodiscard]] std::optional<FingerStick> stick() const { return drawn_; }
 
 private:
     struct Point {
@@ -47,11 +54,15 @@ private:
     void follow_sequence(const psprecomp::GuestMemory& memory, const Pad& pad, std::uint32_t data, bool touched);
     void balls(psprecomp::GuestMemory& memory, Pad& pad, std::uint32_t data, bool touched);
     void train(psprecomp::GuestMemory& memory, const Pad& pad, std::uint32_t data, bool touched);
+    void pairs(psprecomp::GuestMemory& memory, const Pad& pad, std::uint32_t data, bool touched);
+    void cups(psprecomp::GuestMemory& memory, const Pad& pad, std::uint32_t data, bool touched);
     void robot(psprecomp::GuestMemory& memory, const Pad& pad, std::uint32_t data, bool touched);
     void maze(const psprecomp::GuestMemory& memory, Pad& pad, std::uint32_t data);
     void mirrors(psprecomp::GuestMemory& memory, Pad& pad, std::uint32_t data, bool touched);
     /// The stick moves around the place where the finger came down.
-    void stick(Pad& pad, bool touched);
+    void move_stick(Pad& pad, bool touched);
+    /// Moves the cursor to a piece with a direction, until the number at `cursor` is `number`.
+    void select(psprecomp::GuestMemory& memory, std::uint32_t cursor, std::uint32_t number, std::uint32_t piece);
     void press(psprecomp::GuestMemory& memory, Pad& pad);
     void forget(psprecomp::GuestMemory& memory);  // all that waits
     [[nodiscard]] std::optional<Cell> cell_under(const psprecomp::GuestMemory& memory, const Pad& pad, int columns, int rows) const;
@@ -68,6 +79,7 @@ private:
     Point from_{};               // where the finger came down
     Point last_{};               // where it was last seen
     Point centre_{};             // of the stick
+    std::optional<FingerStick> drawn_;
     int down_ = 0;               // vblanks since then
     bool moved_ = false;         // it is not a tap any more
     bool finger_ = false;        // in the previous vblank

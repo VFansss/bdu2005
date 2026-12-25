@@ -170,3 +170,9 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 - The stubborn part was elsewhere. Buttons pressed in good order were sometimes ignored, and I blamed the length of the press, the camera, and my own coordinates (twice rightly) before measuring: after a direction the game is deaf for a third of a second. Now each button is pressed until the game shows that it heard.
 - The Robot at 25 pictures a second was my own caution. The program saw the stumble of the loading, decided that the phone was slow, and did not try again for 40 seconds.
 - Deflector never put its buttons away because it is played with one finger that never leaves the screen, and I counted taps.
+
+### Christmas, later: the rest of the puzzles
+- Mirrors, the one I feared, came back with four smiles. Train came back broken: one tap, half a dozen switches. My test had passed because it ran at 30 pictures a second and the phone runs at 60, where the sign I waited for never shows.
+- Matching Pairs, Moving Cups and Nodes can be touched now, and Audio Pulse keeps its four buttons. A detonator rod is pulled by holding a finger on it, as anyone would try first.
+- With one profile the game no longer asks who is playing. It took three attempts, because the menu is deaf when it appears and says nothing about it.
+- My automatic player lost its way once more, because the menu it expected was not there any more. I also left some of its scripts running, and they slowed everything down until I noticed.

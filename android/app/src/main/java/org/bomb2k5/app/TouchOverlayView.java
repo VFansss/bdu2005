@@ -38,6 +38,8 @@ public final class TouchOverlayView extends View {
 
     private static final int CANCEL = 0x40000;  // Triangle, in the middle
 
+    private static final float STICK_REACH = 36f;  // kReach in board_touch.cpp
+
     private static final int TAPS_TO_HIDE = 4;  // on the picture, without using a button in between
     private static final long LONG_TAP_MS = 500L;  // a finger that stays counts as one more tap each time
     private static final long FADE_MS = 350L;
@@ -48,6 +50,10 @@ public final class TouchOverlayView extends View {
     public interface Listener {
         void onInputChanged(int buttons, int lx, int ly);
         void onMenuRequested();
+        /** The player put the buttons away, or took them back. */
+        void onModeChanged(boolean onPicture);
+        /** The stick that the finger is moving on the picture, or null: middle and knob, in pixels of 480x272. */
+        float[] getFingerStick();
     }
 
     private final Listener listener;
@@ -62,6 +68,9 @@ public final class TouchOverlayView extends View {
     private final Path clipPath = new Path();
 
     private int shown = 0;
+    private int kept = 0;              // those that stay when the others are away
+    private float[] fingerStick = null;
+    private boolean fingerDown = false;
     private boolean physical = false;  // the player uses real buttons
     private boolean canHide = false;   // only where the picture itself can be touched
     private boolean onPicture = false;  // the player touches the picture, and wants no buttons where it can be touched
@@ -147,15 +156,17 @@ public final class TouchOverlayView extends View {
 
     /**
      * The buttons to show, with the names of config/controls.json. `touch`: the picture itself can be touched here.
-     * `loading`: between two places, where the buttons stay as they were.
+     * `stay`: those that do not go away with the others. `loading`: between two places, where the buttons stay as they were.
      */
-    public void setShown(Collection<String> names, boolean touch, boolean loading, boolean skip) {
+    public void setShown(Collection<String> names, Collection<String> stay, boolean touch, boolean loading, boolean skip) {
         canHide = touch;
         if (scene != skip) {
             scene = skip;
             invalidate();
         }
         if (!loading && !skip) setAway(onPicture && touch);
+        kept = 0;
+        for (String name : stay) kept |= bit(name);
         int now = 0;
         for (String name : names) now |= bit(name);
         if (now == shown) return;
@@ -180,7 +191,15 @@ public final class TouchOverlayView extends View {
         invalidate();
     }
 
+    /** How the player left it the last time. */
+    public void restoreMode(boolean now) {
+        onPicture = now;
+        setAway(now);
+        awaySince = 0L;  // without fading
+    }
+
     private void setOnPicture(boolean now) {
+        if (onPicture != now && listener != null) listener.onModeChanged(now);
         onPicture = now;
         setAway(now);
     }
@@ -201,7 +220,7 @@ public final class TouchOverlayView extends View {
     private boolean isStartInMenu() { return away && !scene && !physical; }
 
     private boolean isShown(int button) {
-        return (shown & button) != 0 && (!away || button == CANCEL || (button == BTN_START && scene));
+        return (shown & button) != 0 && (!away || (kept & button) != 0 || (button == BTN_START && scene));
     }
 
     private void tapStart() {
@@ -366,8 +385,9 @@ public final class TouchOverlayView extends View {
         if (isShown(BTN_START)) drawPill(c, startRect, 14f * dp, scene ? "SKIP" : "START", (currentButtons & BTN_START) != 0, fillPaint, 11f * dp);
         if (scene) return;
         if (isShown(CANCEL)) drawPill(c, cancelRect, 14f * dp, "CANCEL", (currentButtons & BTN_TRIANGLE) != 0, fillPaint, 11f * dp);
+        drawPad(c, corner);
         if (!away) {
-            drawPad(c, corner);
+            drawFingerStick(c);
             return;
         }
         float left = 1f - (SystemClock.uptimeMillis() - awaySince) / (float) FADE_MS;
@@ -379,10 +399,37 @@ public final class TouchOverlayView extends View {
             c.restore();
             postInvalidateOnAnimation();
         }
+        drawFingerStick(c);
         c.drawOval(padRect, fillPaint);
         c.drawOval(padRect, strokePaint);
         drawGamepad(c, padRect.centerX(), padRect.centerY(), 10.5f * dp);
     }
+
+    /** Appears where the finger came down, in the puzzles where it is a stick. */
+    private void drawFingerStick(Canvas c) {
+        if (fingerStick == null) return;
+        float scale = Math.min(getWidth() / 480f, getHeight() / 272f);  // the picture is in the middle, as large as it can be
+        float left = (getWidth() - 480f * scale) * 0.5f;
+        float top = (getHeight() - 272f * scale) * 0.5f;
+        float x = left + fingerStick[0] * scale;
+        float y = top + fingerStick[1] * scale;
+        c.drawCircle(x, y, STICK_REACH * scale, fillPaint);
+        c.drawCircle(x, y, STICK_REACH * scale, strokePaint);
+        x = left + fingerStick[2] * scale;
+        y = top + fingerStick[3] * scale;
+        c.drawCircle(x, y, STICK_REACH * 0.4f * scale, activeFillPaint);
+        c.drawCircle(x, y, STICK_REACH * 0.4f * scale, strokePaint);
+    }
+
+    private final Runnable followStick = new Runnable() {
+        @Override
+        public void run() {
+            float[] now = listener.getFingerStick();
+            if (now != null || fingerStick != null) invalidate();
+            fingerStick = now;
+            if (fingerDown || now != null) postOnAnimation(this);
+        }
+    };
 
     /** The sign of the button that brings the others back: the gamepad of the web page. `half`: half of its width. */
     private void drawGamepad(Canvas c, float x, float y, float half) {
@@ -495,7 +542,6 @@ public final class TouchOverlayView extends View {
                 return true;
             }
             if (physical) {  // the buttons come back, and this touch does not press what could not be seen
-                setOnPicture(false);
                 setPhysical(false);
                 return false;
             }
@@ -503,7 +549,6 @@ public final class TouchOverlayView extends View {
                 setOnPicture(false);
                 return true;
             }
-            if (!speed.isEmpty() && speedRect.contains(x, y)) return true;
             // Capture analog pointer if touch starts inside the mini analog stick.
             if (isPadVisible() && isShown(STICK) && analogPointerId < 0) {
                 float adx = x - analogCx;
@@ -637,6 +682,11 @@ public final class TouchOverlayView extends View {
     /** Every event of the window: those of a finger that came down on the picture do not come to this view. */
     public void watch(MotionEvent event) {
         int action = event.getActionMasked();
+        fingerDown = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
+        if (action == MotionEvent.ACTION_DOWN) {
+            removeCallbacks(followStick);
+            postOnAnimation(followStick);
+        }
         if (!onPictureNow || action == MotionEvent.ACTION_DOWN) return;
         long now = SystemClock.uptimeMillis();
         int stayed = (int) ((now - tapCounted) / LONG_TAP_MS);

@@ -21,13 +21,17 @@ namespace button = pspweb::pad;
 
 constexpr std::uint32_t kMirrors = minigame_table(0);
 constexpr std::uint32_t kBalls = minigame_table(1);
+constexpr std::uint32_t kNodes = minigame_table(2);
 constexpr std::uint32_t kRobot = minigame_table(3);
 constexpr std::uint32_t kTrain = minigame_table(5);
 constexpr std::uint32_t kSequence = minigame_table(7);
+constexpr std::uint32_t kPairs = minigame_table(9);
+constexpr std::uint32_t kCups = minigame_table(13);
 constexpr std::uint32_t kEvasion = minigame_table(14);
 constexpr std::uint32_t kMaze = minigame_table(17);
 static_assert(minigame_name(kMirrors) == "Mirror" && minigame_name(kBalls) == "Ball" && minigame_name(kRobot) == "Robot");
 static_assert(minigame_name(kTrain) == "Train" && minigame_name(kSequence) == "FollowSequence");
+static_assert(minigame_name(kNodes) == "NodeGraph" && minigame_name(kPairs) == "MatchingPairs" && minigame_name(kCups) == "MovingCups");
 static_assert(minigame_name(kEvasion) == "Connections" && minigame_name(kMaze) == "MazeChaseFollow");
 
 constexpr std::uint32_t kData = 0x1230;  // what is different in each puzzle begins here; the numbers below count from it
@@ -42,8 +46,18 @@ constexpr std::array kLampButtons{button::kTriangle, button::kCircle, button::kC
 constexpr std::uint32_t kBallCamera = kData;
 constexpr std::uint32_t kBall = 0x30, kBallSize = 0x20, kBallCount = 0x28, kBallSelected = 0xE4, kBallTaken = 0xE8;
 
-// Train: the junctions, each beginning with the pointer to its piece.
+// Matching Pairs: the card under the cursor, the cards, each beginning with the pointer to its piece, and the
+// number of the one that is face up.
+constexpr std::uint32_t kPairSelected = 0x0, kPair = 0x4, kPairSize = 0x18, kPairCount = 0x304, kPairOpen = 0x630;
+
+// Moving Cups: the cups two units apart, the cursor, and if the player may choose now.
+constexpr std::uint32_t kCup = 0x0, kCupSize = 0xC, kCupCount = 0xC0, kCupColumn = 0xC4, kCupRow = 0xC8, kCupsReady = 0x160;
+constexpr float kCupStep = 2;
+
+// Train: the junctions, each beginning with the pointer to its piece, then its kind, its column and its row. How the
+// rails lie is in the cell of the board.
 constexpr std::uint32_t kJunctionCount = 0x4, kJunctionSelected = 0x8, kJunction = 0xC, kJunctionSize = 0x14;
+constexpr std::uint32_t kJunctionColumn = 0x8, kJunctionRow = 0xC, kRails = 0x6E0, kRailColumns = 13;
 
 // Robot: how many cards there are, the one taken, the one under the cursor (none: PLAY), and what is going on.
 constexpr std::uint32_t kRobotMoves = 0x4, kCardCount = 0x10, kCardTaken = 0x8C, kCardSelected = 0x94, kCardsSwap = 0x98;
@@ -93,12 +107,22 @@ std::optional<Found> piece_at(const GuestMemory& memory, const Camera& camera, c
     return found;
 }
 
+/// True when the word at `address` is not any more what it was at the first question.
+std::function<bool()> changes(const GuestMemory& memory, std::uint32_t address) {
+    return [&memory, address, before = std::optional<std::uint32_t>()]() mutable {
+        const std::uint32_t now = memory.load32(address);
+        if (!before) before = now;
+        return now != *before;
+    };
+}
+
 int load_int(const GuestMemory& memory, std::uint32_t address) { return static_cast<int>(memory.load32(address)); }
 
 }  // namespace
 
 bool BoardTouch::plays(std::uint32_t kind) {
-    return kind == kMirrors || kind == kBalls || kind == kRobot || kind == kTrain || kind == kSequence || kind == kEvasion || kind == kMaze;
+    return kind == kMirrors || kind == kBalls || kind == kRobot || kind == kTrain || kind == kSequence || kind == kEvasion || kind == kMaze ||
+           kind == kNodes || kind == kPairs || kind == kCups;
 }
 
 void BoardTouch::leave(GuestMemory& memory) {
@@ -121,12 +145,17 @@ void BoardTouch::apply(GuestMemory& memory, Pad& pad, std::uint32_t puzzle, bool
         last_ = {pad.finger_x, pad.finger_y};
         moved_ = moved_ || std::hypot(pad.finger_x - from_.x, pad.finger_y - from_.y) > kStill;
     }
+    drawn_.reset();
     const std::uint32_t data = puzzle + kData;
     if (kind == kSequence) follow_sequence(memory, pad, data, touched);
-    else if (kind == kEvasion) stick(pad, touched);
+    else if (kind == kEvasion) move_stick(pad, touched);
     else if (kind == kBalls) balls(memory, pad, data, touched);
     else if (kind == kTrain) train(memory, pad, data, touched);
-    else if (kind == kRobot) robot(memory, pad, data, touched);
+    else if (kind == kPairs) pairs(memory, pad, data, touched);
+    else if (kind == kCups) cups(memory, pad, data, touched);
+    else if (kind == kNodes) {
+        if (touched) presses_ = {{button::kCross}};  // it is all in the moment
+    } else if (kind == kRobot) robot(memory, pad, data, touched);
     else if (kind == kMaze) maze(memory, pad, data);
     else mirrors(memory, pad, data, touched);
     press(memory, pad);
@@ -162,7 +191,7 @@ void BoardTouch::press(GuestMemory& memory, Pad& pad) {
     ++spent_;
 }
 
-void BoardTouch::stick(Pad& pad, bool touched) {
+void BoardTouch::move_stick(Pad& pad, bool touched) {
     if (!pad.finger) return;
     if (touched) centre_ = from_;
     float x = pad.finger_x - centre_.x;
@@ -175,6 +204,11 @@ void BoardTouch::stick(Pad& pad, bool touched) {
     }
     pad.x = static_cast<std::uint8_t>(std::lround(128 + x / kReach * 127));
     pad.y = static_cast<std::uint8_t>(std::lround(128 + y / kReach * 127));
+    drawn_ = FingerStick{centre_.x, centre_.y, centre_.x + x, centre_.y + y};
+}
+
+void BoardTouch::select(GuestMemory& memory, std::uint32_t cursor, std::uint32_t number, std::uint32_t piece) {
+    presses_.push_back({button::kRight, [&memory, cursor, number] { return memory.load32(cursor) == number; }, piece});
 }
 
 void BoardTouch::follow_sequence(const GuestMemory& memory, const Pad& pad, std::uint32_t data, bool touched) {
@@ -186,29 +220,85 @@ void BoardTouch::follow_sequence(const GuestMemory& memory, const Pad& pad, std:
 void BoardTouch::balls(GuestMemory& memory, Pad& pad, std::uint32_t data, bool touched) {
     const auto taken = [&memory, data] { return memory.load8(data + kBallTaken) != 0; };
     if (taken()) {
-        stick(pad, touched);
+        move_stick(pad, touched);
         // A tap puts the ball down, when it has slowed down. The one that took it does not.
         if (finger_ && !pad.finger && !moved_ && !took_ && down_ <= kTapLength) presses_.push_back({button::kCross, [taken] { return !taken(); }});
         return;
     }
-    centre_ = {pad.finger_x, pad.finger_y};  // if the finger that takes the ball stays, the stick begins there
-    if (!touched) return;
-    const auto ball = piece_at(memory, Camera(memory, puzzle_, kBallCamera), pad, data + kBall, kBallSize, memory.load32(data + kBallCount), 1.2F);
-    if (!ball) return;
-    took_ = true;
-    forget(memory);
-    presses_.push_back({button::kRight, [&memory, data, ball] { return memory.load32(data + kBallSelected) == ball->number; },
-                        memory.load32(data + kBall + ball->number * kBallSize)});
-    presses_.push_back({button::kCross, taken});
+    centre_ = from_;  // if the finger that takes the ball stays, the stick begins there
+    const std::uint32_t count = memory.load32(data + kBallCount);
+    const std::uint32_t selected = memory.load32(data + kBallSelected);
+    const auto at = [&](std::uint32_t number) { return memory.load32(data + kBall + number * kBallSize); };
+    if (touched) {
+        const auto ball = piece_at(memory, Camera(memory, puzzle_, kBallCamera), pad, data + kBall, kBallSize, count, 1.2F);
+        if (!ball) return;
+        took_ = true;
+        forget(memory);
+        select(memory, data + kBallSelected, ball->number, at(ball->number));
+        presses_.push_back({button::kCross, taken});
+    } else if (took_ || !presses_.empty() || count > kMost) {
+        return;
+    } else if (pad.finger && moved_) {  // a stick beside the balls: for the selected one, which the camera follows
+        took_ = true;
+        presses_.push_back({button::kCross, taken});
+    } else if (finger_ && !pad.finger && down_ <= kTapLength) {  // to the next one, which may be out of the picture
+        for (std::uint32_t i = 1; i < count; ++i) {
+            const std::uint32_t next = (selected + i) % count;
+            if (!is_shown(memory, at(next))) continue;
+            select(memory, data + kBallSelected, next, at(next));
+            return;
+        }
+    }
 }
 
 void BoardTouch::train(GuestMemory& memory, const Pad& pad, std::uint32_t data, bool touched) {
     if (!touched) return;
     const auto junction = piece_at(memory, Camera(memory, puzzle_), pad, data + kJunction, kJunctionSize, memory.load32(data + kJunctionCount), 1.0F);
     if (!junction || presses_.size() >= 6) return;  // quick taps are done one after the other
-    const std::uint32_t piece = memory.load32(data + kJunction + junction->number * kJunctionSize);
-    presses_.push_back({button::kRight, [&memory, data, junction] { return memory.load32(data + kJunctionSelected) == junction->number; }, piece});
-    presses_.push_back({button::kCross, [&memory, piece] { return is_moving(memory, piece); }});  // refused while the train is on it
+    const std::uint32_t at = data + kJunction + junction->number * kJunctionSize;
+    const std::uint32_t cell = memory.load32(at + kJunctionRow) * kRailColumns + memory.load32(at + kJunctionColumn);
+    select(memory, data + kJunctionSelected, junction->number, memory.load32(at));
+    presses_.push_back({button::kCross, changes(memory, data + kRails + cell * 4)});  // refused while the train is on it
+}
+
+void BoardTouch::pairs(GuestMemory& memory, const Pad& pad, std::uint32_t data, bool touched) {
+    if (!touched) return;
+    const auto card = piece_at(memory, Camera(memory, puzzle_), pad, data + kPair, kPairSize, memory.load32(data + kPairCount), 0.9F);
+    if (!card || presses_.size() >= 4) return;
+    select(memory, data + kPairSelected, card->number, memory.load32(data + kPair + card->number * kPairSize));
+    presses_.push_back({button::kCross, changes(memory, data + kPairOpen)});
+}
+
+void BoardTouch::cups(GuestMemory& memory, const Pad& pad, std::uint32_t data, bool touched) {
+    const std::uint32_t count = memory.load32(data + kCupCount);
+    if (!touched || count > kMost || memory.load8(data + kCupsReady) == 0) return;
+    // A cup is tall: its middle is half a unit above the board.
+    const Camera camera(memory, puzzle_);
+    std::optional<std::uint32_t> cup;
+    float best = 1.2F;
+    Vector first{1000, 0, 1000};
+    for (std::uint32_t i = 0; i < count; ++i) {
+        const std::uint32_t piece = memory.load32(data + kCup + i * kCupSize);
+        if (!is_pointer(piece)) return;
+        Vector place = load_vector(memory, piece + kPosition);
+        first = {std::min(first[0], place[0]), 0, std::min(first[2], place[2])};
+        place[1] += 0.5F;
+        const auto point = camera.see(place);
+        if (!point) continue;
+        const float away = std::hypot(point->x - pad.finger_x, point->y - pad.finger_y) / point->unit;
+        if (away < best) best = away, cup = piece;
+    }
+    if (!cup) return;
+    forget(memory);
+    const Vector place = load_vector(memory, *cup + kPosition);
+    const auto go = [&](std::uint32_t cursor, float steps, std::uint32_t less, std::uint32_t more) {
+        const auto wanted = static_cast<std::uint32_t>(std::lround(steps / kCupStep));
+        const auto there = [&memory, cursor, wanted] { return memory.load32(cursor) == wanted; };
+        presses_.push_back({memory.load32(cursor) > wanted ? less : more, there});
+    };
+    go(data + kCupColumn, place[0] - first[0], button::kLeft, button::kRight);
+    go(data + kCupRow, place[2] - first[2], button::kUp, button::kDown);
+    presses_.push_back({button::kCross, [&memory, data, piece = *cup] { return is_moving(memory, piece) || memory.load8(data + kCupsReady) == 0; }});
 }
 
 void BoardTouch::robot(GuestMemory& memory, const Pad& pad, std::uint32_t data, bool touched) {

@@ -539,11 +539,13 @@ let minigame = null;  // the one whose buttons are shown
 fetch("controls.json").then((r) => r.json()).then((c) => { controls = c; }, (e) => console.warn("controls.json:", e));
 let finger = null;  // on the picture: { id, x, y } in pixels of 480x272, for the puzzles that can be touched
 
-let onPicture = false;  // the player touches the picture, and wants no buttons where it can be touched
+let onPicture = !!settings.onPicture;  // the player touches the picture, and wants no buttons where it can be touched
+$("touch").classList.toggle("away", onPicture);
 
 /** Where the picture itself can be touched, touching it sends the buttons away. Start goes into HOLD MENU, and the gamepad brings them back. */
 function putAway(away) {
   onPicture = away;
+  remember("onPicture", away);
   taps = 0;
   $("touch").classList.toggle("away", away);
   nameMenu();
@@ -568,8 +570,7 @@ function showButtons(physical) {
 addEventListener("pointerdown", (e) => {
   if (e.pointerType !== "touch") return;
   if (e.target !== $("canvas")) taps = 0;
-  else if ($("touch").hidden) putAway(false);
-  else { tapCounted = e.timeStamp; countTaps(1); }
+  else if (!$("touch").hidden) { tapCounted = e.timeStamp; countTaps(1); }
   showButtons(false);
 }, true);
 
@@ -582,6 +583,7 @@ for (const type of ["pointermove", "pointerup"]) $("canvas").addEventListener(ty
 function chooseButtons() {
   if (!controls || $("touch").hidden) return;
   const now = Module.UTF8ToString(Module._bomb_minigame());
+  $("touch-defuse").hidden = !(debugging && now !== "Bomb" && now in controls.minigames);
   if (now === minigame) return;
   minigame = now;
   const scene = now === "Scene";  // only a way to skip it
@@ -591,7 +593,10 @@ function chooseButtons() {
   nameMenu();
   const shown = scene ? controls.scenes : [...controls.always, ...(controls.minigames[now] ?? controls.menus)];
   if (controls.cancel.includes(now)) shown.push("cancel");
-  for (const element of document.querySelectorAll("#touch [data-name]")) element.classList.toggle("unused", !shown.includes(element.dataset.name));
+  for (const element of document.querySelectorAll("#touch [data-name]")) {
+    element.classList.toggle("unused", !shown.includes(element.dataset.name));
+    element.classList.toggle("kept", element.dataset.name === "cancel" || !!controls.kept[now]?.includes(element.dataset.name));
+  }
 }
 
 function onKey(event, down) {
@@ -633,9 +638,24 @@ function sendInput() {
   Module._bomb_pad?.(buttons, axis(x), axis(y), finger ? 1 : 0, finger?.x ?? 0, finger?.y ?? 0);
 }
 (function poll() {  // gamepads have no events
-  if (state === "running") { sendInput(); chooseButtons(); }
+  if (state === "running") { sendInput(); chooseButtons(); drawFingerStick(); }
   requestAnimationFrame(poll);
 })();
+
+/** In the puzzles where the finger is a stick, it is drawn where the finger came down. */
+function drawFingerStick() {
+  const [x, y, knobX, knobY] = [0, 1, 2, 3].map((i) => Module._bomb_finger_stick(i));
+  const stick = $("finger-stick");
+  stick.hidden = x <= -1000;
+  if (stick.hidden) return;
+  const REACH = 36;  // kReach in board_touch.cpp
+  const box = $("canvas").getBoundingClientRect(), stage = stick.offsetParent.getBoundingClientRect(), scale = box.width / 480;
+  stick.style.left = `${box.x - stage.x + x * scale}px`;
+  stick.style.top = `${box.y - stage.y + y * scale}px`;
+  stick.style.width = stick.style.height = `${2 * REACH * scale}px`;
+  stick.firstElementChild.style.left = `${50 + (knobX - x) / REACH * 50}%`;
+  stick.firstElementChild.style.top = `${50 + (knobY - y) / REACH * 50}%`;
+}
 
 function moveFinger(event) {
   const box = $("canvas").getBoundingClientRect();
@@ -670,6 +690,7 @@ $("stick").addEventListener("pointermove", (e) => { if ($("stick").hasPointerCap
 for (const type of ["pointerup", "pointercancel"])
   $("stick").addEventListener(type, centreStick);
 
+$("touch-defuse").addEventListener("click", () => Module._bomb_skip_module());
 $("skip").addEventListener("click", () => { Module._bomb_skip_module(); backToGame(); });
 
 // ---- saves ---------------------------------------------------------------------------------------

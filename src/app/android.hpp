@@ -1,5 +1,6 @@
 #pragma once
 
+#include "board_touch.hpp"
 #include "input_script.hpp"
 #include "player_name.hpp"
 
@@ -20,6 +21,8 @@ void log_to_system();
 void physical_input();
 /// The minigame being played, empty for none: it decides which buttons the screen shows. The text must be a constant.
 void set_minigame(std::string_view name);
+/// The stick that a finger on the picture is moving, to draw it.
+void set_finger_stick(const std::optional<FingerStick>& stick);
 /// The text at the top of the screen, empty for none.
 void set_speed(const std::string& text);
 

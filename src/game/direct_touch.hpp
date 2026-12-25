@@ -15,8 +15,8 @@ namespace bomb2k5 {
 
 /// Plays some puzzles with a finger or the mouse on the picture itself: the mirror of Deflector follows it, a
 /// tile of Wires turns (the other way after a long touch) and a cell of Detonator Lasers changes when touched, and its detectors go where the finger
-/// is on their rail. The rods of the detonator are pulled out by dragging them, and turned with a swipe or a tap
-/// beside them. The other puzzles are in BoardTouch, menus and the choice of a module are in MenuTouch. Everything else ignores it.
+/// is on their rail. The rod in front of the detonator is pulled out by holding a finger on it, and they are turned with
+/// a swipe or a tap beside them. The other puzzles are in BoardTouch, menus and the choice of a module are in MenuTouch. Everything else ignores it.
 ///
 /// It becomes buttons of the PSP, so rules, speed and sounds stay the game's. Pieces and camera are read from
 /// the game at every touch: later puzzles have many more pieces and a camera further away.
@@ -26,6 +26,8 @@ public:
     void apply(psprecomp::GuestMemory& memory, Pad& pad);
     /// The minigame being played, with a name of minigames.hpp, "RobotMoving", or a place of MenuTouch::name.
     [[nodiscard]] std::string_view minigame() const { return minigame_; }
+    /// The stick under the finger, for who draws the buttons.
+    [[nodiscard]] std::optional<FingerStick> stick() const { return stick_; }
 
 private:
     void tap(psprecomp::GuestMemory& memory, Pad& pad, std::uint32_t puzzle);
@@ -43,6 +45,7 @@ private:
     };
     MenuTouch elsewhere_;
     BoardTouch boards_;
+    std::optional<FingerStick> stick_;
     std::optional<Tap> pressed_;  // on a tile of Wires, by a finger that is still down
     int long_ = 0;                // vblanks since then
     std::uint32_t button_ = 0;    // for the piece under the cursor
@@ -57,9 +60,9 @@ private:
     Tap from_{};                  // where the finger came down, or the last turn of the rods began
     enum class Hand { kFree, kPulling, kTurning } hand_ = Hand::kFree;  // on the rods
     bool held_ = false;           // the finger came down on the rods
+    int waited_ = 0;              // vblanks since then
     Tap last_{};                  // where the finger was
     std::uint32_t pulled_rod_ = 0;
-    float pulled_ = 0;            // how far the rod was out when the finger took it
     int tries_ = 0;               // vblanks spent without a result
     int rest_ = 0;                // vblanks without buttons before the next touch
     int unseen_ = 1000;           // vblanks since the game last updated a puzzle

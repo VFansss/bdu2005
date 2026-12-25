@@ -521,6 +521,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
 #ifdef __ANDROID__
         if (pad.buttons != 0 || std::abs(pad.x - 128) > 40 || std::abs(pad.y - 128) > 40) bomb2k5::android::physical_input();
         bomb2k5::android::set_minigame(session.minigame());
+        bomb2k5::android::set_finger_stick(session.finger_stick());
         if (!settings.show_fps) bomb2k5::android::set_speed("");
         else if (frame % 30 == 0)
             bomb2k5::android::set_speed(std::to_string(fps) + " FPS \u2022 " + (o.jit ? "JIT " + std::to_string(regionjit::stats().blocks) + "b" : "INT"));

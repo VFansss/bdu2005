@@ -50,6 +50,9 @@ public:
     /// A movie file is a scene too: Start skips both.
     [[nodiscard]] std::string_view minigame() const { return movie_left_ > 0 ? "Scene" : touch_.minigame(); }
 
+    /// The stick that a finger on the picture is moving, to show where its middle is.
+    [[nodiscard]] std::optional<FingerStick> finger_stick() const { return touch_.stick(); }
+
     /// Debug mode: other saves, every mode open, and the cheats of cheats.hpp. It lasts until the end of the session, because
     /// progress made with cheats must not reach the real saves.
     void enable_debug();

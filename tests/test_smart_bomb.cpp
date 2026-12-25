@@ -231,14 +231,26 @@ void test_board_touch(psprecomp::Runtime& rt) {
 
     open(5);
     memory.store32(kData + 4, 2);
-    for (std::uint32_t i = 0; i < 2; ++i) memory.store32(kData + 0xC + i * 0x14, piece(i, static_cast<float>(i) * 3, 0));
+    for (std::uint32_t i = 0; i < 2; ++i) {
+        memory.store32(kData + 0xC + i * 0x14, piece(i, static_cast<float>(i) * 3, 0));
+        memory.store32(kData + 0xC + i * 0x14 + 8, 6);  // column
+        memory.store32(kData + 0xC + i * 0x14 + 12, i);  // row
+    }
+    const auto rails = [&](std::uint32_t junction) { return kData + 0x6E0 + (junction * 13 + 6) * 4; };
     const auto train = [&](std::uint32_t button) {
         if (button == 0x20) memory.store32(kData + 8, chosen());
-        else memory.store8(kNodes + memory.load32(kData + 8) * 0x1000 + 0x4AD, 0);
+        else memory.store32(rails(memory.load32(kData + 8)), memory.load32(rails(memory.load32(kData + 8))) ^ 3);
     };
     check(tap(3, 0, train) == Buttons{0x20, 0x4000} && memory.load32(kData + 8) == 1, "train: the cursor goes to the junction, then it turns");
-    memory.store8(kNodes + 0x1000 + 0x4AD, 1);
     check(tap(3, 0, train) == Buttons{0x4000}, "at once when it is already there");
+    int switched = 0;
+    std::uint32_t before_press = 0;
+    for (int i = 0; i < 200; ++i) {  // three quick taps
+        const std::uint32_t now = frame(i < 24 && i % 8 < 3, 3, 0).buttons;
+        if (now == 0x4000 && before_press == 0) ++switched, train(now);
+        before_press = now;
+    }
+    check(switched == 3, "each tap switches it once, also when they are quick");
     const auto refused = tap(0, 0, [&](std::uint32_t button) { if (button == 0x20) train(button); });
     check(refused.size() > 3 && refused.size() < 12, "it insists for a moment when the game does not listen");
     check(tap(3, 0, nothing) == Buttons{0x20} && memory.load32(0x088005BC) == 0, "and gives up when the cursor does not move");
@@ -255,6 +267,21 @@ void test_board_touch(psprecomp::Runtime& rt) {
     check(frame(true, 0.3F, 0).x > 140 && frame(true, 0.3F, 0).x < 180 && frame(true, 0.6F, 0).x > 180, "the board leans as much as the finger moves");
     for (int i = 0; i < 5; ++i) check(frame(false).buttons == 0, "and the ball stays taken");
     check(tap(-2, 2, ball) == Buttons{0x4000} && memory.load8(kData + 0xE8) == 0, "a tap puts it down");
+    for (std::uint32_t i = 0; i < 2; ++i) memory.store8(kNodes + i * 0x1000 + 0x80, 1);
+    check(tap(-4, 3, ball) == Buttons{0x20} && memory.load32(kData + 0xE4) == 0, "beside the balls, a tap goes to the next one");
+    check(tap(-4, 3, ball) == Buttons{0x20} && memory.load32(kData + 0xE4) == 1, "and around");
+    memory.store8(kNodes + 0x80, 0);
+    check(tap(-4, 3, ball).empty(), "but not to one that is gone");
+    std::uint32_t pressed = 0;
+    for (int i = 0; i < 12; ++i) {
+        const std::uint32_t now = frame(true, -4 + std::min(static_cast<float>(i) * 0.1F, 0.5F), 3).buttons;
+        if (now != 0 && pressed == 0) ball(now);
+        pressed |= now;
+    }
+    check(pressed == 0x4000 && memory.load32(kData + 0xE4) == 1 && memory.load8(kData + 0xE8) == 1, "a drag beside the balls takes the selected one");
+    check(boards.stick() && std::abs(boards.stick()->x - (240 - 4 * 32.8F)) < 0.1F && boards.stick()->knob_x > boards.stick()->x + 10, "the stick is where the finger came down");
+    (void)frame(false);
+    check(!boards.stick(), "and goes away with the finger");
 
     open(3);
     memory.store32(kData + 0x10, 4);
@@ -269,6 +296,36 @@ void test_board_touch(psprecomp::Runtime& rt) {
     check(tap(100, 100, nothing).empty() && memory.load32(kData + 0x94) == 1, "a drag ends where the finger is lifted");
     memory.store8(kData + 4, 1);
     check(!boards.robot_moves() && tap(at_card(0), kCards, nothing).empty() && boards.robot_moves(), "no cards while the robot moves");
+
+    open(9);
+    memory.store32(kData + 0x304, 3);
+    for (std::uint32_t i = 0; i < 3; ++i) memory.store32(kData + 4 + i * 0x18, piece(i, static_cast<float>(i) * 2, 0));
+    memory.store32(kData + 0x630, 0xFFFFFFFF);
+    const auto pairs = [&](std::uint32_t button) {
+        if (button == 0x20) memory.store32(kData, chosen());
+        else memory.store32(kData + 0x630, memory.load32(kData + 0x630) == 0xFFFFFFFF ? memory.load32(kData) : 0xFFFFFFFF);
+    };
+    check(tap(4, 0, pairs) == Buttons{0x20, 0x4000} && memory.load32(kData + 0x630) == 2, "matching pairs: a card is turned");
+    check(tap(2, 0, pairs) == Buttons{0x20, 0x4000} && memory.load32(kData + 0x630) == 0xFFFFFFFF, "then the second one");
+    check(tap(3, 2, pairs).empty(), "nothing beside them");
+
+    open(13);
+    memory.store32(kData + 0xC0, 9);
+    for (std::uint32_t i = 0; i < 9; ++i) memory.store32(kData + i * 0xC, piece(i, static_cast<float>(i % 3) * 2 - 2, static_cast<float>(i / 3) * 2 - 2));
+    memory.store32(kData + 0xC4, 1);
+    memory.store32(kData + 0xC8, 1);
+    const auto cups = [&](std::uint32_t button) {
+        const std::uint32_t cursor = kData + ((button & 0xA0) != 0 ? 0xC4 : 0xC8);
+        if (button == 0x4000) memory.store8(kNodes + (memory.load32(kData + 0xC8) * 3 + memory.load32(kData + 0xC4)) * 0x1000 + 0x4AD, 0);
+        else memory.store32(cursor, memory.load32(cursor) + ((button & 0x60) != 0 ? 1 : ~0u));
+    };
+    check(tap(2, -2, cups).empty(), "moving cups: nothing while they move");
+    memory.store8(kData + 0x160, 1);
+    check(tap(2, -2, cups) == Buttons{0x20, 0x10, 0x4000}, "then the cup under the finger");
+    check(tap(-2, -2, cups) == Buttons{0x80, 0x80, 0x4000}, "as many steps as it needs");
+
+    open(2);
+    check(tap(4, 3, nothing) == Buttons{0x4000}, "nodes: Cross, wherever the finger is");
 
     open(17);
     // Fifteen cells by eleven, the robot in the middle and a wall on its right.
@@ -422,6 +479,35 @@ void test_menu_touch(psprecomp::Runtime& rt) {
     put(kData + 0x7D4C, 0.27F);
     for (int i = 0; i < 8; ++i) frame(true, 200, 133);  // the end of that press
     check(play(60, [](int i) { return Finger{i < 30, 200, 133}; }).empty(), "and stops there");
+
+    // SELECT PROFILE, with three names of which only the second is used.
+    constexpr std::uint32_t kProfiles = 0x08C1C000, kNames = kProfiles + 0x5C;
+    const auto name = [&](std::uint32_t slot, std::string_view text) {
+        for (std::uint32_t i = 0; i <= text.size(); ++i) memory.store8(kNames + slot * 0x100 + i, i < text.size() ? static_cast<std::uint8_t>(text[i]) : 0);
+    };
+    const auto profiles = [&] {
+        open_menu(0xF647CF26);
+        add(0x72E90C92, true, 0, 0.3F, -0.3F, 33, {0, 0x72E90C93, 0, 0});
+        add(0x72E90C93, true, 0, 0.3F, -0.25F, 33, {0x72E90C92, 0x72E90C94, 0, 0});
+        add(0x72E90C94, true, 0, 0.3F, -0.2F, 33, {0x72E90C93, 0, 0, 0});
+    };
+    const auto wait = [](int) { return Finger{false, 0, 0}; };
+    memory.store32(0x0897EA8C, kProfiles);
+    memory.store32(kProfiles + 0x20, 0x08986330);
+    name(0, "_emptyslot");
+    name(1, "Ann");
+    name(2, "Bob");
+    profiles();
+    check(play(60, wait).empty(), "with two profiles the player chooses");
+    name(2, "_emptyslot");
+    check(play(28, wait) == Buttons{0x40, 0x4000}, "the only profile is chosen alone");
+    memory.store32(kData, 1);
+    frame(false, 0, 0);
+    profiles();
+    check(play(60, wait).empty(), "but not when the player comes back to it");
+    menus = {};
+    for (int i = 0; i < 60; ++i) (void)frame(i == 50, 20, 20);
+    memory.store32(0x0897EA8C, 0);
 
     memory.store32(kData, 0);
     frame(false, 0, 0);
@@ -658,11 +744,16 @@ int main() {
         return pad.y;
     };
     touch(false, 0, 0);
-    check(stick(true, 240, 170) == 128 && stick(true, 240, 200) == 255, "a rod is pulled by dragging it down");
-    put(kPuzzleObject + 0x1234, {-2.4F});
-    check(stick(true, 240, 200) == 128 && stick(true, 240, 230) == 255, "as far as the finger went");
+    check(stick(true, 240, 60) == 128, "a finger on the rod may still be a swipe");
+    for (int i = 0; i < 5; ++i) (void)stick(true, 240, 60);
+    check(stick(true, 240, 60) == 255 && stick(true, 250, 90) == 255, "then the rod is pulled for as long as it stays");
+    check(stick(false, 0, 0) == 128, "and no more");
+    for (int i = 0; i < 10; ++i) check(stick(true, 100, 60) == 128, "beside the rod nothing is pulled");
+    (void)stick(false, 0, 0);
+    for (int i = 0; i < 10; ++i) (void)stick(true, 240, 200);
     memory.store32(kPuzzleObject + 0x123C, 0);
-    check(stick(true, 240, 240) == 128 && stick(false, 0, 0) == 128, "and no more when it is out");
+    check(stick(true, 240, 200) == 128 && stick(false, 0, 0) == 128, "nor when it is out");
+    for (int i = 0; i < 10; ++i) (void)touch(false, 0, 0);
     check(tap(400, 160) == Buttons{0x20} && tap(80, 160) == Buttons{0x80} && tap(240, 160).empty(), "a tap beside it turns to the next one");
     touch(true, 300, 150);
     check(touch(true, 200, 150) == 0x20 && tap(240, 160) == Buttons{0x20}, "a swipe turns with the finger");

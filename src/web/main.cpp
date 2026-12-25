@@ -199,6 +199,13 @@ EMSCRIPTEN_KEEPALIVE const char* bomb_minigame() {
     return name.empty() ? "" : name.data();  // constants
 }
 
+/// The stick that the finger is moving on the picture, in pixels of 480x272: its middle (0, 1) and the knob (2, 3). -1000: none.
+EMSCRIPTEN_KEEPALIVE double bomb_finger_stick(int what) {
+    const auto stick = g.session ? g.session->finger_stick() : std::nullopt;
+    if (!stick) return -1000;
+    return what == 0 ? stick->x : what == 1 ? stick->y : what == 2 ? stick->knob_x : stick->knob_y;
+}
+
 /// The answer to Module.onNameRequest: its letters one by one, then the end.
 EMSCRIPTEN_KEEPALIVE void bomb_name_letter(int letter) {
     if (letter > 0 && letter < 0x80) g.name += static_cast<char>(letter);

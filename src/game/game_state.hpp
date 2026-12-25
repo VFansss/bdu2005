@@ -23,6 +23,7 @@ private:
 
 /// The data of the open menu. Its name comes first, and is 0 when none is open. Names are hashes.
 namespace menu {
+constexpr std::uint32_t kProfileMenu = 0xF647CF26;  // SELECT PROFILE
 constexpr std::uint32_t kEntryLimit = 0x28;
 constexpr std::uint32_t kList = 0x7C64, kListCount = 0x7D20, kEntryCount = 0x7D24, kSelected = 0x7D3C;
 constexpr std::uint32_t kVolumeMenu = 0x344B979C, kVolume = 0x7D4C;  // the name of the menu, and a float from 0 to 1
@@ -47,6 +48,9 @@ std::vector<MenuEntry> read_menu(const psprecomp::GuestMemory& memory, std::uint
 bool menu_is_fading(const psprecomp::GuestMemory& memory, std::uint32_t data);
 /// The name of the selected entry, 0 for none.
 std::uint32_t selected_entry(const psprecomp::GuestMemory& memory, std::uint32_t data);
+
+/// The entry of SELECT PROFILE with the only profile there is, 0 when there are none or more.
+std::uint32_t only_profile(const psprecomp::GuestMemory& memory);
 
 /// What is on the screen, apart from the puzzles.
 class GameState {

@@ -26,6 +26,7 @@ constexpr int kPress = 4;         // vblanks: the game reads the buttons every s
 constexpr int kMenuRest = 4;
 constexpr int kTravel = 32;       // the bomb turns for about half a second and does not listen meanwhile
 constexpr std::size_t kMostWaiting = 3;
+constexpr int kProfileWait = 15, kProfileTries = 20;
 constexpr int kSpareSteps = 2;    // presses that the menu may miss before the entry counts as closed
 
 // On the bomb: the module in the middle, between the arrows.
@@ -101,6 +102,7 @@ void MenuTouch::apply(const psprecomp::GuestMemory& memory, Pad& pad) {
     const Place now = state_.update(memory);
     const std::uint32_t menu = now == Place::kMenu ? memory.load32(state_.menu()) : 0;
     if (now != place_ || menu != menu_) {  // the finger must come down again: it was for what is gone
+        if (menu_ == menu::kProfileMenu) asked_profile_ = true;
         leave();
         place_ = now;
         menu_ = menu;
@@ -133,6 +135,16 @@ void MenuTouch::in_menu(const psprecomp::GuestMemory& memory, Pad& pad) {
         }
     }
     if (menu_ == menu::kVolumeMenu) on_volume(memory, pad);
+    if (menu_ == menu::kProfileMenu && !asked_profile_) {
+        // The player who touches or presses something chooses alone. At the beginning the menu does not listen: again and again.
+        if (ours_ || pad.buttons != 0 || profile_wait_ > kProfileTries * kProfileWait) {
+            asked_profile_ = true;
+        } else if (const std::uint32_t only = only_profile(memory); only != 0 && ++profile_wait_ % kProfileWait == 0) {
+            goal_ = only;
+            choose_ = true;
+            tries_ = towards(entries, selected, only).steps + kSpareSteps;
+        }
+    }
     if (lifted) ours_ = false;
     if (lifted && goal_ != 0) {
         choose_ = true;

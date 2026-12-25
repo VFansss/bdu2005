@@ -53,13 +53,12 @@ constexpr std::uint32_t kRodSize = 0x1C;
 constexpr std::uint32_t kRodCount = 0x14E4;
 constexpr std::uint32_t kRodInFront = 0x14E8;
 constexpr std::uint32_t kMostRods = 24;
-// In a rod: how far it is out, from -4.5 to 0, and 0 when it is done, 1 for a good one, 2 for a red one.
-constexpr std::uint32_t kRodPull = 0x4;
+// In a rod: 0 when it is out, 1 for a good one, 2 for a red one.
 constexpr std::uint32_t kRodState = 0xC;
-// On the screen. The camera comes closer during a pull, so the finger counts from where it came down.
-constexpr float kPullPixels = 15;  // for one unit: 68 pixels for a whole rod
-constexpr float kPullStart = 8, kTurnStart = 45;
-constexpr float kFrontLeft = 165, kFrontRight = 315, kScreenEnd = 262;
+// On the screen. The rod in front has the whole height of the picture between these two.
+constexpr float kFrontLeft = 165, kFrontRight = 315;
+constexpr float kTurnStart = 45, kStill = 12;
+constexpr int kPullStart = 6;  // vblanks: before them it may still be a swipe
 constexpr int kTurnPress = 4;
 
 constexpr int kPress = 3;  // vblanks: the game reads the buttons every second one
@@ -154,6 +153,7 @@ void DirectTouch::apply(GuestMemory& memory, Pad& pad) {
     } else if (unseen_ < 1000) {
         ++unseen_;
     }
+    stick_.reset();
     const bool touched = pad.finger && !finger_;
     finger_ = pad.finger;
     if (unseen_ > 6 || !is_pointer(puzzle_)) {  // no puzzle: it is updated every second vblank
@@ -186,6 +186,7 @@ void DirectTouch::apply(GuestMemory& memory, Pad& pad) {
     else if (kind == kDeflector) drag(memory, pad, puzzle_);
     else if (BoardTouch::plays(kind)) {
         boards_.apply(memory, pad, puzzle_, touched);
+        stick_ = boards_.stick();
         if (boards_.robot_moves()) minigame_ = "RobotMoving";
     }
     else if (detector_ && left_ == 0) move_detector(memory, pad, puzzle_);
@@ -298,14 +299,13 @@ void DirectTouch::pull(const GuestMemory& memory, Pad& pad, std::uint32_t puzzle
     const std::uint32_t front = memory.load32(puzzle + kRodInFront);
     if (front >= std::min(memory.load32(puzzle + kRodCount), kMostRods)) return;
     const std::uint32_t rod = puzzle + kRodList + front * kRodSize;
-    const float out = load_float(memory, rod + kRodPull);
     const bool done = memory.load32(rod + kRodState) == 0;
     const auto turn = [&](bool right) {
         step_ = right ? pspweb::pad::kRight : pspweb::pad::kLeft;
         left_ = kTurnPress;
         hand_ = Hand::kTurning;
     };
-    if (touched) from_ = {pad.finger_x, pad.finger_y}, last_ = from_, hand_ = Hand::kFree, held_ = true;
+    if (touched) from_ = {pad.finger_x, pad.finger_y}, last_ = from_, hand_ = Hand::kFree, held_ = true, waited_ = 0;
     if (pad.finger && held_) {
         last_ = {pad.finger_x, pad.finger_y};
         const float x = last_.x - from_.x;
@@ -313,13 +313,12 @@ void DirectTouch::pull(const GuestMemory& memory, Pad& pad, std::uint32_t puzzle
         if (hand_ != Hand::kPulling && std::abs(x) > kTurnStart && std::abs(x) > std::abs(y)) {
             turn(x < 0);  // the detonator follows the finger
             from_ = last_;
-        } else if (hand_ == Hand::kFree && y > kPullStart && !done) {
+        } else if (hand_ == Hand::kFree && ++waited_ >= kPullStart && std::abs(x) < kStill && from_.x >= kFrontLeft && from_.x <= kFrontRight && !done) {
             hand_ = Hand::kPulling;
-            pulled_ = out;
             pulled_rod_ = front;
         }
         // The game pulls it back in as soon as nobody holds it.
-        if (hand_ == Hand::kPulling && front == pulled_rod_ && !done && (last_.y > kScreenEnd || out < pulled_ + y / kPullPixels)) pad.y = 255;
+        if (hand_ == Hand::kPulling && front == pulled_rod_ && !done) pad.y = 255;
     } else if (held_) {
         held_ = false;
         if (hand_ == Hand::kFree && last_.x < kFrontLeft) turn(false);

@@ -31,7 +31,12 @@ class ControlsTests(unittest.TestCase):
         puzzles = "".join((ROOT / "src" / "game" / name).read_text(encoding="utf-8") for name in ("direct_touch.cpp", "board_touch.cpp"))
         places = (ROOT / "src" / "game" / "menu_touch.cpp").read_text(encoding="utf-8")
         names = set(re.findall(r'minigame_name\(\w+\) == "(\w+)"', puzzles)) | set(re.findall(r'case Place::\w+: return "(\w+)"', places))
-        self.assertEqual(set(self.controls["touch"]), (names - {"Scene"}) | {"RobotMoving"})
+        self.assertEqual(set(self.controls["touch"]), (names - {"Scene"}) | {"RobotMoving"} | set(self.controls["kept"]))
+
+    def test_audio_pulse_keeps_its_four_buttons(self) -> None:
+        self.assertEqual(set(self.controls["kept"]["Pulse"]), {"triangle", "circle", "cross", "square"})
+        shown = self.controls["always"] + self.controls["minigames"]["Pulse"]
+        self.assertLessEqual(set(self.controls["kept"]["Pulse"]), set(shown))
 
     def test_the_robot_can_be_called_back(self) -> None:
         self.assertEqual(self.controls["cancel"], ["RobotMoving"])

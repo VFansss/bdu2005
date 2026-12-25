@@ -79,22 +79,27 @@ Criteria:
 - A file says what each minigame shows.
 - Using real buttons (gamepad or keyboard) hides them all. On Android HOLD MENU and the frame rate stay. A touch anywhere else brings them back.
 - Only where the picture itself can be touched (menus, the choice of a module, and the minigames of "Touching the game"), four taps on it, or a finger that stays on it for about two seconds, without using a button in between, make them fade away. Then a gamepad at the top left brings them back for good, and START is one button with HOLD MENU at the top right, "START - HOLD MENU": a tap is START, holding it opens the menu. With the other buttons on the screen the two are apart. In the other minigames the buttons come back by themselves, and go away again after them. So the player also learns which minigames can be touched.
+- The game remembers if the buttons were away, and starts again like that. Using real buttons does not change it.
+- Some buttons stay also when the others are away: DEFUSE in debug mode, and the four that Audio Pulse is played with.
+- The frame rate at the top does not stop a finger: what is under it can be touched.
 - While the robot of Robot moves there is a CANCEL button in the middle, which is Triangle, also when the others are away.
 - Evasion and Balls also show the stick, which is easier than the D-pad there: Balls leans the board as much as the stick is moved.
 - In the movies at the start, and in the scenes that the game draws between bombs, there is only SKIP, in the place of START, where it covers nothing. It is Start, which skips them on the PSP too.
 - Android: the frame rate and the amount of translated code are at the top, as in hell2k. FPS COUNTER in the OPTIONS menu hides them.
 
 How it is made:
-- `config/controls.json`: `always`, `menus` (also pauses), `scenes`, `touch` (where they may hide), `cancel` and `minigames`, by the names of `src/game/minigames.hpp`. The first list comes from the texts of the game's own tutorials. It is in the APK and beside the page.
+- `config/controls.json`: `always`, `menus` (also pauses), `scenes`, `touch` (where they may hide), `kept` (those that stay), `cancel` and `minigames`, by the names of `src/game/minigames.hpp`. The first list comes from the texts of the game's own tutorials. It is in the APK and beside the page.
 - The program knows the minigame from the object that the game updates (`DirectTouch::minigame`), and menus, scenes and the bomb seen from outside from the objects that exist (`src/game/game_state.cpp`). A movie file is playing while the game asks for its pictures (`Session::minigame`).
 - Android: `TouchOverlayView.java`, adapted from hell2k. In debug mode a DEFUSE button replaces L, R and SELECT together, which a minigame may hide. Web: `chooseButtons`, `showButtons` and `putAway` in `web/app.js`.
 
 ## Touching the game
-**Status: done** on Windows, web and Android, with a finger or the mouse, except for Pulleys, which comes next, and for the puzzles that are not in Special. The owner tried Wires, Deflector and Detonator Lasers on a phone and keeps them: "incredibly more comfortable". The seven puzzles of 2026-12-25 are made as the owner described them, and wait for the phone.
+**Status: done** on Windows, web and Android, with a finger or the mouse, except for Pulleys, which comes next. The owner tried most of them on a phone and keeps them: "incredibly more comfortable". What changed after that is in [COMPATIBILITY.md](COMPATIBILITY.md#minigames), and waits for the phone.
 
 Criteria:
 - Puzzles that suit it are played with a finger on the picture: tap a square to turn it by 90 degrees, drag the mirror sideways.
 - A bomb of the story can be reached, and its modules chosen, without any button on the screen: menus, briefing, the bomb seen from outside, pause and results.
+- Where the finger is a stick (Evasion and Balls), the stick is drawn where it came down, and goes away with it.
+- Every ball of Balls can be reached, also when the camera does not show it.
 - It keeps working later in the game, where the board is larger and seen from another place.
 - The buttons go on working as before.
 
@@ -104,13 +109,14 @@ How it is made:
 - `src/game/direct_touch.cpp`. Nothing is measured on the picture: at every touch it reads from the game's memory where the camera and each piece are, and works out which piece is under the finger. Tried with 15, 45 and 65 tiles.
 - It then presses the PSP's buttons, so the game does the rest: light, sound and rules. For a tap it puts the cursor beside the piece, takes one step with a direction and presses Cross, about a fifth of a second in all. A second tap waits for the first.
 - The mirror is heavy in the game, and keeps its weight: it is steered with left and right, braking in time to stop under the finger.
-- `src/game/board_touch.cpp` has the puzzles where the finger chooses a piece, shows a place to go to, or is a stick. Train, Mirrors and Balls ask one function of the game which piece lies in a direction: `src/game/piece_choice.cpp` lets it answer with the piece that was touched, so one press is enough and the game moves its own light. Each button is pressed until the game's memory shows that it was heard, because after a direction the game ignores most buttons for a third of a second.
+- `src/game/board_touch.cpp` has the puzzles where the finger chooses a piece, shows a place to go to, or is a stick. Train, Mirrors, Matching Pairs and Balls ask one function of the game which piece lies in a direction: `src/game/piece_choice.cpp` lets it answer with the piece that was touched, so one press is enough and the game moves its own light. Each button is pressed until the game's memory shows that it was heard, because after a direction the game ignores most buttons for a third of a second.
 - Maze Chase and Mirrors keep their board in memory as a grid. The way to the finger is the shortest on the free cells, worked out again at every step; a place that cannot be reached becomes the nearest one that can. The enemy is not avoided: that is the player's part.
 - Balls has a camera of its own, and the game already leans the board in proportion to the stick: only the D-pad moves it in jerks.
 - Tried with a simulated finger on the first puzzle of Special for each, and on a later and larger one for Mirrors, Balls, Robot, Train and Maze Chase.
 - A detector is selected with L and moved with the D-pad, five places on each rail.
 - Menus: `src/game/menu_touch.cpp` reads the entries, where they are, which are grey and which lies beside which, and presses the directions of the shortest way, then Cross. A tap while a menu appears waits for it. On the bomb, up to three steps wait, because the game ignores the buttons while it turns.
-- The rods: the camera comes closer during a pull, so the finger counts from where it came down, 68 pixels for a whole rod, and the stick is held until the rod is there.
+- The rods: a finger that stays a tenth of a second in the middle of the picture holds the stick down; before that it may still be a swipe.
+- The stick under the finger is drawn by the page and by the Android app, from `Session::finger_stick`.
 - A tap outside the board does nothing.
 - To test it without a touch screen, the text commands `touch` and `drag` of `--remote` send SDL's touch events to the Windows program.
 
@@ -196,6 +202,16 @@ How it is made:
 - Without the option each bomb gets a new seed of at most six digits, easy to type again.
 - Windows shows it for six seconds when the bomb starts and in the F1 menu; the page shows it under the options.
 - Checked: two runs with seed 1234, one of which waited longer in the menu, gave identical pictures of the first two modules; seed 77 gave another mirror puzzle. The first module, the gears, was the same with both seeds. The browser gave the same mirrors as Windows with seed 1234.
+
+## The only profile is chosen alone
+**Status: done**, to be tried on a phone.
+
+Criteria:
+- When there is one profile, SELECT PROFILE at the start goes on with it by itself.
+- With two or three, or none, the player chooses as before. Going back to SELECT PROFILE leaves the choice to the player too, so a second profile can be made.
+
+How it is made:
+- `src/game/menu_touch.cpp` presses Cross on it, again and again until the menu listens; the names come from `only_profile` in `src/game/game_state.cpp`. A button or a finger of the player stops it.
 
 ## Name of the profile
 **Status: done** on Windows and web. On Android it waits for a try on a phone.

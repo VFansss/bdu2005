@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <iterator>
 
 namespace bomb2k5 {
 namespace {
@@ -84,6 +85,23 @@ std::uint32_t selected_entry(const GuestMemory& memory, std::uint32_t data) {
     if (selected >= std::min(memory.load32(data + menu::kListCount), menu::kEntryLimit)) return 0;
     const std::uint32_t at = memory.load32(data + menu::kList + selected * 4);
     return in_ram(at) ? memory.load32(at + menu::kName) : 0;
+}
+
+std::uint32_t only_profile(const GuestMemory& memory) {
+    // The object that holds the profiles, with their names: docs/SAVEDATA.md. The entries of the menu are in their order.
+    constexpr std::uint32_t kProfiles = 0x0897EA8C, kProfilesClass = 0x08986330, kNames = 0x5C, kNameSize = 0x100;
+    constexpr std::uint32_t kEntries[] = {0x72E90C92, 0x72E90C93, 0x72E90C94};
+    constexpr std::uint32_t kEmpty[] = {0x706D655F, 0x6C737974};  // "_emptyslot"
+    const std::uint32_t profiles = memory.load32(kProfiles);
+    if (!in_ram(profiles) || memory.load32(profiles + kClassAt) != kProfilesClass) return 0;
+    std::uint32_t found = 0;
+    for (std::uint32_t i = 0; i < std::size(kEntries); ++i) {
+        const std::uint32_t name = profiles + kNames + i * kNameSize;
+        if (memory.load8(name) == 0 || (memory.load32(name) == kEmpty[0] && memory.load32(name + 4) == kEmpty[1])) continue;
+        if (found != 0) return 0;
+        found = kEntries[i];
+    }
+    return found;
 }
 
 GameState::Place GameState::update(const GuestMemory& memory) {

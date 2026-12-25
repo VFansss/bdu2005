@@ -16,6 +16,7 @@ namespace bomb2k5 {
 /// Menus: the entry under the finger is selected and follows it, and lifting the finger chooses it. The rows are 13
 /// pixels high, so the player can correct before lifting. BACK and SELECT at the bottom work too. Where there is
 /// nothing to choose, a tap goes on. The volume follows the finger.
+/// The first time the game asks for a profile and there is only one, it is chosen without any touch.
 /// Bomb: a tap in the middle opens the module, one on a side goes that way, and the bomb can be dragged.
 class MenuTouch {
 public:
@@ -41,6 +42,8 @@ private:
     std::deque<std::uint32_t> waiting_;  // buttons for the next presses
     std::uint32_t button_ = 0;  // pressed now
     int left_ = 0;              // vblanks of this press and of the rest after it
+    bool asked_profile_ = false;  // SELECT PROFILE was already open once, or the player answered
+    int profile_wait_ = 0;      // vblanks since it opened
     bool finger_ = false;       // in the previous vblank
     bool ours_ = false;         // the finger came down in this place
     std::optional<float> volume_;  // where the finger wants it
