@@ -5,7 +5,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 ## Next steps
 
 - Android: confirm on the phone that the black screen before a bomb is short now (it was the loading of sounds), and listen to sound and movies.
-- Android: confirm on the phone the touch commands of Pulleys, the fixed stick, the turning of Maze Chase, one SKIP for all the movies, and the only profile after a challenge.
+- Android: confirm on the phone the gears with a belt in Pulleys, the fixed stick, the turning of Maze Chase, one SKIP for all the movies, and the only profile after a challenge.
 - Debug mode only: the seed is drawn over a black picture between LOADING and PRESS START. The owner leaves it so, and suspects that it is drawn while the game draws too.
 - Android: confirm on the phone the touch commands of 2026-12-25 (`TOUCH.md`), and that Robot opened from Special is soon at 60.
 - Follow Sequence: the program knows eight buttons, but only four were seen on the board. The other four are taken from its code: Up, Right, Down, Left.

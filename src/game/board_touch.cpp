@@ -83,7 +83,7 @@ constexpr int kBoardColumns = 15, kBoardRows = 7;
 
 // Pulleys: how many gears there are, then each: pointer, column, row and a byte that is 1 when it can be moved. The first has the
 // crank. Then the selected one, if it is taken, and the board.
-constexpr std::uint32_t kGearCount = 0x18, kGear = 0xA4, kGearSize = 0x28, kGearColumn = 0x4, kGearRow = 0x8, kGearLoose = 0x14;
+constexpr std::uint32_t kGearCount = 0x5A4, kGear = 0xA4, kGearSize = 0x28, kGearColumn = 0x4, kGearRow = 0x8, kGearLoose = 0x14;
 constexpr std::uint32_t kGearSelected = 0x5BC, kGearTaken = 0x5C0, kGearBoard = 0x5CC;
 constexpr std::uint32_t kCrank = 0;
 

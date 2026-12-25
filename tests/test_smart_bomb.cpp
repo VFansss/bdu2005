@@ -390,7 +390,7 @@ void test_board_touch(psprecomp::Runtime& rt) {
 
     open(8);
     // The crank, a gear to move and a fixed one.
-    memory.store32(kData + 0x18, 3);
+    memory.store32(kData + 0x5A4, 3);
     const auto gear = [&](std::uint32_t number, int column, int row, std::uint8_t loose) {
         const std::uint32_t at = kData + 0xA4 + number * 0x28;
         memory.store32(at, piece(number, static_cast<float>(column - 7), static_cast<float>(row - 3)));

@@ -78,7 +78,7 @@ All sixteen open on Windows and go on to what comes next. In the browser Wires, 
 | --- | --- | --- | --- | --- | --- | --- |
 | ![Wires](../media/minigames/wires.png) | Wires (`Wires`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | WIRES PUZZLE | Story, Challenge, Arcade | |
 | ![Mirrors](../media/minigames/mirrors.png) | Mirrors (`Mirror`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | MIRROR PUZZLE | Story, Challenge, Arcade | |
-| ![Pulleys, gears and belts](../media/minigames/pulleys.png) | Pulleys, gears and belts (`Pulley`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | PULLEY PUZZLE | Story, Challenge, Arcade | |
+| ![Pulleys, gears and belts](../media/minigames/pulleys.png) | Pulleys, gears and belts (`Pulley`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | PULLEY PUZZLE | Story, Challenge, Arcade | Approved by touch, except the gears with a belt, which could not be selected: corrected, to be tried again |
 | ![Balls](../media/minigames/balls.png) | Balls (`Ball`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | BALL PUZZLE | Story, Challenge, Arcade | |
 | ![Detonator Rods](../media/minigames/detonator-rods.png) | Detonator Rods (`DetonatorRods`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge | One in every bomb of the story |
 | ![Robot](../media/minigames/robot.png) | Robot (`Robot`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | ROBOT PUZZLE | Story, Challenge, Arcade | |
@@ -95,7 +95,7 @@ All sixteen open on Windows and go on to what comes next. In the browser Wires, 
 
 The owner played the eleven of Special on a phone on 2026-12-25, with the buttons, then the other five: no fault in any of them, except for the sound of some challenges (6 and 10), which crackled or was missing: see [BACKLOG.md](BACKLOG.md). Robot began at 25 pictures a second and was at 60 after a pause: see "Frame rate" in [LEARNINGS.md](LEARNINGS.md).
 
-Touch, by a person on a phone: all of them except Pulleys, which came last. Changed afterwards, as the owner asked, and tried only with a simulated finger: the fixed stick of Balls and Evasion, the wider sides of Detonator Rods, the turning of Maze Chase. Only with a simulated finger too: Pulleys, a long touch on Wires, the volume and the choice of a module.
+Touch, by a person on a phone: all of them. Changed afterwards, as the owner asked, and tried only with a simulated finger: the fixed stick of Balls and Evasion, the wider sides of Detonator Rods, the turning of Maze Chase, the gears with a belt in Pulleys. Only with a simulated finger too: a long touch on Wires, the volume and the choice of a module.
 
 Also in the program, but not seen in any mode: `Mole`, `Jigsaw` and `Difference`. "Spot The Difference" has a text. Probably left out of the game.
 
