@@ -38,6 +38,7 @@ To play the same bomb again, or give it to a friend, start `bomb2k5.exe --seed 1
 
 - [How to build it](BUILDING.md)
 - [What works](docs/COMPATIBILITY.md)
+- [Touch commands](docs/TOUCH.md)
 - [Format of the saves](docs/SAVEDATA.md)
 - [Third-party licenses](THIRD_PARTY_LICENSES.md)
 

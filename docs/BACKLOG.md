@@ -16,7 +16,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 - Publish the page with GitHub Pages when the owner wants it.
 - Decide whether to ship ANGLE with the Windows package, for computers without OpenGL 3.3 (software drawing covers them for now).
 - Ad hoc multiplayer: not now (owner, 2026-12-24). The wireless switch is reported as off.
-- Play the puzzles for real, above all the ones marked "Opens" in `COMPATIBILITY.md`, and listen to Audio Pulse. The browser has seen only Bombs 1 and 2.
+- Play the puzzles for real, above all the ones not yet tested by hand in `COMPATIBILITY.md`, and listen to Audio Pulse. The browser has seen only Bombs 1 and 2.
 - Try a save copied from a real PSP: it may be encrypted.
 
 ## Known problems

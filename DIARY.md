@@ -160,3 +160,4 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 
 ### Christmas: a clearer name
 - The project is now called bomb2k5. BDU was a nice quote from the game, but nobody would have understood it. Nothing was published yet, so it cost little: the code, the page, the app and the repository all changed name. For a phone it is another app, so saves made with the old one must be exported first.
+- The table of the minigames said the same thing twice, and its pictures did not appear in every viewer. Now it is shorter, the pictures are plain Markdown, and the touch commands have a page of their own, `docs/TOUCH.md`.

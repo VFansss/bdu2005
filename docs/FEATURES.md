@@ -95,14 +95,7 @@ Criteria:
 - It keeps working later in the game, where the board is larger and seen from another place.
 - The buttons go on working as before.
 
-| Where | Finger |
-| --- | --- |
-| Wires | A tap turns the tile |
-| Detonator Lasers | A tap is Cross on that cell. On the rail, beside a detector, the nearest detector goes there, and follows the finger |
-| Deflector | The mirror follows the finger, at the game's own speed |
-| Detonator Rods | Dragging down pulls the rod in front, as far as the finger goes. It slides back when released, as in the game. A tap beside it, or a swipe, turns to the next rod |
-| Menus | The entry under the finger is selected, and chosen when the finger is lifted. BACK and SELECT at the bottom work. The volume follows the finger. Where there is nothing to choose, a tap goes on |
-| Choosing a module | A tap on an arrow, or on the module beside it, goes there; in the middle it opens the module. The bomb can also be dragged |
+The commands of every menu and minigame are in [TOUCH.md](TOUCH.md).
 
 How it is made:
 - `src/game/direct_touch.cpp`. Nothing is measured on the picture: at every touch it reads from the game's memory where the camera and each piece are, and works out which piece is under the finger. Tried with 15, 45 and 65 tiles.
