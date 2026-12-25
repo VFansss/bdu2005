@@ -7,7 +7,7 @@ Everything goes through `build.py`: run it without arguments for a menu, or as `
 - Python 3.11+, Git, CMake 3.24+, Ninja
 - A C++20 compiler: GCC, Clang or MSVC
 - On Linux only: the development packages of X11, Wayland, OpenGL and sound that SDL needs. For Ubuntu they are listed in `.github/actions/setup-build/action.yml`
-- For WebAssembly only: Emscripten (`emsdk`, in `PATH`, `EMSDK`, `~/tools/emsdk` or `~/emsdk`) and Node
+- For WebAssembly only: Emscripten 7.0.1 (`emsdk`, in `PATH`, `EMSDK`, `~/tools/emsdk` or `~/emsdk`) and Node
 - For Android only: a JDK 21, and the Android SDK (in `ANDROID_HOME`, `~/tools/android-sdk` or where Android Studio puts it) with platform 37, NDK 29.0.14206865 and CMake 4.1.2
 
 `py build.py install tools` says what is missing and how to install it.
@@ -44,7 +44,8 @@ To sign the Android release, put `signing.properties` in `~/.bomb2k5-signing/`, 
 | `py build.py run headless [-- <options>]` | Boot your own copy without a window, compiling first. Needs the ISO anywhere in `.references/`; extracts it into `work/disc/`, saves in `work/ms0/`, pictures in `work/frames/`. Options: `--frames n`, `--seconds n`, `--dump-every n`, `--press frame:hex:length`, `--fps 60`, `--seed n`, `--simulated-clock 1`, `--debug 1`, `--jit 0` or `1` (translate the game while it runs: on in WebAssembly and on ARM64, not available elsewhere), `--count-helpers 1` (what the translator leaves to the interpreter) |
 | `py build.py run headless-web [-- <options>]` | The same in WebAssembly, in Node: it measures the web build without a browser. Needs Emscripten and Node |
 | `py build.py run web [--dir <folder>]` | Serve the web build on `http://localhost` (`--port`, `--lan` for other devices). Options in the address: `?threads=0`, `?video=software`, `?rate=60`, `?scale=1`, `?debug`, `?seed=1234` (every bomb the same), `?counter`, `?jit=0` (interpreter only), `?test` (measures in the console) |
-| `py build.py run relay` | The server of Memory Card Sync on this computer, on port 8787 (`--port`). Needs [Bun](https://bun.sh). To use it add `?relay=http://127.0.0.1:8787` to the address of the page. How to publish it: [server/README.md](server/README.md) |
+| `py build.py run dev` | The same through [Vite](https://vite.dev), which reloads the page while you edit `web/` and `config/`. Build the site first: the program itself comes from `dist/web/`. Needs Node.js 20 or later |
+| `py build.py run dev-lan` | `run dev` over HTTPS for phones and other computers, on the network or on Tailscale: the addresses are printed at the start. The certificate is made here, so accept the browser's warning once |
 
 ### Install
 
@@ -105,10 +106,27 @@ No game data is needed to build or test. Only `run headless` needs your own copy
 | `projectName`, `gameTitle`, `discId`, `isoLabel`, `repository` | Texts and links |
 | `donationUrl` | Empty: no donation link |
 | `theme` | A file in `web/themes/`. The present one is described in `DESIGN.md` |
-| `relayUrl` | The published relay. Empty: Memory Card Sync is hidden |
+| `relayUrl` | The address of this game on relay-save-now, the service that joins two devices for Memory Card Sync. Empty: the feature is hidden |
 | `nativeDownloads`, `firefoxNotice`, `mobileNotice` | Show that part or not |
 
+The Windows program is built with the same `relayUrl`: after a change, build all three. To try another service, such as relay-save-now running on this computer, add `?relay=http://127.0.0.1:8787/v1/games/bomb2k5` to the address of the page, or start the program with `--relay` and that address. The service is a project of its own: there is no server here.
+
 The Android app reads the same names, links and `relayUrl`; its theme is `Look.java`, to be changed together with the one of the page. To see a notice without its browser, add `?notice=firefox`, `firefox-mobile` or `mobile` to the address.
+
+## Publishing
+
+| Workflow | When | What it does |
+| --- | --- | --- |
+| `ci.yml` | Every push | Checks, then Windows, Linux, macOS, Android and the page |
+| `deploy-web.yml` | CI passed on `master` | Publishes on GitHub Pages the same page that CI built. In the repository's settings, the source of Pages must be "GitHub Actions" |
+| `release.yml` | A tag `v` + `VERSION` on `master` | Publishes the Windows package and the signed APK, with checksums. Started by hand it only builds them |
+
+The release needs four secrets in the repository. Without them a tag stops, because an APK with another key could not update the installed ones:
+
+| Secret | Value |
+| --- | --- |
+| `BOMB2K5_ANDROID_KEYSTORE_BASE64` | The key file, as base64 |
+| `BOMB2K5_ANDROID_KEYSTORE_PASSWORD`, `BOMB2K5_ANDROID_KEY_ALIAS`, `BOMB2K5_ANDROID_KEY_PASSWORD` | As in `signing.properties` |
 
 ## The PSP runtime
 

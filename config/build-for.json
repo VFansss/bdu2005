@@ -1,4 +1,4 @@
 {
   "testing": ["windows", "linux", "macos"],
-  "release": ["windows"]
+  "release": ["windows", "android"]
 }

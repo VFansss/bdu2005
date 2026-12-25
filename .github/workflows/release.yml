@@ -1,0 +1,163 @@
+name: Release
+
+# A v* tag publishes. A manual run builds the packages for inspection and publishes nothing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check-release:
+    name: Check - Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Legal check (no game data in the repository)
+        run: python build.py check legal
+      - name: Python tests
+        run: python build.py check python
+      - name: Tag matches VERSION and is on master
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python build.py project check-version "$TAG"
+          git merge-base --is-ancestor HEAD origin/master \
+            || { echo "::error::$TAG is not on master"; exit 1; }
+
+  # The two build jobs together make the `release` list of config/build-for.json; a test compares them.
+  build-windows:
+    name: Build - Windows x64
+    needs: check-release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build
+      - name: C++ tests
+        run: python build.py check cpp
+      - name: Package (legal check on its contents, no missing DLLs)
+        run: python build.py build windows
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-windows
+          path: dist/windows/*.zip
+          if-no-files-found: error
+
+  build-android:
+    name: Build - Android ARM64
+    needs: check-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      # Every public APK must carry the same key, or players cannot update without losing their saves.
+      # A tag without the key fails here. A manual run may build an unsigned APK for inspection.
+      - name: Release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BOMB2K5_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            echo "BOMB2K5_ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            echo "::error::Android signing secrets are not set (see BUILDING.md, Android release signing)."
+            exit 1
+          else
+            echo "::warning::No signing secrets: the APK will be unsigned and cannot be installed."
+          fi
+      - name: Package (legal check on its contents, prints the certificate)
+        env:
+          BOMB2K5_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.BOMB2K5_ANDROID_KEYSTORE_PASSWORD }}
+          BOMB2K5_ANDROID_KEY_ALIAS: ${{ secrets.BOMB2K5_ANDROID_KEY_ALIAS }}
+          BOMB2K5_ANDROID_KEY_PASSWORD: ${{ secrets.BOMB2K5_ANDROID_KEY_PASSWORD }}
+        run: python build.py build android
+      - name: Remove the decoded key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-android
+          path: dist/android/*.apk
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish - Release
+    needs: [build-windows, build-android]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # history and tags for the release notes
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          path: packages
+          merge-multiple: true
+      - name: Legal check (no game data in the packages)
+        run: python build.py check legal packages
+      - name: Checksums
+        run: cd packages && sha256sum * > SHA256SUMS.txt
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          flags=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          shopt -s nullglob
+          assets=(packages/*)
+          downloads="https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG"
+          owner="${GITHUB_REPOSITORY%%/*}"
+          repo="${GITHUB_REPOSITORY#*/}"
+          {
+            printf '## Which file should I download?\n\n'
+            printf 'Choose the package for your device from **Assets**. The **Source code** archives are for building from source.\n\n'
+            for file in packages/bomb2k5-*-windows-x64.zip; do
+              printf -- '- **Windows (x64):** [%s](%s/%s). Extract it, start `bomb2k5.exe` and drop your `.iso` on the window.\n' "${file##*/}" "$downloads" "${file##*/}"
+            done
+            for file in packages/bomb2k5-*-android-arm64.apk; do
+              printf -- '- **Android (ARM64):** [%s](%s/%s). Install it and choose your `.iso` in the app.\n' "${file##*/}" "$downloads" "${file##*/}"
+            done
+            printf -- '- **Browser:** play on [GitHub Pages](https://%s.github.io/%s/), nothing to install.\n\n' "$owner" "$repo"
+            printf '**Legal notice:** these files contain no game data and no code translated from the game. You need your own legally obtained copy of *Smart Bomb* (`ULUS-10016`, USA) as an `.iso` file.\n\n'
+          } > notes.md
+
+          # 1. GitHub's auto-generated notes (merged PRs, new contributors, full changelog)
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$RELEASE_TAG" --jq .body >> notes.md
+
+          # 2. Direct commits pushed straight to master/main since the previous release tag
+          direct="$(python build.py project release-notes "$RELEASE_TAG")"
+          if [[ -n "$direct" ]]; then
+            printf '\n\n%s\n' "$direct" >> notes.md
+          fi
+
+          gh release create "$RELEASE_TAG" "${assets[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "$RELEASE_TAG" \
+            --notes-file notes.md \
+            "${flags[@]}"

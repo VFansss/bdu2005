@@ -252,7 +252,7 @@ void BoardTouch::balls(GuestMemory& memory, Pad& pad, std::uint32_t data, bool t
     } else if (finger_ && !pad.finger && down_ <= kTapLength) {  // to the next one, which may be out of the picture
         for (std::uint32_t i = 1; i < count; ++i) {
             const std::uint32_t next = (selected + i) % count;
-            if (!is_shown(memory, at(next))) continue;
+            if (!can_choose(memory, at(next))) continue;
             select(memory, data + kBallSelected, next, at(next));
             return;
         }

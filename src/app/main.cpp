@@ -17,6 +17,10 @@
 #include "screen.hpp"
 #include "session.hpp"
 #include "settings.hpp"
+#ifdef _WIN32
+#include "sync_link.hpp"
+#endif
+#include "sync_screen.hpp"
 #include "system_movie_decoder.hpp"
 #include "version.hpp"
 
@@ -29,6 +33,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -55,8 +60,8 @@ constexpr bool kAlwaysFull = true;  // no windows there
 constexpr bool kAlwaysFull = false;
 #endif
 
-/// Short texts, in the capitals of the game's menus.
-std::vector<bomb2k5::OptionsMenu::Row> option_rows(const Settings& s, const bomb2k5::Screen& screen) {
+/// Short texts, in the capitals of the game's menus. `sync`: after them, the one that opens Memory Card Sync.
+std::vector<bomb2k5::OptionsMenu::Row> option_rows(const Settings& s, const bomb2k5::Screen& screen, bool sync) {
     using bomb2k5::RateMode;
     const auto on_off = [](bool on) { return std::string(on ? "ON" : "OFF"); };
     const bool fixed = screen.max_scale() <= 1;
@@ -70,6 +75,7 @@ std::vector<bomb2k5::OptionsMenu::Row> option_rows(const Settings& s, const bomb
         {"FULL SCREEN " + on_off(s.fullscreen)},
     };
     if (kAlwaysFull) rows.pop_back();
+    if (sync) rows.push_back({"SAVE SYNC"});
     return rows;
 }
 
@@ -96,6 +102,7 @@ struct Options {
     bool simulated_clock = false;  // tests: equal runs, see Session::Config
     bomb2k5::InputScript script;
     fs::path remote;     // file with commands, see remote.hpp
+    std::string relay = BOMB2K5_RELAY_URL;  // of Memory Card Sync; empty: there is none
 };
 
 bool parse(int argc, char** argv, Options& o) {
@@ -128,6 +135,7 @@ bool parse(int argc, char** argv, Options& o) {
         else if (flag == "--scale") o.screen.scale = std::atoi(value);
         else if (flag == "--threads") o.screen.threads = std::atoi(value) != 0;
         else if (flag == "--remote") o.remote = from_utf8(value);
+        else if (flag == "--relay") o.relay = value;
         else if (flag == "--press") { if (!o.script.add(value)) return false; }
         else return false;
     }
@@ -412,6 +420,7 @@ fs::path find_game(SDL_Window* window, const Options& o, const fs::path& data) {
 // ---- main loop ----------------------------------------------------------------------------------
 
 bomb2k5::Audio* g_audio = nullptr;  // the kernel's sink is a plain function
+bool g_start_again = false;         // with the save that has arrived
 
 int play(const Options& o, const fs::path& disc, const fs::path& data) {
     const bool testing = o.frames > 0 || !o.remote.empty();
@@ -443,6 +452,8 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
     bomb2k5::MenuDetector menus;
     std::uint32_t buttons_before = 0;
     std::uint32_t ignored = 0;  // buttons the game must not see until they are released
+    bool finger_ignored = false;  // the same for the click or the finger
+    bool finger_before = false;
     int fps = 0;
     int speed = 100;
     int bombs = 0;  // those whose seed was already shown
@@ -455,8 +466,14 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
     std::optional<bomb2k5::NameKeyboard> keyboard;  // open while the game waits for a name
     bool typed = false;
     bomb2k5::let_player_type(!testing || o.keyboard);
+    std::unique_ptr<bomb2k5::SyncLink> sync_link;
+#ifdef _WIN32
+    sync_link = bomb2k5::make_sync_link(data / "ms0", data, o.relay);
+#endif
+    std::optional<bomb2k5::SyncScreen> sync;  // open: the game stands still
     const auto show_overlay = [&] {
-        if (overlay.update({settings, screen->scale(), screen->max_scale(), fps, speed, session.debug(), bomb2k5::bomb_seed(), keyboard ? &*keyboard : nullptr}))
+        const auto* keys = keyboard ? &*keyboard : sync ? sync->keyboard() : nullptr;
+        if (overlay.update({settings, screen->scale(), screen->max_scale(), fps, speed, session.debug(), bomb2k5::bomb_seed(), keys, sync ? &sync->view() : nullptr}))
             screen->set_overlay(overlay.picture());
     };
     const auto show_menu = [&](bool open) {
@@ -480,8 +497,9 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) running = false;
             if (keyboard) type_name(event, *keyboard, typed);
+            if (sync && sync->keyboard() != nullptr) type_name(event, *sync->keyboard(), typed);
             if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
-                if (event.key.scancode == SDL_SCANCODE_F1 && !keyboard && !overlay.is_open()) {
+                if (event.key.scancode == SDL_SCANCODE_F1 && !keyboard && !sync && !overlay.is_open()) {
                     show_menu(true);
                     continue;
                 }
@@ -492,7 +510,9 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
                     continue;
                 }
                 if (event.key.scancode == SDL_SCANCODE_F10) session.skip_module();
-                if (event.key.scancode == SDL_SCANCODE_ESCAPE && !overlay.is_open() && !keyboard) {
+                if (event.key.scancode == SDL_SCANCODE_ESCAPE && sync) {
+                    if (sync->keyboard() == nullptr) sync->back();
+                } else if (event.key.scancode == SDL_SCANCODE_ESCAPE && !overlay.is_open() && !keyboard) {
                     if (settings.fullscreen) {
                         settings.fullscreen = false;
                         apply();
@@ -501,7 +521,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
                     }
                 }
             }
-            if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK && !overlay.is_open() && !keyboard) {
+            if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && event.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK && !overlay.is_open() && !keyboard && !sync) {
                 show_menu(true);
                 continue;
             }
@@ -520,7 +540,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
                 gamepad = nullptr;
             }
         }
-        bomb2k5::Pad pad = testing ? o.script.at(frame) : read_input(gamepad, keyboard.has_value());
+        bomb2k5::Pad pad = testing ? o.script.at(frame) : read_input(gamepad, keyboard.has_value() || (sync && sync->keyboard() != nullptr));
         finger.add_to(pad);
 #ifdef __ANDROID__
         if (pad.buttons != 0 || std::abs(pad.x - 128) > 40 || std::abs(pad.y - 128) > 40) bomb2k5::android::physical_input();
@@ -543,7 +563,39 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             if (!remote.next(pad)) break;
             next += Clock::now() - asked;  // the wait for a command is not the game's fault
         }
-        if (overlay.is_open()) {
+        finger_ignored = finger_ignored && pad.finger;
+        if (finger_ignored) pad.finger = false;
+        if (overlay.is_open() && pad.finger && !finger_before) {
+            if (overlay.tap(static_cast<float>(pad.finger_x), static_cast<float>(pad.finger_y), settings, screen->max_scale())) apply();
+            if (!overlay.is_open()) {
+                show_menu(false);
+                pad.finger = false;
+                finger_ignored = true;
+            }
+        }
+        finger_before = pad.finger;
+        if (sync) {
+            const bool writing = sync->keyboard() != nullptr;
+            sync->update(pad);
+            if (!writing && sync->keyboard() != nullptr) {
+                typed = false;
+                SDL_StartTextInput(window);
+            } else if (writing && sync->keyboard() == nullptr) {
+                SDL_StopTextInput(window);
+            }
+            if (sync->closed()) {
+                if (sync->save_changed()) {  // the game still has the old one, and would write it again
+                    g_start_again = true;
+                    break;
+                }
+                sync.reset();
+                audio.set_paused(false);
+                ignored = ~0u;
+                pad.finger = false;
+                finger_ignored = true;
+            }
+        }
+        if (overlay.is_open() || sync) {
             show_overlay();
             screen->present();
             SDL_Delay(16);
@@ -574,6 +626,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
                 keyboard.reset();
                 SDL_StopTextInput(window);
                 ignored = ~0u;  // the button that closed it is not for the game
+                finger_ignored = true;
             }
         }
 #endif
@@ -591,9 +644,20 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
         buttons_before = pad.buttons;
         ignored &= pad.buttons;
         pad.buttons &= ~ignored;
-        if (const auto change = options.update(session.runtime().memory(), pad.buttons, option_rows(settings, *screen));
-            change && settings.change(kOptionRows.at(change->row), change->by, screen->max_scale()))
-            apply();
+        const auto rows = option_rows(settings, *screen, sync_link != nullptr);
+        if (const auto change = options.update(session.runtime().memory(), pad.buttons, rows)) {
+            if (sync_link != nullptr && change->row + 1 == rows.size()) {
+                if (session.debug()) {
+                    overlay.say("The saves of debug mode cannot be synced", 240);
+                } else if (change->by > 0) {
+                    sync.emplace(*sync_link);
+                    audio.set_paused(true);
+                    continue;
+                }
+            } else if (settings.change(kOptionRows.at(change->row), change->by, screen->max_scale())) {
+                apply();
+            }
+        }
         session.set_pad(pad);
 
         const auto began = Clock::now();
@@ -674,11 +738,12 @@ int main(int argc, char** argv) {
 #ifdef __ANDROID__
     bomb2k5::android::log_to_system();
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");  // HOLD MENU leaves the game, never a swipe
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");  // also when the phone keeps its screen upright: without it SDL replaces what the manifest asks
 #endif
     std::cout << "bomb2k5 " << bomb2k5::version() << std::endl;
     Options options;
     if (!parse(argc, argv, options)) {
-        std::cerr << "usage: bomb2k5 [game.iso] [--data folder] [--scale n] [--software] [--fps auto|30|60] [--seed n] [--jit 0|1] [--debug]\n"
+        std::cerr << "usage: bomb2k5 [game.iso] [--data folder] [--scale n] [--software] [--fps auto|30|60] [--seed n] [--jit 0|1] [--debug] [--relay url]\n"
                      "tests: --frames n [--hidden] [--fast] [--ask-name] [--simulated-clock] [--disc folder] [--dump prefix] [--dump-every n] [--press frame:hex:length] [--remote file] [--threads 0]\n";
         return 2;
     }
@@ -698,5 +763,8 @@ int main(int argc, char** argv) {
         show_error(nullptr, e.what());
     }
     SDL_Quit();
+#ifdef _WIN32
+    if (g_start_again && !g_silent) (void)bomb2k5::start_again(L" --skip-intro");  // the player has just seen the intro
+#endif
     return result;
 }

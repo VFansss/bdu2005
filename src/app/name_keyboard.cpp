@@ -34,12 +34,13 @@ constexpr std::size_t wide_at(int column) {
 
 }  // namespace
 
-NameKeyboard::NameKeyboard(std::string text, std::size_t limit) : text_(std::move(text)), limit_(limit), shift_(text_.empty()) {}
+NameKeyboard::NameKeyboard(std::string text, std::size_t limit, Kind kind)
+    : text_(std::move(text)), limit_(limit), kind_(kind), shift_(text_.empty() || kind == Kind::kCode) {}
 
 void NameKeyboard::type(char letter) {
     if (!can_write(letter) || text_.size() >= limit_) return;
-    text_ += letter;
-    shift_ = false;
+    text_ += kind_ == Kind::kCode ? static_cast<char>(std::toupper(static_cast<unsigned char>(letter))) : letter;
+    if (kind_ != Kind::kCode) shift_ = false;
 }
 
 void NameKeyboard::erase() {
@@ -67,7 +68,7 @@ void NameKeyboard::press(int row, int column) {
         return;
     }
     switch (wide_at(column)) {
-        case kShift: shift_ = !shift_; break;
+        case kShift: shift_ = !shift_ || kind_ == Kind::kCode; break;
         case kSpace: type(' '); break;
         case kErase: erase(); break;
         default: done(); break;
@@ -96,7 +97,7 @@ void NameKeyboard::update(const Pad& pad) {
     if ((go & button::kDown) != 0) move(0, 1);
     if ((pressed & button::kSquare) != 0) erase();
     if ((pressed & button::kTriangle) != 0) type(' ');
-    if ((pressed & (button::kL | button::kR)) != 0) shift_ = !shift_;
+    if ((pressed & (button::kL | button::kR)) != 0) shift_ = !shift_ || kind_ == Kind::kCode;
     if ((pressed & button::kCross) != 0) pick();
     if ((pressed & button::kStart) != 0) done();
     if ((pressed & button::kCircle) != 0) cancel();

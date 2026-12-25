@@ -144,6 +144,8 @@ Play the entire game with **touch or mouse** (direct screen interaction + automa
 | **Windows** | Local `ms0/PSP/SAVEDATA/ULUS10016/` in the app data folder |
 | **Android** | Private app storage, with profile progress and ZIP backup/restore built into the launcher (and accessible via Android's **Files** app) |
 
+**Memory Card Sync** moves the save between any two of them without files: open it on both (the *E2EE Sync* tab on the page, *Sync with another device* in the Android app, `SAVE SYNC` in the game's OPTIONS menu on Windows), write the code of one on the other, and compare the number shown on both. The save is encrypted from device to device, and the save it replaces is kept beside it.
+
 The complete binary format and checksum details are documented in [`docs/SAVEDATA.md`](docs/SAVEDATA.md).
 
 ---

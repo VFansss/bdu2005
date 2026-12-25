@@ -27,7 +27,7 @@ The game runs on an open-source PSP runtime, on the player's own copy. The site 
 
 ## Capabilities and Constraints
 
-- Memory Card Sync is wanted, encrypted end to end, through a small relay that the owner deploys. Until a relay address is configured, the tab is hidden.
+- Memory Card Sync is wanted on every version, encrypted end to end, through relay-save-now, the service shared by the owner's projects. Without its address the tab is hidden.
 - Plain HTML, CSS and JavaScript. No framework, no web fonts, no requests to other sites except the relay when the player uses it.
 - **No game imagery** on the portal: no screenshots, sprites or logos. Icons and drawings are original.
 - English only.

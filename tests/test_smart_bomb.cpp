@@ -269,11 +269,19 @@ void test_board_touch(psprecomp::Runtime& rt) {
     check(frame(true, 0.3F, 0).x > 140 && frame(true, 0.3F, 0).x < 180 && frame(true, 0.6F, 0).x > 180, "the board leans as much as the finger moves");
     for (int i = 0; i < 5; ++i) check(frame(false).buttons == 0, "and the ball stays taken");
     check(tap(-2, 2, ball) == Buttons{0x4000} && memory.load8(kData + 0xE8) == 0, "a tap puts it down");
-    for (std::uint32_t i = 0; i < 2; ++i) memory.store8(kNodes + i * 0x1000 + 0x80, 1);
+    const auto ball_at = [&](std::uint32_t i) { return memory.load32(kData + 0x30 + i * 0x20); };
+    for (std::uint32_t i = 0; i < 2; ++i) {
+        memory.store8(kNodes + i * 0x1000 + 0x4AC, 1);
+        memory.store8(ball_at(i) + 0x80, 1);
+        memory.store8(kNodes + i * 0x1000 + 0x80, 0);  // says nothing: some balls have 0 there
+    }
     check(tap(-4, 3, ball) == Buttons{0x20} && memory.load32(kData + 0xE4) == 0, "beside the balls, a tap goes to the next one");
     check(tap(-4, 3, ball) == Buttons{0x20} && memory.load32(kData + 0xE4) == 1, "and around");
-    memory.store8(kNodes + 0x80, 0);
-    check(tap(-4, 3, ball).empty(), "but not to one that is gone");
+    memory.store8(kNodes + 0x4AC, 0);
+    check(tap(-4, 3, ball).empty(), "but not to one that the game does not let choose");
+    memory.store8(kNodes + 0x4AC, 1);
+    memory.store8(ball_at(0) + 0x80, 0);
+    check(tap(-4, 3, ball).empty(), "nor to one that is gone");
     std::uint32_t pressed = 0;
     for (int i = 0; i < 12; ++i) {
         const std::uint32_t now = frame(true, -4 + std::min(static_cast<float>(i) * 0.1F, 0.5F), 3).buttons;

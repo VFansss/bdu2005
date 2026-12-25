@@ -29,9 +29,10 @@ Criteria:
 | --- | --- | --- |
 | Frame rate | Automatic, 30 FPS (as on PSP), 60 FPS. At first 60 on Windows and Android, Automatic on the web | Windows, web, Android |
 | Skip intro | On, off (as on PSP, at first). From the next start | Windows, web, Android |
-| FPS counter | On, off | Windows, web |
+| FPS counter | Off at first: who plays wants to play (owner). On Android it also shows the state of the JIT, which works either way | Windows, web, Android |
 | Resolution | Automatic, x1, x2, x3, x4, **always with the resulting size**: 480 x 272, 960 x 544, 1440 x 816, 1920 x 1088 | Windows, web |
 | Full screen | On, off | Windows, web |
+| Save sync | Opens Memory Card Sync, see below | Windows |
 | JIT | On, off | Web, Android |
 | Debug mode | See below | Web: checkbox. Android: switch on the first screen. Windows: Konami code |
 
@@ -39,7 +40,7 @@ How it is made:
 - Game menu: when OPTIONS opens, `src/game/options_menu.cpp` adds copies of the HIGH SCORES entry to the game's list, with our texts. The game draws them, moves the selection and fades them; only Cross, left and right on our entries are kept from it. The size of the resolution is a second line that cannot be selected.
 - Skip intro gives the game no movie decoder: it then goes past its movie files, which it plays only at the start, and shows only its loading picture. The scenes between bombs stay. `--skip-intro` does the same for one run on Windows.
 - The list starts a little higher and further left than in the original, to make room.
-- F1 opens the same options over the paused game, also inside a bomb (`src/app/overlay.cpp`). F11 or Alt+Enter switch full screen. Choices are kept in `settings.txt` beside the saves (`src/app/settings.cpp`).
+- F1 opens the same options over the paused game, also inside a bomb (`src/app/overlay.cpp`). A click changes a row, and its `<` goes back; the click that closes a menu is not passed to the game. F11 or Alt+Enter switch full screen. Choices are kept in `settings.txt` beside the saves (`src/app/settings.cpp`).
 - Web: `web/index.html` and `web/app.js`. Options change while the game runs.
 - Automatic frame rate uses 60, and goes back to a steady 30 when 60 comes out uneven (`src/game/frame_rate.cpp`).
 - Without a 3D card the resolution stays 480 x 272, and the menu says so.
@@ -81,13 +82,13 @@ Criteria:
 - A file says what each minigame shows.
 - Using real buttons (gamepad or keyboard) hides them all. On Android HOLD MENU and the frame rate stay. A touch anywhere else brings them back.
 - Only where the picture itself can be touched (menus, the choice of a module, and the minigames of "Touching the game"), four taps on it, or a finger that stays on it for about two seconds, without using a button in between, make them fade away. Then a gamepad at the top left brings them back for good, and START is one button with HOLD MENU at the top right, "START - HOLD MENU": a tap is START, holding it opens the menu. With the other buttons on the screen the two are apart. In the other minigames the buttons come back by themselves, and go away again after them. So the player also learns which minigames can be touched.
-- The game remembers if the buttons were away, and starts again like that. Using real buttons does not change it.
+- The first time the buttons are away already: touching the picture is the natural way to play (owner). Then the game remembers if they were away, and starts again like that. Using real buttons does not change it.
 - Some buttons stay also when the others are away: DEFUSE in debug mode, and the four that Audio Pulse is played with.
 - The frame rate at the top does not stop a finger: what is under it can be touched.
 - While the robot of Robot moves there is a CANCEL button in the middle, which is Triangle, also when the others are away.
 - Evasion and Balls also show the stick, which is easier than the D-pad there: Balls leans the board as much as the stick is moved.
 - In the movies at the start, and in the scenes that the game draws between bombs, there is only SKIP, in the place of START, where it covers nothing. It is Start, which skips them on the PSP too. At the start one SKIP is enough for all the movies, and nothing is shown over the picture until the main menu.
-- Android: the frame rate and the amount of translated code are at the top, as in hell2k. `JIT 33236b` counts the pieces translated so far, not how full the memory is; `×2` after it says that the memory was full once and translation began again. FPS COUNTER in the OPTIONS menu hides them.
+- Android: with FPS COUNTER on, the frame rate and the amount of translated code are at the top, as in hell2k. `JIT 33236b` counts the pieces translated so far, not how full the memory is; `×2` after it says that the memory was full once and translation began again.
 
 How it is made:
 - `config/controls.json`: `always`, `menus` (also pauses), `scenes`, `touch` (where they may hide), `kept` (those that stay), `cancel` and `minigames`, by the names of `src/game/minigames.hpp`. The first list comes from the texts of the game's own tutorials. It is in the APK and beside the page.
@@ -117,13 +118,14 @@ How it is made:
 - Tried with a simulated finger on the first puzzle of Special for each, and on a later and larger one for Mirrors, Balls, Robot, Train, Maze Chase and Pulleys.
 - A detector is selected with L and moved with the D-pad, five places on each rail.
 - Menus: `src/game/menu_touch.cpp` reads the entries, where they are, which are grey and which lies beside which, and presses the directions of the shortest way, then Cross. A tap while a menu appears waits for it. On the bomb, up to three steps wait, because the game ignores the buttons while it turns.
+- Android: the game is always on its side, also when the phone does not turn its screen by itself.
 - The rods: a finger that stays a tenth of a second in the middle of the picture holds the stick down; before that it may still be a swipe.
 - The stick under the finger is drawn by the page and by the Android app, from `Session::finger_stick`.
 - A tap outside the board does nothing.
 - To test it without a touch screen, the text commands `touch` and `drag` of `--remote` send SDL's touch events to the Windows program.
 
 ## Web portal
-**Status: done.** The relay for the sync is not published yet, so the page hides it.
+**Status: done.**
 
 Criteria:
 - The same structure and level of detail as the pages of hell2k and smashset-forever. The user experience is not invented here: it follows hell2k's `docs/WEB_PORTAL.md`.
@@ -188,18 +190,24 @@ How it is made:
 - `tests/test_web_storage.py` reads the scripts of the site, hell2k's included, and refuses a name without the prefix or a way to reach the data of others. It also tries the request granted, refused, missing and failing.
 
 ## Memory Card Sync
-**Status: ready, waiting for the relay to be published** (`server/README.md`).
+**Status: done on web, Windows and Android.** The owner tried it on 2026-12-25 and it works well. Not in the Linux and macOS programs.
 
 Criteria:
 - Two devices exchange the save with a code of six characters, then find each other again by themselves.
-- The save is encrypted from device to device. The relay cannot read it and does not store it.
-- Without a published relay nothing about it is visible.
+- Any version with any other: web, Windows, Android.
+- The save is encrypted from device to device. The service in the middle cannot read it and does not store it.
+- Before a save is replaced, the screen says which profiles would be lost. The old save stays beside the new one as `.bak`.
+- On Windows it is the entry `SAVE SYNC` in the game's OPTIONS menu, and works with buttons, keyboard, mouse and touch.
+- Without an address in `relayUrl` nothing about it is visible.
 - Never the saves of debug mode.
 
 How it is made:
-- hell2k's own script and server. `patches/0011` lets another game say where its save is, how to read it and how to draw it; the encryption labels have the name of the project, so two games never mix.
+- The service is [relay-save-now](https://github.com/VFansss/relay-save-now), shared by all the owner's projects. This repository has only the address, once, in `config/web-portal.json`; `tests/test_relay.py` guards that.
+- The page uses hell2k's own script. `patches/0011` lets another game say where its save is, how to read it and how to draw it; the encryption labels have the name of the project, so two games never mix.
 - The Android app has the same sync, with hell2k's Java engine. Checked on a computer against the page, in both directions.
-- Checked with two browsers and the relay on one computer: the same check code on both, the save received, kept after the reload, and loaded by the game.
+- Windows has hell2k's C++ engine, opened to other games by `patches/0016`. `src/game/save_summary.cpp` reads the profiles, `src/app/sync_screen.cpp` is the behaviour of the screen without network or window, `src/app/sync_link.cpp` joins it to the engine, and `overlay.cpp` draws it. `tests/test_sync.cpp` tries the screen with a pretended device.
+- The game stands still while the screen is open. After a save has arrived the Windows program starts itself again, because the game keeps the old save in memory and would write it back.
+- Checked with the published service, page and Windows, in both directions: the same number on both, the warning about the lost profile, the save received and loaded by the game, the old one kept, the restart, and a second connection without a code.
 
 ## Debug mode
 **Status: done** on Windows and web.
