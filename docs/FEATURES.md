@@ -154,6 +154,31 @@ How it is made:
 - Sync and Files app are hell2k's, taken from the submodule while building. `patches/0012` moves what concerns one game into four classes, and ours are in `android/app/src/main/java/org/hell2k/app/`.
 - `tests/test_android_saves.py` checks that app and page read the same save in the same way.
 
+## Data kept in the browser
+**Status: done.** Not tried in Safari or on a phone.
+
+All sites of one owner on `github.io` are one origin for the browser: they share storage, its limit and the permission to keep it.
+
+Criteria:
+- Every name begins with the project's: `bomb2k5-` for keys, files and caches, `/bomb2k5/` for the folders of the saves, whose path is also the name of their database. Page, program and sync use the same folder. A name that changes hides the saves already there: ask the owner first whether to move them.
+- The page asks the browser not to delete its data by itself: on Play, after an import, after a save received by the sync. Never while loading, once per visit, and the game starts whatever the answer is.
+- The Memory Card says whether the data is protected, and that clearing the site's data deletes the saves anyway.
+- The ISO is kept only if the player ticks the box, which shows how much space it takes. A button removes it and leaves the saves.
+- Nothing ever deletes everything: not `localStorage.clear()`, not all databases or caches.
+
+| Name | Where | What |
+| --- | --- | --- |
+| `/bomb2k5/ms0`, `/bomb2k5/ms0_debug` | IndexedDB | Saves, and those of debug mode |
+| `bomb2k5-disc.iso` | Private files (OPFS) | The ISO, if the player asks |
+| `bomb2k5-settings` | localStorage | Options |
+| `bomb2k5-mc-peers-v1`, `bomb2k5-mc-device-name` | localStorage | Devices of Memory Card Sync |
+| `bomb2k5-notice-dismissed`, `bomb2k5-storage-asked` | sessionStorage | This visit: notice closed, request made |
+
+How it is made:
+- `web/storage.js`, adapted from hell2k's. `patches/0015` lets the sync tell the page that a save has arrived.
+- The service worker only adds headers and keeps no cache.
+- `tests/test_web_storage.py` reads the scripts of the site, hell2k's included, and refuses a name without the prefix or a way to reach the data of others. It also tries the request granted, refused, missing and failing.
+
 ## Memory Card Sync
 **Status: ready, waiting for the relay to be published** (`server/README.md`).
 

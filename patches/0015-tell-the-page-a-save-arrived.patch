@@ -1,0 +1,22 @@
+diff --git a/web/scripts/memory_card.js b/web/scripts/memory_card.js
+index 74a1f32..3a45fb0 100644
+--- a/web/scripts/memory_card.js
++++ b/web/scripts/memory_card.js
+@@ -7,7 +7,8 @@
+   // Another game sets this object before the script loads. Without it, everything stays as for hell2k.
+   // name: prefix of stored keys and of the encryption labels; saveDir, saveFile, relayUrl;
+   // parser: { summarizeSave, sha256Hex }; computeDelta(local, remote) -> { isPureUpgrade, regressions };
+-  // renderCard(element, title, summary, delta); describeBackup(summary) -> text.
++  // renderCard(element, title, summary, delta); describeBackup(summary) -> text;
++  // onSaveReceived(), optional: a save from another device is now stored here.
+   var CONFIG = root.Hell2kMemoryCardConfig || {};
+   var NAME = CONFIG.name || "hell2k";
+   var SLOT_DIR = CONFIG.saveDir || "/game/ms0/PSP/SAVEDATA/ULUS10172DATA00";
+@@ -693,6 +694,7 @@
+     var actualSha = await saveParser().sha256Hex(raw);
+     if (expectedSha && actualSha !== expectedSha) throw new Error("Save integrity check failed (SHA-256 mismatch)");
+     var summary = await writeLocalSave(raw);
++    if (CONFIG.onSaveReceived) CONFIG.onSaveReceived();
+     await this.sendEncrypted({ kind: "save_ack", ok: true, sha256: summary.sha256 });
+     if (this.role === "host") this.sendRelay({ r: "note", kind: "mc_transfer" });
+     this.emit("transferComplete", { direction: "received", summary: summary });

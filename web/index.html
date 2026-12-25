@@ -141,8 +141,8 @@
                 <span id="iso-status" class="dropzone-sub" role="status" aria-live="polite">Nothing selected yet.</span>
               </div>
               <label class="check">
-                <input id="remember" type="checkbox" checked>
-                <span>Remember this ISO for next time</span>
+                <input id="remember" type="checkbox" autocomplete="off">
+                <span>Remember this ISO for next time (takes <span id="iso-size">114 MB</span> in this browser)</span>
               </label>
             </li>
             <li class="step" id="step-play">
@@ -276,6 +276,7 @@
           <div class="mc-card-head"><b>Browser Memory Card</b></div>
           <div class="mc-none">Loading savedata from browser storage…</div>
         </div>
+        <p id="storage-status" class="storage-status" role="status"></p>
       </div>
 
       <div id="panel-sync" data-feature="memory-card-sync" class="tab-panel" role="tabpanel" aria-labelledby="tab-sync" hidden>
@@ -559,6 +560,7 @@
 </div>
 
 <script src="video.js"></script>
+<script src="storage.js"></script>
 <script src="saves.js"></script>
 <script src="memory_card.js"></script>
 <script src="app.js"></script>

@@ -21,6 +21,7 @@ Broad next steps and problems found along the way. One line each, with enough co
 
 ## Known problems
 
+- `server/README.md` says to try the sync with `?relay=` in the address, but while `relayUrl` is empty the page turns the sync off and ignores it. Until then, set `data-memory-card-sync="true"` in a copy of the built page.
 - Web: while one long frame loads a level, new code waits in the interpreter, because the browser hands over compiled modules only between frames. ARM64 translates during the frame too.
 - The web build shows a warning of hell2k's own `kernel.cpp` (`is_steady` unused) when that file is compiled again.
 - Movies are skipped on Linux and macOS, and in browsers without H.264: `src/app/system_movie_decoder.cpp` knows only Windows. Android has MediaCodec, macOS VideoToolbox.

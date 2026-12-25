@@ -225,4 +225,5 @@ if (typeof window !== "undefined") window.Hell2kMemoryCardConfig = {
   computeDelta: Saves.computeDelta,
   renderCard: Saves.renderCard,
   describeBackup: Saves.describe,
+  onSaveReceived: () => window.PageStorage.protect(),
 };

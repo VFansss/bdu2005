@@ -123,6 +123,7 @@ async function findCopy() {
 }
 
 const megabytes = (file) => `${Math.round(file.size / (1 << 20))} MB`;
+const usualSize = $("iso-size").textContent;
 function choose(file, copy = false) {
   if (state !== "setup" && state !== "ready") return;
   chosen = file;
@@ -133,6 +134,7 @@ function choose(file, copy = false) {
   $("step-drop").classList.toggle("is-done", !!file);
   $("dropzone").classList.toggle("has-file", !!file);
   $("iso-status").textContent = file ? `${file.name} (${megabytes(file)})` : "Nothing selected yet.";
+  $("iso-size").textContent = file ? megabytes(file) : usualSize;
   $("ready-archive").textContent = copy ? `Your ISO (${megabytes(file)}) is kept in this browser` : "";
   show(copy ? "Ready to play" : file ? "ISO selected. Press Play." : "Select your ISO to play");
 }
@@ -148,7 +150,9 @@ for (const type of ["dragenter", "dragover", "dragleave", "drop"]) {
   });
 }
 $("btn-clear-iso").addEventListener("click", async () => {
-  try { await (await storage()).removeEntry(ISO_COPY); } catch { /* already gone */ }
+  try { await (await storage()).removeEntry(ISO_COPY); } catch (e) {
+    if (e.name !== "NotFoundError") { note(`The ISO could not be removed: ${e.message}`); return; }
+  }
   choose(null);
   note("The ISO was removed. Your saves are still here.");
 });
@@ -161,6 +165,7 @@ function fixedSeed() {
 
 $("btn-start").addEventListener("click", async () => {
   if (!chosen) return;
+  PageStorage.protect();  // not awaited: the game starts whatever the answer is
   startSound();  // browsers allow sound only after a click
   if ($("start-fullscreen").checked && !fullScreen) toggleFullScreen();
   $("btn-start").disabled = $("btn-clear-iso").disabled = true;
@@ -175,7 +180,7 @@ $("btn-start").addEventListener("click", async () => {
     return;
   }
   if (!fromCopy && $("remember").checked)
-    keepCopy(chosen).catch((e) => log(`[page] no copy of the ISO kept: ${e.message}`));
+    keepCopy(chosen).catch((e) => { log(`[page] no copy of the ISO kept: ${e.message}`); note("The browser could not keep the ISO: choose it again next time."); });
   debugging = $("debug").checked;
   setState("running");
   show("Running");
@@ -504,7 +509,7 @@ compact.addEventListener("change", orderSections);
 $("copy-diag").addEventListener("click", async () => {
   const report = [
     "=== bomb2k5 diagnostics ===", `Version: ${$("version-badge").textContent}`, `Browser: ${navigator.userAgent}`,
-    `Isolated: ${window.crossOriginIsolated}`, `Status: ${$("status").textContent}`, `Speed: ${$("fps").textContent}`,
+    `Isolated: ${window.crossOriginIsolated}`, `Storage: ${PageStorage.state()}`, `Status: ${$("status").textContent}`, `Speed: ${$("fps").textContent}`,
     `Options: ${JSON.stringify(settings)}`, "--- recent log ---", ...$("log").textContent.trim().split("\n").slice(-80),
   ].join("\n");
   try { await navigator.clipboard.writeText(report); note("Diagnostics copied to the clipboard."); }
@@ -692,6 +697,7 @@ $("import-file").addEventListener("change", async (event) => {
     FS.mkdirTree(folder);
     for (const [name, bytes] of files) FS.writeFile(`${folder}/${name}`, bytes);
     if (!await storeSaves()) return;
+    PageStorage.protect();
     if (state === "running") location.reload();  // the running game would write its own save over this one
     else note("Saves imported.");
   } catch (e) {
@@ -707,6 +713,8 @@ function updateSaveSync() {
   $("save-sync-debug-note").textContent = $("debug").checked ? "Sync is not available in debug mode." : "Reload the page to sync after using debug mode.";
 }
 window.hell2kSaveSyncAllowed = () => !debugging && !$("debug").checked;
+
+PageStorage.refresh();
 
 // ---- start ---------------------------------------------------------------------------------------
 
