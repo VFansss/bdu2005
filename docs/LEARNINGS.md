@@ -134,6 +134,13 @@ In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran 
 - **Reusable.** To try a whole game quickly, decode the save first. A save with everything open, signed again, opened all 35 levels in about half an hour, several at a time, and the game accepting it proves that the format is understood.
 - **Reusable.** Do not name fields by their order. The list of names next to the code (`unlocked_story_02`) had the right order and the wrong names; only the hash showed that they are `_STORY02`.
 
+### Storage shared by all the sites of one owner [Important] [Reusable]
+- `owner.github.io/a/` and `owner.github.io/b/` are one origin: same localStorage, databases, private files, caches and limit. One `localStorage.clear()` in a project deletes the settings of all of them. A test that reads the scripts and accepts only known names costs little.
+- An IDBFS mount has its path as the name of the database: `/ms0` or `/saves` collides with the next Emscripten project.
+- `navigator.storage.persist()` stops only the browser's own cleaning. Edge refuses it in silence on a new profile; Firefox asks the player, and the promise waits as long as they do: never await it before starting something.
+- Firefox brings back the ticks of checkboxes after a reload. A box that must begin empty needs `autocomplete="off"`.
+- To test the answers: in Firefox the preferences `dom.storageManager.prompt.testing` and `dom.storageManager.prompt.testing.allow`; in Chromium `Browser.grantPermissions` with `durableStorage`, after which `persisted()` is already true.
+
 ### Tools
 - **Reusable.** On Windows, `git diff` with `core.autocrlf=false` on a CRLF checkout marks every file as changed. When generating patches keep the user's setting.
 

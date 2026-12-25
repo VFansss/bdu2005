@@ -160,3 +160,8 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 
 ### Christmas: a clearer name
 - The project is now called bomb2k5. BDU was a nice quote from the game, but nobody would have understood it. Nothing was published yet, so it cost little: the code, the page, the app and the repository all changed name. For a phone it is another app, so saves made with the old one must be exported first.
+
+### Christmas night, later: whose data is it?
+- All the owner's pages on GitHub share one storage in the browser. Every name here already began with `bomb2k5`, so no save had to move. What was missing: a request to the browser to keep them, and a test that guards the names.
+- The ISO is no longer kept unless the player asks: 114 MB taken from every other page was not a choice to make for them.
+- Tried in Edge and Firefox with the real game, next to invented data of another site, which survived. My first test of the request was wrong because my pretend browser forgot its own answer.

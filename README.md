@@ -18,7 +18,7 @@ bomb2k5 contains no game files. It needs your own copy of the game, USA edition 
 
 ## Playing
 
-On Windows start `bomb2k5.exe` and drop your ISO on the window. In the browser choose the ISO on the page. The copy and the saves stay on your computer. The page shows the progress of your three profiles, and keeps a copy of them in a ZIP file when you ask.
+On Windows start `bomb2k5.exe` and drop your ISO on the window. In the browser choose the ISO on the page. The copy and the saves stay on your computer. The page shows the progress of your three profiles, and keeps a copy of them in a ZIP file when you ask. It also asks the browser not to delete them by itself, and shows the answer; clearing the site's data still deletes them. Tick the box to keep the ISO in the browser too (114 MB) and start at once next time.
 
 | PSP | Keyboard |
 | --- | --- |
