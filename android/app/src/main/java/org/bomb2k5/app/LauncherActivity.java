@@ -377,7 +377,7 @@ public final class LauncherActivity extends Activity {
         toggle(group, R.string.intro, R.string.intro_info, game.get("skip_intro", "0").equals("1"),
                 (view, on) -> written(game.set("skip_intro", on ? "1" : "0")));
         group = group(column, R.string.group_runtime);
-        toggle(group, R.string.fps, R.string.fps_info, game.get("fps_counter", "1").equals("1"),
+        toggle(group, R.string.fps, R.string.fps_info, game.get("fps_counter", "0").equals("1"),
                 (view, on) -> written(game.set("fps_counter", on ? "1" : "0")));
         toggle(group, R.string.jit, R.string.jit_info, settings.getBoolean("jit", true),
                 (view, on) -> settings.edit().putBoolean("jit", on).apply());

@@ -347,7 +347,7 @@ function showDebug() {
   $("debug-message").textContent = debugging && !$("debug").checked ? "Reload the page to leave debug mode." : "";
   updateSaveSync();
 }
-option("counter", true, showCounter);
+option("counter", false, showCounter);
 option("jit", true, () => Module._bomb_jit?.($("jit").checked));
 option("skip-intro", false, () => {});  // read when the game starts
 option("debug", false, () => {

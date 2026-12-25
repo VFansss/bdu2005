@@ -29,7 +29,7 @@ Criteria:
 | --- | --- | --- |
 | Frame rate | Automatic, 30 FPS (as on PSP), 60 FPS. At first 60 on Windows and Android, Automatic on the web | Windows, web, Android |
 | Skip intro | On, off (as on PSP, at first). From the next start | Windows, web, Android |
-| FPS counter | On, off | Windows, web |
+| FPS counter | Off at first: who plays wants to play (owner). On Android it also shows the state of the JIT, which works either way | Windows, web, Android |
 | Resolution | Automatic, x1, x2, x3, x4, **always with the resulting size**: 480 x 272, 960 x 544, 1440 x 816, 1920 x 1088 | Windows, web |
 | Full screen | On, off | Windows, web |
 | Save sync | Opens Memory Card Sync, see below | Windows |
@@ -88,7 +88,7 @@ Criteria:
 - While the robot of Robot moves there is a CANCEL button in the middle, which is Triangle, also when the others are away.
 - Evasion and Balls also show the stick, which is easier than the D-pad there: Balls leans the board as much as the stick is moved.
 - In the movies at the start, and in the scenes that the game draws between bombs, there is only SKIP, in the place of START, where it covers nothing. It is Start, which skips them on the PSP too. At the start one SKIP is enough for all the movies, and nothing is shown over the picture until the main menu.
-- Android: the frame rate and the amount of translated code are at the top, as in hell2k. `JIT 33236b` counts the pieces translated so far, not how full the memory is; `×2` after it says that the memory was full once and translation began again. FPS COUNTER in the OPTIONS menu hides them.
+- Android: with FPS COUNTER on, the frame rate and the amount of translated code are at the top, as in hell2k. `JIT 33236b` counts the pieces translated so far, not how full the memory is; `×2` after it says that the memory was full once and translation began again.
 
 How it is made:
 - `config/controls.json`: `always`, `menus` (also pauses), `scenes`, `touch` (where they may hide), `kept` (those that stay), `cancel` and `minigames`, by the names of `src/game/minigames.hpp`. The first list comes from the texts of the game's own tutorials. It is in the APK and beside the page.

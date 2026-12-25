@@ -13,11 +13,7 @@ namespace bomb2k5 {
 struct Settings {
     RateMode rate = RateMode::k60;
     int scale = 0;  // internal resolution in PSP screens; 0: as sharp as the window needs
-#ifdef __ANDROID__
-    bool show_fps = true;
-#else
-    bool show_fps = false;
-#endif
+    bool show_fps = false;  // on Android with the state of the JIT
     bool fullscreen = false;
     bool skip_intro = false;  // no movies at the start; from the next one
 
