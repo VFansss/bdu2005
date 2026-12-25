@@ -40,7 +40,7 @@ How it is made:
 - Game menu: when OPTIONS opens, `src/game/options_menu.cpp` adds copies of the HIGH SCORES entry to the game's list, with our texts. The game draws them, moves the selection and fades them; only Cross, left and right on our entries are kept from it. The size of the resolution is a second line that cannot be selected.
 - Skip intro gives the game no movie decoder: it then goes past its movie files, which it plays only at the start, and shows only its loading picture. The scenes between bombs stay. `--skip-intro` does the same for one run on Windows.
 - The list starts a little higher and further left than in the original, to make room.
-- F1 opens the same options over the paused game, also inside a bomb (`src/app/overlay.cpp`). F11 or Alt+Enter switch full screen. Choices are kept in `settings.txt` beside the saves (`src/app/settings.cpp`).
+- F1 opens the same options over the paused game, also inside a bomb (`src/app/overlay.cpp`). A click changes a row, and its `<` goes back; the click that closes a menu is not passed to the game. F11 or Alt+Enter switch full screen. Choices are kept in `settings.txt` beside the saves (`src/app/settings.cpp`).
 - Web: `web/index.html` and `web/app.js`. Options change while the game runs.
 - Automatic frame rate uses 60, and goes back to a steady 30 when 60 comes out uneven (`src/game/frame_rate.cpp`).
 - Without a 3D card the resolution stays 480 x 272, and the menu says so.

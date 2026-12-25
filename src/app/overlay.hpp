@@ -31,6 +31,8 @@ public:
     [[nodiscard]] bool is_open() const { return open_; }
     /// True when a setting changed. `max_scale` 1: the resolution cannot change on this computer.
     bool press(Key key, Settings& settings, int max_scale);
+    /// The same for a click or a finger, in pixels of 480x272: a row goes to its next value, its `<` to the one before.
+    bool tap(float x, float y, Settings& settings, int max_scale);
 
     /// Shows a message over the game for some seconds.
     void say(std::string text, int vblanks);

@@ -102,6 +102,15 @@ int main(int argc, char** argv) {
     check(overlay.press(Key::kRight, settings, 4) && settings.fullscreen, "full screen");
     overlay.press(Key::kDown, settings, 4);
     check(!overlay.press(Key::kConfirm, settings, 4) && !overlay.is_open(), "back to the game");
+    overlay.open();
+    const auto rate = settings.rate;
+    const bool counter = settings.show_fps;
+    check(overlay.tap(220, 76, settings, 4) && settings.rate != rate, "a click changes a value");
+    check(overlay.tap(203, 76, settings, 4) && settings.rate == rate, "and on the arrow goes back");
+    check(overlay.tap(60, 93, settings, 4) && settings.show_fps != counter, "a click on the name of the second row");
+    check(overlay.tap(60, 93, settings, 4) && settings.show_fps == counter, "and again");
+    check(!overlay.tap(60, 50, settings, 4) && !overlay.tap(20, 76, settings, 4) && overlay.is_open(), "outside the rows nothing happens");
+    check(!overlay.tap(60, 72 + 17 * static_cast<float>(bomb2k5::Settings::kRows), settings, 4) && !overlay.is_open(), "a click goes back to the game");
     overlay.say("DEBUG MODE: separate saves, F10 defuses a module", 2);
     check(overlay.update(state(4, true)) && overlay.picture() != nullptr, "a message shows");
     if (!pictures.empty()) write(pictures + ".message.ppm", *overlay.picture());

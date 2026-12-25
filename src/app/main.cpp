@@ -452,6 +452,8 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
     bomb2k5::MenuDetector menus;
     std::uint32_t buttons_before = 0;
     std::uint32_t ignored = 0;  // buttons the game must not see until they are released
+    bool finger_ignored = false;  // the same for the click or the finger
+    bool finger_before = false;
     int fps = 0;
     int speed = 100;
     int bombs = 0;  // those whose seed was already shown
@@ -561,6 +563,17 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
             if (!remote.next(pad)) break;
             next += Clock::now() - asked;  // the wait for a command is not the game's fault
         }
+        finger_ignored = finger_ignored && pad.finger;
+        if (finger_ignored) pad.finger = false;
+        if (overlay.is_open() && pad.finger && !finger_before) {
+            if (overlay.tap(static_cast<float>(pad.finger_x), static_cast<float>(pad.finger_y), settings, screen->max_scale())) apply();
+            if (!overlay.is_open()) {
+                show_menu(false);
+                pad.finger = false;
+                finger_ignored = true;
+            }
+        }
+        finger_before = pad.finger;
         if (sync) {
             const bool writing = sync->keyboard() != nullptr;
             sync->update(pad);
@@ -578,6 +591,8 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
                 sync.reset();
                 audio.set_paused(false);
                 ignored = ~0u;
+                pad.finger = false;
+                finger_ignored = true;
             }
         }
         if (overlay.is_open() || sync) {
@@ -611,6 +626,7 @@ int play(const Options& o, const fs::path& disc, const fs::path& data) {
                 keyboard.reset();
                 SDL_StopTextInput(window);
                 ignored = ~0u;  // the button that closed it is not for the game
+                finger_ignored = true;
             }
         }
 #endif

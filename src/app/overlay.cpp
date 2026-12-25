@@ -26,6 +26,7 @@ constexpr float kLetter = SDL_DEBUG_TEXT_FONT_CHARACTER_SIZE;
 constexpr std::uint32_t kInk = 0xECE7DB, kQuiet = 0xA3AAAE, kAccent = 0xFF6A45, kKey = 0x343A46, kDark = 0x101218, kCard = 0x1B1F28;
 constexpr float kCardY = 22, kCardWidth = 224, kCardHeight = 132;  // of Memory Card Sync
 
+constexpr float kRowY = 72, kRowStep = 17, kValueX = 200;  // of the settings
 constexpr int kReturn = Settings::kRows, kRows = kReturn + 1;
 
 }  // namespace
@@ -47,6 +48,14 @@ bool Overlay::press(Key key, Settings& settings, int max_scale) {
     if (key == Key::kBack || (key == Key::kConfirm && row_ == kReturn)) close();
     if (key != Key::kLeft && key != Key::kRight && key != Key::kConfirm) return false;
     return settings.change(static_cast<std::size_t>(row_), key == Key::kLeft ? -1 : 1, max_scale);
+}
+
+bool Overlay::tap(float x, float y, Settings& settings, int max_scale) {
+    const float top = kRowY - (kRowStep - kLetter) / 2;
+    if (x < 40 || x >= 440 || y < top || y >= top + kRows * kRowStep) return false;
+    row_ = static_cast<int>((y - top) / kRowStep);
+    const bool back = row_ != kReturn && x >= kValueX - kLetter && x < kValueX + 2 * kLetter;
+    return press(back ? Key::kLeft : Key::kConfirm, settings, max_scale);
 }
 
 void Overlay::say(std::string text, int vblanks) {
@@ -100,15 +109,15 @@ void Overlay::draw(const State& s) {
         const auto rows = s.settings.describe(s.scale, s.max_scale);
         for (int i = 0; i < kRows; ++i) {
             const auto [name, value] = i == kReturn ? Settings::Text{"Back to the game", ""} : rows[static_cast<std::size_t>(i)];
-            const float y = 72.0f + static_cast<float>(i) * 17;
+            const float y = kRowY + static_cast<float>(i) * kRowStep;
             const bool here = i == row_;
             const bool fixed = i == Settings::kScale && s.max_scale <= 1;
             text(56, y, (here ? "> " : "  ") + name, here ? kAccent : kInk);
-            if (!value.empty()) text(200, y, here && !fixed ? "< " + value + " >" : "  " + value, fixed ? kQuiet : kInk);
+            if (!value.empty()) text(kValueX, y, here && !fixed ? "< " + value + " >" : "  " + value, fixed ? kQuiet : kInk);
         }
         text(56, 188, s.debug ? "Debug mode: own saves, F10 defuses a module" : "", kAccent);
         if (s.debug && s.seed) text(56, 200, "Seed of this bomb: " + std::to_string(*s.seed), kInk);
-        text(56, 216, "Arrows: choose and change   F1 or Esc: close", kQuiet);
+        text(56, 216, "Click or arrows: change   F1 or Esc: close", kQuiet);
     }
     if (shows_fps(s)) {
         const std::string count = std::to_string(s.fps) + " FPS " + std::to_string(s.speed) + "%";
