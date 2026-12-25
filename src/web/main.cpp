@@ -18,6 +18,7 @@
 #include <exception>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #pragma clang diagnostic ignored "-Wdollar-in-identifier-extension"  // $0: the arguments of EM_ASM
@@ -138,11 +139,16 @@ void tick() {
     while (done < 2 && now - g.due >= (done == 0 ? -kVblankMs / 2 : kVblankMs / 2)) {
         g.due += kVblankMs;
         ++done;
-        if (!run_vblank(pause)) {
-            emscripten_cancel_main_loop();
-            EM_ASM({ Module.onGameStopped(UTF8ToString($0)); }, g.session->kernel().halt_reason().c_str());
-            return;
+        std::string why;
+        try {
+            if (run_vblank(pause)) continue;
+            why = g.session->kernel().halt_reason();
+        } catch (const std::exception& e) {  // otherwise the page would stand still without a word
+            why = e.what();
         }
+        emscripten_cancel_main_loop();
+        EM_ASM({ Module.onGameStopped(UTF8ToString($0)); }, why.c_str());
+        return;
     }
     if (done > 0) show_picture();
 }

@@ -239,6 +239,8 @@ var Module = {
     meter.graphics += graphics;
     meter.worst = Math.max(meter.worst, processor, graphics);
     if (meter.vblanks < 60) return;
+    const place = Module.UTF8ToString(Module._bomb_minigame());
+    if (place && place !== meter.place) log(`[page] ${meter.place = place}`);
     const now = performance.now();
     const seconds = (now - meter.from) / 1000;
     const report = {
@@ -267,9 +269,14 @@ var Module = {
     software.putImageData(new ImageData(new Uint8ClampedArray(pixels), 480, 272), 0, 0);
   },
   onSound(samples) {
-    if (!sound.node || sound.context.state !== "running") return;
     const data = new Float32Array(samples.length);
-    for (let i = 0; i < samples.length; i++) data[i] = samples[i] / 32768;
+    let peak = 0;
+    for (let i = 0; i < samples.length; i++) {
+      data[i] = samples[i] / 32768;
+      peak = Math.max(peak, Math.abs(data[i]));
+    }
+    if (peak > 0) sound.heard = performance.now();
+    if (!sound.node || sound.context.state !== "running") return;
     sound.node.port.postMessage(data, [data.buffer]);
   },
   pspSavesChanged() {
@@ -278,18 +285,31 @@ var Module = {
   },
 };
 window.Module = Module;
+// An error inside the program leaves it unusable: say so, instead of a picture that stands still.
+addEventListener("error", (e) => {
+  log(`[page] error: ${e.message}`);
+  if (state === "running" && e.error instanceof WebAssembly.RuntimeError) Module.onGameStopped(e.message);
+});
+addEventListener("unhandledrejection", (e) => log(`[page] error: ${e.reason}`));
 
 // ---- sound --------------------------------------------------------------------------------------
 
-const sound = { context: null, node: null, volume: null, gaps: 0, reserve: 0 };
+const sound = { context: null, node: null, volume: null, gaps: 0, reserve: 0, heard: 0 };  // heard: when the game last made a sound
+/** The browser may suspend the sound on its own, for example when the headphones change. It is not for the player to notice. */
+function wakeSound() {
+  if (!document.hidden && sound.context && sound.context.state !== "running") sound.context.resume().catch(() => {});  // else at the next touch or key
+}
+for (const type of ["pointerdown", "keydown"]) addEventListener(type, wakeSound, true);
 async function startSound() {
   if (sound.context) { sound.context.resume(); return; }
   try {
     sound.context = new AudioContext({ latencyHint: "interactive" });
+    sound.context.onstatechange = () => { log(`[page] sound ${sound.context.state}${document.hidden ? ", page hidden" : ""}`); wakeSound(); };
     await sound.context.audioWorklet.addModule("audio.js");
     sound.volume = new GainNode(sound.context, { gain: settings.muted ? 0 : 1 });
     sound.node = new AudioWorkletNode(sound.context, "game-sound", { outputChannelCount: [2] });
     sound.node.port.onmessage = ({ data }) => Object.assign(sound, data);
+    sound.node.onprocessorerror = () => log("[page] the sound's processor failed");
     sound.node.connect(sound.volume).connect(sound.context.destination);
   } catch (e) { console.warn("no sound:", e); }
 }
@@ -519,6 +539,7 @@ $("copy-diag").addEventListener("click", async () => {
   const report = [
     "=== bomb2k5 diagnostics ===", `Version: ${$("version-badge").textContent}`, `Browser: ${navigator.userAgent}`,
     `Isolated: ${window.crossOriginIsolated}`, `Storage: ${PageStorage.state()}`, `Status: ${$("status").textContent}`, `Speed: ${$("fps").textContent}`,
+    `Sound: ${sound.context?.state ?? "off"}, ${sound.gaps} holes, reserve ${sound.reserve} ms, last from the game ${sound.heard ? Math.round((performance.now() - sound.heard) / 1000) + " s ago" : "never"}`,
     `Options: ${JSON.stringify(settings)}`, "--- recent log ---", ...$("log").textContent.trim().split("\n").slice(-80),
   ].join("\n");
   try { await navigator.clipboard.writeText(report); note("Diagnostics copied to the clipboard."); }
