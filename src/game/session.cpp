@@ -5,6 +5,7 @@
 #include "cheats.hpp"
 #include "options_menu.hpp"
 #include "player_name.hpp"
+#include "quick_loading.hpp"
 #include "smart_bomb.hpp"
 
 #include "jit_engine.hpp"
@@ -73,6 +74,7 @@ Session::Session(const Config& config) : runtime_(std::make_unique<psprecomp::Ru
     cheats_ready_ = install_cheats(rt.memory());
     if (cheats_ready_) kernel_->reserve(kCheatMemory, kCheatMemorySize, "cheats");
     kernel_->reserve(kOptionsMemory, kOptionsMemorySize, "options");
+    if (install_quick_loading(rt.memory())) kernel_->reserve(kLoadingMemory, kLoadingMemorySize, "loading");
     kernel_->set_roots(config.disc, config.memstick);
     if (config.debug) enable_debug();
     if (!config.manifest.empty() && !kernel_->enable_webfs(config.manifest.string(), "disc"))

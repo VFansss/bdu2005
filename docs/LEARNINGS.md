@@ -83,6 +83,13 @@ In the browser the first bomb needed 20 ms of processor for each 1/60 s and ran 
 - Measured in Unicorn with the real game: blocks interpreted in the worst loading frame at boot from 5,021,055 to 34,197; at the start of Detonator Lasers from 3,443,277 to 47,871. The seconds on the phone are for the owner to confirm.
 - Count what falls back to the interpreter, per frame, and look at it after a long run: a test that starts from zero cannot see a table that fills up. `--jit-background 1` of the headless runner translates as the app does.
 
+### A black screen that was not slowness [Important] [Reusable]
+- Symptom: seconds of black before a bomb, still there on the phone after the translator was corrected (entry above). That fault was real, but not the only cause.
+- What told them apart: for each frame, its time and whether the picture is black. 245 vblanks of black in a row, on the fast computer too, with the game drawing its 30 pictures a second and little work: it was waiting, not computing.
+- Cause: the game loads each bank of sounds with a state machine (`0x08874DBC`, state at `+0x120`) that takes one step per picture: open, measure, read, close, and a wait after each. 20 vblanks for a file of 10 to 60 KB, a dozen files in a row. A fast disc changes nothing.
+- Fix: both calls go through a loop that repeats the step until the state stops changing, ends or fails. Before Bomb 10: from 245 to 69 vblanks, 4.1 to 1.2 seconds. Each read still puts its thread to sleep, so the music thread keeps its time to finish.
+- To find such a thing, log the file calls with the frame number and the return addresses found on the stack. Equal distances between them mean a step per picture.
+
 ### Android on a computer without virtualization
 - **Reusable.** This computer is itself a virtual machine, and the Android emulator normally refuses to start there. It does work, slowly, with software emulation (`ANDROID_I_WANT_MY_TCG=yes`, `-accel off`), under three conditions: emulator **32.1.15** instead of 37.3.10, which crashes as soon as the processor starts; `-qemu -cpu android64,-pclmulqdq,-aes`, or the kernel stops on an instruction that is announced but not emulated; `-feature -HostComposition,-Vulkan` and the start animation left on, or the image's composer crashes again and again. Android 10 x86_64 then starts in two minutes.
 - **Reusable.** It proves that things work, not how fast: a frame takes a good part of a second.

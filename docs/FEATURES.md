@@ -67,6 +67,7 @@ Criteria:
 How it is made:
 - `android/`, with SDL, and the reader of disc images taken from hell2k while building. `LauncherActivity` imports the disc and has the switches for JIT and debug mode; `GameActivity` is the game, in a process of its own that ends with it.
 - HOLD MENU goes back to the first screen. L, R and SELECT together defuse a module in debug mode, on every system; on a phone there is a button.
+- The black before a bomb was the game loading its sounds one step per picture. `src/game/quick_loading.cpp` takes all the steps at once, on every system.
 - Movies are decoded by the device, with MediaCodec (`src/app/android_movie_decoder.cpp`).
 - Android 10 or later.
 

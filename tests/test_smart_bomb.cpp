@@ -7,10 +7,12 @@
 #include "menu_touch.hpp"
 #include "options_menu.hpp"
 #include "player_name.hpp"
+#include "quick_loading.hpp"
 #include "smart_bomb.hpp"
 
 #include "kernel.hpp"
 
+#include "psprecomp/interpreter.hpp"
 #include "psprecomp/runtime.hpp"
 
 #include <array>
@@ -91,6 +93,45 @@ struct SystemKeyboard {
         return result() == 2 ? text() : "result " + std::to_string(result());
     }
 };
+
+void test_quick_loading(psprecomp::Runtime& rt) {
+    auto& memory = rt.memory();
+    constexpr std::uint32_t kStep = 0x08874DBC, kFirst = 0x08868888, kSecond = 0x089414C0, kOriginalCall = 0x0E21D36F;
+    const auto write = [&](std::uint32_t address, std::initializer_list<std::uint32_t> words) {
+        for (const std::uint32_t word : words) memory.store32(address, word), address += 4;
+    };
+    write(kStep, {0x27BDFFB0, 0xAFB10038, 0x8C910120, 0x34050002});
+    memory.store32(kFirst, kOriginalCall);
+    check(!bomb2k5::install_quick_loading(memory) && memory.load32(kFirst) == kOriginalCall, "loading: unknown code is left alone");
+    memory.store32(kSecond, kOriginalCall);
+    check(bomb2k5::install_quick_loading(memory), "loading: known code is accepted");
+    check(memory.load32(kFirst) == 0x0E200140 && memory.load32(kSecond) == 0x0E200140, "both calls take all the steps");  // jal 0x08800500
+
+    // In place of the game's function, one that takes the next state from a table and counts its calls.
+    constexpr std::uint32_t kBank = 0x08910000, kTable = kBank + 0x200, kCount = kBank + 0x124;
+    write(kStep, {0x8C880120, 0x00084080, 0x01044021, 0x8D020200, 0x8C890124, 0x25290001, 0xAC890124, 0x34040000, 0x03E00008, 0x00000000});
+    //            lw t0,120(a0) sll t0,2    addu t0,a0  lw v0,200(t0) lw t1,124(a0) addiu t1,1 sw t1,124(a0) a0 = 0  jr ra       nop
+    const auto load = [&](std::uint32_t state, std::initializer_list<std::uint32_t> table) {
+        write(kTable, table);
+        memory.store32(kCount, 0);
+        memory.store32(kBank + 0x120, state);
+        auto& ctx = rt.cpu();
+        ctx.set_gpr(4, kBank);
+        ctx.set_gpr(29, 0x09F00000);
+        ctx.set_gpr(31, kReturn);
+        ctx.pc = bomb2k5::kLoadingMemory;
+        for (int blocks = 0; blocks < 200 && ctx.pc != kReturn; ++blocks) {
+            (void)psprecomp::interpret_one_block(rt, ctx);
+            if (ctx.pc == bomb2k5::kLoadingMemory + 0x1C) memory.store32(kBank + 0x120, ctx.gpr[2]);  // the state moves on
+        }
+        check(ctx.pc == kReturn && ctx.gpr[29] == 0x09F00000, "loading: it returns");
+        return std::pair(ctx.gpr[2], memory.load32(kCount));
+    };
+    check(load(0, {0}) == std::pair(0u, 1u), "loading: nothing to do");
+    check(load(2, {0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 0}) == std::pair(0u, 9u), "loading: all the steps at once");
+    check(load(2, {0, 1, 3, 4, 5, 5}) == std::pair(5u, 4u), "loading: a step that waits ends it");
+    check(load(2, {0, 1, 0x15}) == std::pair(0x15u, 1u), "loading: so does a failure");
+}
 
 void test_menu_touch(psprecomp::Runtime& rt) {
     psprecomp::GuestMemory& memory = rt.memory();
@@ -337,6 +378,8 @@ int main() {
     memory.store32(0x0881B454, 0xAFB00054);
     check(bomb2k5::install_cheats(memory), "known code is accepted");
     check(memory.load32(0x0881FABC) == 0x0A200080, "the update goes through the cheat");  // j 0x08800200
+
+    test_quick_loading(rt);
 
     // A finger on the picture. The game's code would leave the module there at every update.
     constexpr std::uint32_t kModule = 0x08E00000, kPuzzleObject = kModule + 0x20, kPiece = 0x08E10000, kDetector = 0x08E20000;

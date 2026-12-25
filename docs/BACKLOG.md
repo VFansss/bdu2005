@@ -4,7 +4,8 @@ Broad next steps and problems found along the way. One line each, with enough co
 
 ## Next steps
 
-- Android: confirm on the phone that the black screen before a puzzle is gone, and listen to sound and movies.
+- Android: confirm on the phone that the black screen before a bomb is short now (it was the loading of sounds), and listen to sound and movies.
+- About a second of black is left before a bomb of the story: some 4 vblanks between one bank of sounds and the next, in the code that calls `0x08874DBC`.
 - Buttons on the screen: the owner will say, game by game, what `config/controls.json` must show.
 - Android: draw on a thread of its own, as Windows does, if phones need it.
 - Memory Card Sync: the owner publishes the relay (`server/README.md`) and puts its address in `config/web-portal.json`.

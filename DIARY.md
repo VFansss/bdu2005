@@ -161,3 +161,5 @@ The owner went to sleep and asked for: a reliable window on Windows, a bomb load
 ### Christmas: a clearer name
 - The project is now called bomb2k5. BDU was a nice quote from the game, but nobody would have understood it. Nothing was published yet, so it cost little: the code, the page, the app and the repository all changed name. For a phone it is another app, so saves made with the old one must be exported first.
 - The table of the minigames said the same thing twice, and its pictures did not appear in every viewer. Now it is shorter, the pictures are plain Markdown, and the touch commands have a page of their own, `docs/TOUCH.md`.
+- The black screen before a bomb was still there on the phone. This time I measured before believing: the game was not slow, it was waiting. It loads a dozen small sounds, one little step for each picture it shows. Now it takes the steps together: from 4 seconds to about 1.
+- My automatic player got lost in the menus several times, because they now arrive earlier than its script expected.

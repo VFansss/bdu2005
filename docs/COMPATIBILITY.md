@@ -93,6 +93,8 @@ All sixteen open on Windows and go on to what comes next. In the browser Wires, 
 | ![Audio Pulse](../media/minigames/audio-pulse.png) | Audio Pulse (`Pulse`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Story, Arcade | Bonus game. It depends on the sound, which nobody has listened to |
 | ![Nodes](../media/minigames/nodes.png) | Nodes (`NodeGraph`) | No | ☐ Windows<br>☐ Web<br>☐ Android | Story, Arcade | Bonus game |
 
+Touch, by a person on a phone: Wires, Deflector and the cells of Detonator Lasers. With a simulated finger only: the detectors of Detonator Lasers, Detonator Rods, the menus, the volume and the choice of a module.
+
 Also in the program, but not seen in any mode: `Mole`, `Jigsaw` and `Difference`. "Spot The Difference" has a text. Probably left out of the game.
 
 ## Android
