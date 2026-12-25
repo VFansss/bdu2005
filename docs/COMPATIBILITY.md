@@ -78,20 +78,20 @@ All sixteen open on Windows and go on to what comes next. In the browser Wires, 
 | --- | --- | --- | --- | --- | --- | --- |
 | ![Wires](../media/minigames/wires.png) | Wires (`Wires`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | WIRES PUZZLE | Story, Challenge, Arcade | |
 | ![Mirrors](../media/minigames/mirrors.png) | Mirrors (`Mirror`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | MIRROR PUZZLE | Story, Challenge, Arcade | |
-| ![Pulleys, gears and belts](../media/minigames/pulleys.png) | Pulleys, gears and belts (`Pulley`) | No | ☐ Windows<br>☐ Web<br>✅ Android | PULLEY PUZZLE | Story, Challenge, Arcade | |
+| ![Pulleys, gears and belts](../media/minigames/pulleys.png) | Pulleys, gears and belts (`Pulley`) | No | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | PULLEY PUZZLE | Story, Challenge, Arcade | |
 | ![Balls](../media/minigames/balls.png) | Balls (`Ball`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | BALL PUZZLE | Story, Challenge, Arcade | |
 | ![Detonator Rods](../media/minigames/detonator-rods.png) | Detonator Rods (`DetonatorRods`) | **Yes** | ☐ Windows<br>☐ Web<br>☐ Android<br>☐ Touch | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge | One in every bomb of the story |
 | ![Robot](../media/minigames/robot.png) | Robot (`Robot`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | ROBOT PUZZLE | Story, Challenge, Arcade | |
 | ![Train](../media/minigames/train.png) | Train (`Train`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | TRAIN PUZZLE | Story, Challenge, Arcade | |
 | ![Maze Chase](../media/minigames/maze-chase.png) | Maze Chase (`MazeChaseFollow`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | MAZE CHASE PUZZLE | Story, Challenge, Arcade | |
-| ![Matching Pairs](../media/minigames/matching-pairs.png) | Matching Pairs (`MatchingPairs`) | No | ☐ Windows<br>☐ Web<br>☐ Android | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | |
-| ![Moving Cups](../media/minigames/moving-cups.png) | Moving Cups (`MovingCups`) | No | ☐ Windows<br>☐ Web<br>☐ Android | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | |
+| ![Matching Pairs](../media/minigames/matching-pairs.png) | Matching Pairs (`MatchingPairs`) | No | ☐ Windows<br>☐ Web<br>☐ Android<br>☐ Touch | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | |
+| ![Moving Cups](../media/minigames/moving-cups.png) | Moving Cups (`MovingCups`) | No | ☐ Windows<br>☐ Web<br>☐ Android<br>☐ Touch | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | |
 | ![Deflector](../media/minigames/deflector.png) | Deflector (`Deflections`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | DEFLECTOR PUZZLE | Story, Challenge, Arcade | |
 | ![Evasion](../media/minigames/evasion.png) | Evasion (`Connections`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | EVASION PUZZLE | Arcade | |
 | ![Detonator Lasers](../media/minigames/detonator-lasers.png) | Detonator Lasers (`Hex`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | DETONATOR LASERS | Arcade | |
 | ![Follow Sequence](../media/minigames/follow-sequence.png) | Follow Sequence (`FollowSequence`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | FOLLOW SEQUENCE | Story, Challenge, Arcade | Bonus game in the story |
-| ![Audio Pulse](../media/minigames/audio-pulse.png) | Audio Pulse (`Pulse`) | No | ☐ Windows<br>☐ Web<br>☐ Android | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | Bonus game. It depends on the sound, which nobody has listened to |
-| ![Nodes](../media/minigames/nodes.png) | Nodes (`NodeGraph`) | No | ☐ Windows<br>☐ Web<br>☐ Android | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | Bonus game |
+| ![Audio Pulse](../media/minigames/audio-pulse.png) | Audio Pulse (`Pulse`) | No | ☐ Windows<br>☐ Web<br>☐ Android<br>☐ Touch | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | Bonus game. It depends on the sound, which nobody has listened to |
+| ![Nodes](../media/minigames/nodes.png) | Nodes (`NodeGraph`) | No | ☐ Windows<br>☐ Web<br>☐ Android<br>☐ Touch | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | Bonus game |
 
 The owner played the eleven of Special on a phone on 2026-12-25, with the buttons: no fault in any of them. Robot began at 25 pictures a second and was at 60 after a pause: see "Frame rate" in [LEARNINGS.md](LEARNINGS.md).
 
