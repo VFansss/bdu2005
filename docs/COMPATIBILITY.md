@@ -70,7 +70,7 @@ Start skips them. On Windows they need Media Foundation, which the "N" editions 
 
 The names are those of the game's menus and texts. In brackets the name in the program, `BS...GameObject`.
 
-**Tested by hand** is for a person who played it: change ☐ into ✅, or into ❌ with a word in the notes. **Touch** says which can be played with a finger on the picture: [TOUCH.md](TOUCH.md) explains how. **In Special** is the entry of the menu SINGLE PLAYER, SPECIAL that opens it alone; for the five that are not there, the bombs that have it.
+**Tested by hand** is for a person who played it: change ☐ into ✅, or into ❌ with a word in the notes. **Touch** says which can be played with a finger on the picture: [TOUCH.md](TOUCH.md) explains how. **In Special** is the entry of the menu SINGLE PLAYER, SPECIAL that opens it alone.
 
 All sixteen open on Windows and go on to what comes next. In the browser Wires, Mirrors, Pulleys, Balls, Detonator Rods and Follow Sequence were opened, the others not yet.
 
@@ -80,26 +80,40 @@ All sixteen open on Windows and go on to what comes next. In the browser Wires, 
 | ![Mirrors](../media/minigames/mirrors.png) | Mirrors (`Mirror`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | MIRROR PUZZLE | Story, Challenge, Arcade | |
 | ![Pulleys, gears and belts](../media/minigames/pulleys.png) | Pulleys, gears and belts (`Pulley`) | No | ☐ Windows<br>☐ Web<br>✅ Android | PULLEY PUZZLE | Story, Challenge, Arcade | |
 | ![Balls](../media/minigames/balls.png) | Balls (`Ball`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | BALL PUZZLE | Story, Challenge, Arcade | |
-| ![Detonator Rods](../media/minigames/detonator-rods.png) | Detonator Rods (`DetonatorRods`) | **Yes** | ☐ Windows<br>☐ Web<br>☐ Android<br>☐ Touch | - (opens last in every bomb) | Story, Challenge | One in every bomb of the story |
+| ![Detonator Rods](../media/minigames/detonator-rods.png) | Detonator Rods (`DetonatorRods`) | **Yes** | ☐ Windows<br>☐ Web<br>☐ Android<br>☐ Touch | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge | One in every bomb of the story |
 | ![Robot](../media/minigames/robot.png) | Robot (`Robot`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | ROBOT PUZZLE | Story, Challenge, Arcade | |
 | ![Train](../media/minigames/train.png) | Train (`Train`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | TRAIN PUZZLE | Story, Challenge, Arcade | |
 | ![Maze Chase](../media/minigames/maze-chase.png) | Maze Chase (`MazeChaseFollow`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | MAZE CHASE PUZZLE | Story, Challenge, Arcade | |
-| ![Matching Pairs](../media/minigames/matching-pairs.png) | Matching Pairs (`MatchingPairs`) | No | ☐ Windows<br>☐ Web<br>☐ Android | - (Bombs 4, 7, 9) | Story, Challenge, Arcade | |
-| ![Moving Cups](../media/minigames/moving-cups.png) | Moving Cups (`MovingCups`) | No | ☐ Windows<br>☐ Web<br>☐ Android | - (Bombs 6, 8, 10) | Story, Challenge, Arcade | |
+| ![Matching Pairs](../media/minigames/matching-pairs.png) | Matching Pairs (`MatchingPairs`) | No | ☐ Windows<br>☐ Web<br>☐ Android | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | |
+| ![Moving Cups](../media/minigames/moving-cups.png) | Moving Cups (`MovingCups`) | No | ☐ Windows<br>☐ Web<br>☐ Android | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | |
 | ![Deflector](../media/minigames/deflector.png) | Deflector (`Deflections`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | DEFLECTOR PUZZLE | Story, Challenge, Arcade | |
 | ![Evasion](../media/minigames/evasion.png) | Evasion (`Connections`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | EVASION PUZZLE | Arcade | |
 | ![Detonator Lasers](../media/minigames/detonator-lasers.png) | Detonator Lasers (`Hex`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>✅ Touch | DETONATOR LASERS | Arcade | |
 | ![Follow Sequence](../media/minigames/follow-sequence.png) | Follow Sequence (`FollowSequence`) | **Yes** | ☐ Windows<br>☐ Web<br>✅ Android<br>☐ Touch | FOLLOW SEQUENCE | Story, Challenge, Arcade | Bonus game in the story |
-| ![Audio Pulse](../media/minigames/audio-pulse.png) | Audio Pulse (`Pulse`) | No | ☐ Windows<br>☐ Web<br>☐ Android | - (Bombs 3, 6, 9, 10) | Story, Challenge, Arcade | Bonus game. It depends on the sound, which nobody has listened to |
-| ![Nodes](../media/minigames/nodes.png) | Nodes (`NodeGraph`) | No | ☐ Windows<br>☐ Web<br>☐ Android | - (Bombs 2, 5, 8, 10) | Story, Challenge, Arcade | Bonus game |
-
-The quickest way to those five is debug mode, where everything is open: SINGLE PLAYER, CHALLENGE, then a bomb of the column. On the bomb DEFUSE (F10 on Windows) finishes the module that is open, until the wanted one comes. Arcade has four of them too, at random; Detonator Rods is only in the bombs, and opens when all the rest is defused.
+| ![Audio Pulse](../media/minigames/audio-pulse.png) | Audio Pulse (`Pulse`) | No | ☐ Windows<br>☐ Web<br>☐ Android | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | Bonus game. It depends on the sound, which nobody has listened to |
+| ![Nodes](../media/minigames/nodes.png) | Nodes (`NodeGraph`) | No | ☐ Windows<br>☐ Web<br>☐ Android | No: [how to reach it](#minigames-that-are-not-in-special) | Story, Challenge, Arcade | Bonus game |
 
 The owner played the eleven of Special on a phone on 2026-12-25, with the buttons: no fault in any of them. Robot began at 25 pictures a second and was at 60 after a pause: see "Frame rate" in [LEARNINGS.md](LEARNINGS.md).
 
 Touch, by a person on a phone: Wires, Deflector and Detonator Lasers. With a simulated finger only: Mirrors, Balls, Robot, Train, Maze Chase, Evasion, Follow Sequence, Detonator Rods, a long touch on Wires, the menus, the volume and the choice of a module.
 
 Also in the program, but not seen in any mode: `Mole`, `Jigsaw` and `Difference`. "Spot The Difference" has a text. Probably left out of the game.
+
+### Minigames that are not in Special
+
+Five minigames have no entry in Special. The quickest way to them, without playing the story:
+
+1. Turn on debug mode: every bomb is open.
+2. SINGLE PLAYER, CHALLENGE, then a bomb of this table.
+3. DEFUSE (F10 on Windows) finishes the module that is open. Use it until the wanted one comes.
+
+| Minigame | Bombs | Also in Arcade |
+| --- | --- | --- |
+| Matching Pairs | 4, 7, 9 | Yes, at random |
+| Moving Cups | 6, 8, 10 | Yes, at random |
+| Audio Pulse | 3, 6, 9, 10 | Yes, at random |
+| Nodes | 2, 5, 8, 10 | Yes, at random |
+| Detonator Rods | All, always last: it opens when the rest is defused | No |
 
 ## Android
 
